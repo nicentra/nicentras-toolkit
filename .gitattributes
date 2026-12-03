@@ -1,0 +1,11 @@
+# Keep text files LF in the working tree on every platform. Biome writes LF;
+# without this, Git on Windows checks files out as CRLF and every formatter
+# run shows up as a change.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.webp binary
+*.woff2 binary
+*.xpi binary
+*.zip binary
