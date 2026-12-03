@@ -1,0 +1,16 @@
+node_modules/
+
+# What WXT builds and generates
+.output/
+.wxt/
+stats.html
+stats-*.json
+
+# A person's own settings for the Firefox that `pnpm run dev` opens
+web-ext.config.ts
+
+# What web-ext signs or packs
+web-ext-artifacts/
+
+*.log
+.DS_Store

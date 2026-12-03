@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "firefox": {
+      "command": "node",
+      "args": [
+        "node_modules/@mozilla/firefox-mcp/dist/index.js",
+        "--headless",
+        "--tool-preset",
+        "developer",
+        "--env",
+        "MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1",
+        "--pref",
+        "extensions.webextensions.uuids={\"nicentras-toolkit@nicentra.dev\":\"6e1c3f6a-3c9e-4b7e-9d53-0a1f4d2b7c11\"}"
+      ]
+    }
+  }
+}
