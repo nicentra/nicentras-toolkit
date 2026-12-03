@@ -1,0 +1,4 @@
+# pnpm runs a dependency's install script only when it is allowed here.
+allowBuilds:
+  # Fetches the geckodriver that the Firefox MCP server drives Firefox with.
+  geckodriver: true
