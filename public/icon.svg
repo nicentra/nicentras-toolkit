@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
+  <title>Nicentra's Toolkit</title>
+  <rect width="96" height="96" rx="20" fill="#18181b" />
+  <path
+    d="M30 70V26l36 44V26"
+    fill="none"
+    stroke="#fafafa"
+    stroke-width="10"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</svg>
