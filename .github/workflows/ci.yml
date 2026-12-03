@@ -1,0 +1,62 @@
+# A pull request is linted, type-checked and tested, and the extension is built
+# and tried in a real Firefox. Once it is merged, the same runs on the default
+# branch, and the build that passed is kept as an artifact: a folder that
+# Firefox loads as it is (about:debugging, "Load Temporary Add-on").
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    name: Lint, test and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      # pnpm is the one named in package.json, and its install downloads the
+      # Node that package.json names: the runner's own Node runs nothing.
+      - uses: pnpm/action-setup@v6
+        with:
+          cache: true
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint and formatting
+        run: pnpm run lint
+
+      - name: Types
+        run: pnpm run typecheck
+
+      - name: Unit tests
+        run: pnpm run test
+
+      - name: Build, and test in Firefox
+        run: pnpm run test:e2e
+
+      - name: Lint the built extension
+        run: pnpm run lint:ext
+
+      - name: Name the build
+        id: build
+        if: github.event_name == 'push'
+        run: echo "name=nicentras-toolkit-$(jq -r .version .output/firefox-mv3/manifest.json)-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - name: Keep the build
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.build.outputs.name }}
+          path: .output/firefox-mv3/
+          if-no-files-found: error
