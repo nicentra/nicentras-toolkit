@@ -1,3 +1,9 @@
+# A release has to be a day old before it is installed (in minutes): most
+# packages that were tampered with are found out and withdrawn within hours.
+# pnpm applies this in CI by itself; written here, an install on any machine
+# resolves to the same versions as CI accepts.
+minimumReleaseAge: 1440
+
 # pnpm runs a dependency's install script only when it is allowed here.
 allowBuilds:
   # Fetches the geckodriver that the Firefox MCP server drives Firefox with.
