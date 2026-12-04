@@ -20,7 +20,7 @@ It holds one tool so far, **Media Toolkit**: it sends the browser's session of a
 | TypeScript types                                                              | `pnpm run typecheck`                                                             |
 | Unit tests, or one file, or one test                                          | `pnpm run test`, `pnpm run test src/entrypoints/popup/App.test.tsx`, `-t "name"` |
 | Build, then the browser tests in a headless Firefox (`E2E_HEADED=1` shows it) | `pnpm run test:e2e`                                                              |
-| Lint the built extension as Mozilla's add-on site does                        | `pnpm run lint:ext`                                                              |
+| Lint the built extension as Mozilla's add-on site does, known warnings aside  | `pnpm run lint:ext`                                                              |
 | Lint, types and unit tests                                                    | `pnpm run check`                                                                 |
 | The same plus the browser tests and the built extension's lint                | `pnpm run test:all`                                                              |
 | Pack the build and its sources into zip files                                 | `pnpm run zip`                                                                   |
@@ -38,6 +38,7 @@ It holds one tool so far, **Media Toolkit**: it sends the browser's session of a
 - `src/test/`: what the unit tests share (see "Tests").
 - `public/`: files copied into the extension as they are (the icon). It is at the root, not in `src/`.
 - `tests/e2e/`: the browser tests, `firefox.ts`, which starts the Firefox they run in, `stand-ins.ts`, the servers on this machine that stand in for what the extension talks to, and `pages.ts`, what the tests do on the extension's pages.
+- `scripts/`: the repository's own scripts, TypeScript that Node runs as it is. `scripts/lint-ext/` is `pnpm run lint:ext` (see "web-ext's lint" below).
 - `.github/workflows/ci.yml`: what a pull request has to pass, and the build kept when one is merged.
 
 ## Tools
@@ -95,10 +96,11 @@ The pages look like a page of Media Toolkit, and are built as the app's are: Tai
 
 Every change to code comes with tests in the same pull request, and a test is there because it would fail if behaviour someone relies on broke: a rule the code decides, an edge that bites, a contract between parts, a bug reproduced before it is fixed. No test of a constant, of a library doing its job, or of "renders without crashing".
 
-- **Unit tests** sit beside the code as `*.test.ts(x)` and run on Vitest with Testing Library. WXT's plugin puts an in-memory `browser` in place of the extension API (`fakeBrowser` of `wxt/testing/fake-browser`). It implements storage, tabs, windows, alarms, notifications, web navigation and a part of `runtime`; whatever else a test needs (`runtime.getManifest`, `cookies`) it stubs with `vi.spyOn`.
+- **Unit tests** sit beside the code as `*.test.ts(x)`, in `src/` and in `scripts/`, and run on Vitest with Testing Library. WXT's plugin puts an in-memory `browser` in place of the extension API (`fakeBrowser` of `wxt/testing/fake-browser`). It implements storage, tabs, windows, alarms, notifications, web navigation and a part of `runtime`; whatever else a test needs (`runtime.getManifest`, `cookies`) it stubs with `vi.spyOn`.
   - Vitest's `spyOn` sees only the last overload of a function, which in the extension API is the one with a callback. `promised` of `src/test/browser.ts` is the same objects seen by the overloads that return a promise: `vi.spyOn(promised.cookies, "getAll").mockResolvedValue(…)`. A function a test needs that is not there yet is added there.
   - `fakeMediaToolkit` of `src/test/fake-media-toolkit.ts` puts a stand-in for the app's routes in place of `fetch`: it answers as the contract says, refuses a wrong token with 401, and writes down what arrived.
   - happy-dom loads no CSS: nothing in a unit test may depend on a style. A test finds what it looks for by its role, its name or its words.
+  - A test of a script runs in Node, not in happy-dom, and says so in its first line (`// @vitest-environment node`).
 - **Browser tests** (`tests/e2e/*.test.ts`) drive the built extension in a real Firefox through Selenium. They are for what only a real browser shows: that Firefox takes the manifest, that a page of the extension works under its content security policy, that a content script meets its site, that a permission is granted from a click, that the background script is not stopped in the middle of a sending. Keep them few.
   - Playwright cannot load an extension into Firefox, which is why they are not written with it.
   - Since Firefox 153 a driver opens an extension's own pages only with access to the browser's privileged side: geckodriver is started with `--allow-system-access`.
@@ -109,6 +111,15 @@ Every change to code comes with tests in the same pull request, and a test is th
   - `startFirefox` takes preferences: `extensions.background.idle.timeout` has Firefox stop the idle background script after seconds, not half a minute. It writes down every change of the background script's state as Firefox's own side sees it (`backgroundChanges`: `running`, `suspending`, `stopped`, `starting`), which no page of the extension can see, and can stop it as a browser that quits does (`stopBackground`, Firefox's own `terminateBackground`). Both go through the privileged side the driver may reach.
   - The stand-in app can answer a check late (`checkAfter`), and notes when each request came, was answered, or was dropped by the browser before it was answered (`happened`).
 - A pull request passes `pnpm run test:all`, which is what CI runs.
+
+## web-ext's lint
+
+`pnpm run lint:ext` (`scripts/lint-ext/main.ts`) runs `web-ext lint` on `.output/firefox-mv3` and reads its report. Every error fails it, and so does every warning that is not on the list in `scripts/lint-ext/known-warnings.ts`. Notices are printed and fail nothing. `judge.ts` decides, and its tests say the rule.
+
+- A known warning is told by its code, by its file as a pattern (`chunks/*.js`: a chunk's name and hash change from build to build, and with the libraries in it), and by the code it points at: `flagged` has to start at the warning's line and column, with `before` right before it. Both are copied from the built chunk with the minifier's names written as `{}`, or as `{name}` where the same name has to stand again, so that another build of the same code matches and other code does not. `most` is how many one file may have.
+- Today's one is React DOM's handling of `dangerouslySetInnerHTML`, twice in the chunk the pages share. README.md says why it is safe.
+- **Adding one** is one entry in that list, and only after reading the flagged code: build, run `pnpm run lint:ext` to see the file, line and column, read the code there, find the file of the dependency it comes from in `node_modules` and what that code is for, and check that nothing in `src/` reaches it. That goes into its `reason`. A warning in the extension's own code is fixed, never listed. The pull request that adds one says what was found, and README.md names it beside React DOM's.
+- A known warning that the report no longer has is printed as such, and its entry can go.
 
 ## Firefox MCP
 
