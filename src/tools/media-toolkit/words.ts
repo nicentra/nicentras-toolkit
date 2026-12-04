@@ -2,6 +2,7 @@
 // shown as it is; nothing here ever holds a value of a session.
 import type { Checked, Outcome, Problem } from "./app";
 import type { SiteResult } from "./send";
+import type { PageRead } from "./session";
 import type { Begun } from "./settings";
 import type { Stores } from "./stores";
 
@@ -39,7 +40,7 @@ export function resultWords(result: SiteResult, address: string): string[] {
           ? `Sent ${count(result.cookies, "cookie")}, read from ${storeWords(result.container)}.`
           : `Sent ${count(result.cookies, "cookie")}.`,
         ...(result.missing.length
-          ? [missingWords(site, result.missing, result.pageRead, result.container)]
+          ? [missingWords(site, result.missing, result.page, result.container)]
           : []),
         ...(result.check ? [checkWords(result.check, address)] : []),
       ];
@@ -58,19 +59,35 @@ export function resultWords(result: SiteResult, address: string): string[] {
   }
 }
 
-function missingWords(
+/**
+ * What the app still misses of the site's page, and what to do about it: the
+ * page was read and has no such value (not signed in there), or it could not
+ * be read for it, and why. A sending and a site's row say it in these words.
+ */
+export function missingWords(
   site: string,
-  missing: string[],
-  pageRead: boolean,
+  missing: readonly string[],
+  read: PageRead | undefined,
   container: string | null | undefined,
 ): string {
   const tab = container ? `a tab of ${storeWords(container)}` : "a tab";
   const page = container
     ? `The page of ${site} in ${storeWords(container)}`
     : `The page of ${site}`;
-  return pageRead
-    ? `${page} has no ${list(missing)}: sign in there, then send again.`
-    : `Open ${site} in ${tab} and send again: the app also wants ${list(missing)} from its page.`;
+  const again = `open ${site} in ${tab} and send again`;
+  switch (read) {
+    case "read":
+      return `${page} has no ${list(missing)}: sign in there, then send again.`;
+    case "failed":
+      return `${page} could not be read for ${list(missing)}, as it did not load: ${again}.`;
+    case "elsewhere":
+      return `${page} could not be read for ${list(missing)}, as it led to another site: ${again}.`;
+    case "slow":
+      return `${page} could not be read for ${list(missing)}, as it did not load in time: ${again}.`;
+    default:
+      // Not asked of the page: the app wants a value the extension did not know of.
+      return `Open ${site} in ${tab} and send again: the app also wants ${list(missing)} from its page.`;
+  }
 }
 
 /** A cookie store, by its container's name: `the container "Work"`, or `no container`. */

@@ -3,8 +3,10 @@ import type { Browser } from "wxt/browser";
 import { fakeBrowser } from "wxt/testing/fake-browser";
 import { promised } from "../../test/browser";
 import { fakeMediaToolkit, tokenRefused } from "../../test/fake-media-toolkit";
+import { browserTabs, type Look, type OpenTab, overTime } from "../../test/tabs";
 import type { Checked, ListedSite } from "./app";
 import { AWAKE_EVERY, check, type SiteResult, send, sites, unfinished } from "./send";
+import { PAGE_TIME } from "./session";
 import * as settings from "./settings";
 import { originsFor } from "./sites";
 import { answerWords, checkWords, problemWords, resultWords } from "./words";
@@ -68,11 +70,14 @@ function browserHas({
   containers = [],
   cookies = [],
   tabs = [],
+  own,
 }: {
   leave: string[];
   containers?: { cookieStoreId: string; name: string }[];
   cookies?: Browser.cookies.Cookie[];
-  tabs?: { id: number; url: string; cookieStoreId?: string }[];
+  tabs?: OpenTab[];
+  /** What the tab the extension opens for a page shows. */
+  own?: (address: string, store: string) => Look[];
 }) {
   vi.spyOn(promised.contextualIdentities, "query").mockResolvedValue(containers);
   const granted = leave.flatMap(originsFor);
@@ -86,23 +91,22 @@ function browserHas({
         (c) => c.storeId === storeId && c.domain.replace(/^\./, "").endsWith(domain),
       ),
     );
-  vi.spyOn(promised.tabs, "query").mockImplementation(
-    async ({ cookieStoreId }) =>
-      tabs
-        .map((tab) => ({ cookieStoreId: "firefox-default", ...tab }))
-        .filter((tab) => tab.cookieStoreId === cookieStoreId) as (Browser.tabs.Tab & {
-        cookieStoreId: string;
-      })[],
-  );
-  // Each tab's page has a value of its own store.
-  vi.spyOn(promised.scripting, "executeScript").mockImplementation(
-    async ({ target }) => {
-      const store = tabs.find((tab) => tab.id === target.tabId)?.cookieStoreId;
-      const value = store ? `${PAGE_VALUE} in ${store}` : PAGE_VALUE;
-      return [{ documentId: "the page", frameId: 0, result: { bcTokenSha: value } }];
-    },
-  );
-  return { getAll };
+  // Each page has a value of its own store, the one the extension opens too,
+  // unless the test says what that one shows.
+  const valueIn = (store = "firefox-default") =>
+    store === "firefox-default" ? PAGE_VALUE : `${PAGE_VALUE} in ${store}`;
+  const opened = browserTabs({
+    open: tabs.map((tab) => ({
+      ...tab,
+      values: { bcTokenSha: valueIn(tab.cookieStoreId) },
+    })),
+    own:
+      own ??
+      ((url, store): Look[] => [
+        { url, status: "complete", values: { bcTokenSha: valueIn(store) } },
+      ]),
+  });
+  return { getAll, opened };
 }
 
 function said(results: SiteResult[]): Record<string, string[]> {
@@ -182,23 +186,54 @@ describe("Send sessions", () => {
     expect(app.sessions().size).toBe(0);
   });
 
-  it("says which site to open where the app misses a value of its page", async () => {
-    fakeMediaToolkit({ token: TOKEN, sites: [{ ...onlyfans, checks: false }] });
-    browserHas({
-      leave: ["onlyfans.com"],
-      cookies: [cookie("sess", "onlyfans.com")],
-      tabs: [],
-    });
+  it.each<{ case: string; own: (url: string) => Look[]; words: string }>([
+    {
+      case: "its page was read and has none",
+      own: (url) => [{ url, status: "complete", values: {} }],
+      words:
+        "The page of onlyfans.com has no bcTokenSha: sign in there, then send again.",
+    },
+    {
+      case: "its page did not load",
+      own: (url) => [{ url, status: "complete", values: null }],
+      words:
+        "The page of onlyfans.com could not be read for bcTokenSha, as it did not load: open onlyfans.com in a tab and send again.",
+    },
+    {
+      case: "its page led to another site",
+      own: () => [{ url: undefined, status: "complete", values: null }],
+      words:
+        "The page of onlyfans.com could not be read for bcTokenSha, as it led to another site: open onlyfans.com in a tab and send again.",
+    },
+    {
+      case: "its page did not load in time",
+      own: (url) => [{ url, status: "loading", values: null }],
+      words:
+        "The page of onlyfans.com could not be read for bcTokenSha, as it did not load in time: open onlyfans.com in a tab and send again.",
+    },
+  ])(
+    "says what the app misses of a site's page where $case",
+    async ({ own, words }) => {
+      const app = fakeMediaToolkit({
+        token: TOKEN,
+        sites: [{ ...onlyfans, checks: false }],
+      });
+      const { opened } = browserHas({
+        leave: ["onlyfans.com"],
+        cookies: [cookie("sess", "onlyfans.com")],
+        own,
+      });
 
-    const report = await send();
+      const { value: report } = await overTime(() => send());
 
-    expect(report.kind === "done" && said(report.value)).toEqual({
-      "onlyfans.com": [
-        "Sent 1 cookie.",
-        "Open onlyfans.com in a tab and send again: the app also wants bcTokenSha from its page.",
-      ],
-    });
-  });
+      expect(report.kind === "done" && said(report.value)).toEqual({
+        "onlyfans.com": ["Sent 1 cookie.", words],
+      });
+      // The session went without the value, and the tab opened for it is closed.
+      expect(app.sessions().get("onlyfans.com")).toMatchObject({ storage: {} });
+      expect(opened.ownOpen()).toBe(false);
+    },
+  );
 
   it("shows the app's reason where it refuses a session, and where it cannot check one", async () => {
     fakeMediaToolkit({
@@ -268,21 +303,42 @@ describe("Send sessions", () => {
     });
   });
 
-  it("says in which container to open the site where no tab of it is open there", async () => {
-    fakeMediaToolkit({ token: TOKEN, sites: [{ ...onlyfans, checks: false }] });
+  it("reads the page in the container it read the site from, and says that container where it could not", async () => {
+    const app = fakeMediaToolkit({
+      token: TOKEN,
+      sites: [{ ...onlyfans, checks: false }],
+    });
+    const { opened } = browserHas({
+      leave: ["onlyfans.com"],
+      containers: [{ cookieStoreId: WORK, name: "Work" }],
+      cookies: [cookie("sess", "onlyfans.com", WORK)],
+      // A tab of no container is no page of the container's account.
+      tabs: [{ id: 7, url: "https://onlyfans.com/" }],
+    });
+
+    const read = await send();
+
+    expect(read.kind === "done" && said(read.value)).toEqual({
+      "onlyfans.com": [`Sent 1 cookie, read from the container "Work".`],
+    });
+    expect(opened.create).toHaveBeenCalledWith(
+      expect.objectContaining({ cookieStoreId: WORK }),
+    );
+    expect(app.sessions().get("onlyfans.com")).toMatchObject({
+      storage: { bcTokenSha: `${PAGE_VALUE} in ${WORK}` },
+    });
+
     browserHas({
       leave: ["onlyfans.com"],
       containers: [{ cookieStoreId: WORK, name: "Work" }],
       cookies: [cookie("sess", "onlyfans.com", WORK)],
-      tabs: [{ id: 7, url: "https://onlyfans.com/" }],
+      own: (url) => [{ url, status: "complete", values: null }],
     });
-
-    const report = await send();
-
-    expect(report.kind === "done" && said(report.value)).toEqual({
+    const { value: unread } = await overTime(() => send());
+    expect(unread.kind === "done" && said(unread.value)).toEqual({
       "onlyfans.com": [
         `Sent 1 cookie, read from the container "Work".`,
-        `Open onlyfans.com in a tab of the container "Work" and send again: the app also wants bcTokenSha from its page.`,
+        `The page of onlyfans.com in the container "Work" could not be read for bcTokenSha, as it did not load: open onlyfans.com in a tab of the container "Work" and send again.`,
       ],
     });
   });
@@ -541,6 +597,73 @@ describe("Check", () => {
   });
 });
 
+describe("What a sending missed of a site's page", () => {
+  const unloaded = (url: string): Look[] => [{ url, status: "complete", values: null }];
+
+  it("is kept by site, with the session it is about, until the site is sent with nothing missing", async () => {
+    fakeMediaToolkit({
+      token: TOKEN,
+      sites: [{ ...onlyfans, checks: false }, patreon],
+    });
+    const has = {
+      leave: ["onlyfans.com", "patreon.com"],
+      cookies: [cookie("sess", "onlyfans.com"), cookie("session_id", ".patreon.com")],
+    };
+    browserHas({ ...has, own: unloaded });
+
+    await overTime(() => send());
+
+    const kept = {
+      "onlyfans.com": {
+        missing: ["bcTokenSha"],
+        page: "failed",
+        container: null,
+        // The fake app's `saved` of the session it took.
+        saved: 1796378400,
+      },
+    };
+    expect(await settings.missed.getValue()).toEqual(kept);
+
+    // Another site sent, and this one not sent again: it stays.
+    await send(["patreon.com"]);
+    expect(await settings.missed.getValue()).toEqual(kept);
+
+    // Sent again, with its page's value: it goes.
+    browserHas(has);
+    await send(["onlyfans.com"]);
+    expect(await settings.missed.getValue()).toEqual({});
+  });
+
+  it("is kept where the site was not sent again, and holds no value of the page", async () => {
+    await settings.missed.setValue({
+      "onlyfans.com": {
+        missing: ["bcTokenSha"],
+        page: "slow",
+        container: null,
+        saved: 1,
+      },
+    });
+    fakeMediaToolkit({
+      token: TOKEN,
+      sites: [onlyfans],
+      answers: {
+        "PUT /api/extension/sessions/onlyfans.com": () =>
+          Response.json({ detail: "The sites setting is fixed." }, { status: 400 }),
+      },
+    });
+    browserHas({ leave: ["onlyfans.com"], cookies: [cookie("sess", "onlyfans.com")] });
+
+    await send();
+
+    expect(await settings.missed.getValue()).toMatchObject({
+      "onlyfans.com": { page: "slow", saved: 1 },
+    });
+    const stored = JSON.stringify(await fakeBrowser.storage.local.get(null));
+    expect(stored).not.toContain(PAGE_VALUE);
+    expect(stored).not.toContain(COOKIE_VALUE);
+  });
+});
+
 describe("A sending that takes a while", () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -609,6 +732,36 @@ describe("A sending that takes a while", () => {
     await sending;
     vi.advanceTimersByTime(AWAKE_EVERY * 3);
     expect(stirred).toHaveBeenCalledTimes(3);
+  });
+
+  it("keeps the background script awake while it reads a site's page, however long that takes", async () => {
+    vi.useFakeTimers({
+      toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"],
+    });
+    const stirred = vi
+      .spyOn(promised.runtime, "getPlatformInfo")
+      .mockResolvedValue({ os: "win", arch: "x86-64" } as Browser.runtime.PlatformInfo);
+    const app = fakeMediaToolkit({
+      token: TOKEN,
+      sites: [{ ...onlyfans, checks: false }],
+    });
+    const { opened } = browserHas({
+      leave: ["onlyfans.com"],
+      cookies: [cookie("sess", "onlyfans.com")],
+      own: (url) => [{ url, status: "loading", values: null }],
+    });
+
+    const sending = send();
+    await vi.advanceTimersByTimeAsync(AWAKE_EVERY * 5);
+    // Still reading the page: nothing is sent yet, and the script is awake.
+    expect(opened.ownOpen()).toBe(true);
+    expect(app.sessions().size).toBe(0);
+    expect(stirred).toHaveBeenCalledTimes(5);
+
+    await vi.advanceTimersByTimeAsync(PAGE_TIME);
+    await sending;
+    expect(app.sessions().size).toBe(1);
+    expect(opened.ownOpen()).toBe(false);
   });
 
   it("keeps the background script awake for a check asked by a click, until the app has answered it", async () => {
