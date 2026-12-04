@@ -13,6 +13,7 @@ The first tool sends the browser's session of a site to [Media Toolkit](https://
 - **Leave to read a site** is asked for each site, the first time it is sent from the options page; Firefox asks you then. The popup cannot ask: it says which sites still need it.
 - Where the app wants a value of the site's page (OnlyFans' `bcTokenSha`), have the site open in a tab when you send.
 - Nothing is sent by itself: only a click sends, and only to this machine. The extension keeps the token and never a session.
+- A sending goes on when the popup closes, however long the app takes to check a session. Where Firefox was closed in the middle of one, the popup and the options page say that the last sending did not finish.
 
 ## Set-up
 
