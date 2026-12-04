@@ -12,9 +12,10 @@ The first tool sends the browser's session of a site to [Media Toolkit](https://
 
 - **Connect.** On the app's Settings page, make a token for the browser extension. Open the extension's options (the popup's "Options"), paste the app's address and the token, and click "Connect". Only an address on this machine is taken.
 - **Send.** "Send sessions", in the popup or on the options page, sends every site the app wants, and says of each what came of it. A site the app can use but does not want yet, or one it does not list, is sent by itself from the options page.
+- **Check.** A site the app can ask, and has a session of, has a "Check" button on the options page: the app asks the site who is signed in with the session it keeps. The site's row then says the answer and when it was asked, and keeps saying it until the site is checked or sent again. A sending checks each site it sends where the app can, and that answer is kept the same way.
 - **Leave to read a site** is asked for each site, the first time it is sent from the options page; Firefox asks you then. The popup cannot ask: it says which sites still need it.
 - Where the app wants a value of the site's page (OnlyFans' `bcTokenSha`), have the site open in a tab when you send.
-- Nothing is sent by itself: only a click sends, and only to this machine. The extension keeps the token and never a session.
+- Nothing is sent or checked by itself: only a click sends, and only to this machine. A check is a request to the site with your session, which some sites count. The extension keeps the token and never a session.
 - A sending goes on when the popup closes, however long the app takes to check a session. Where Firefox was closed in the middle of one, the popup and the options page say that the last sending did not finish.
 
 ## Set-up

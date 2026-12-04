@@ -1,4 +1,4 @@
-import { ArrowDownToLine, Plug, Send } from "lucide-react";
+import { ArrowDownToLine, Plug, Send, UserCheck } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { browser } from "wxt/browser";
 import { Badge } from "@/ui/badge";
@@ -12,8 +12,8 @@ import { Results } from "./Results";
 import type { Reached, SiteResult, SiteStanding } from "./send";
 import * as settings from "./settings";
 import { originsFor, siteOf } from "./sites";
-import { problemTone } from "./tones";
-import { problemWords, unfinishedWords, when } from "./words";
+import { answerTone, checkTone, problemTone } from "./tones";
+import { answerWords, checkWords, problemWords, unfinishedWords, when } from "./words";
 
 /** How the connection stands, as the page says it. */
 type Said = { tone: Tone; words: string };
@@ -28,6 +28,9 @@ export function MediaToolkitOptions() {
   const [sending, setSending] = useState(false);
   const [typed, setTyped] = useState("");
   const [typedNote, setTypedNote] = useState("");
+  const [answers, setAnswers] = useState<Record<string, settings.Answer>>({});
+  const [checking, setChecking] = useState<string[]>([]);
+  const [notes, setNotes] = useState<Record<string, Said>>({});
   const [unfinished, setUnfinished] = useState<settings.Begun | null>(null);
 
   const askUnfinished = useCallback(() => {
@@ -58,6 +61,13 @@ export function MediaToolkitOptions() {
     );
     if (reached.kind === "done") listSites();
   }, [listSites]);
+
+  // Each site's last answer, as the background script keeps it: after a
+  // sending and after a check, here or in another page of the extension.
+  useEffect(() => {
+    settings.answers.getValue().then(setAnswers, () => undefined);
+    return settings.answers.watch((kept) => setAnswers(kept ?? {}));
+  }, []);
 
   useEffect(() => {
     void (async () => {
@@ -119,6 +129,7 @@ export function MediaToolkitOptions() {
 
     setSending(true);
     setResults(null);
+    setNotes({});
     leave
       .catch(() => false)
       .then(() => ask("send", names ? { sites: names } : {}))
@@ -126,8 +137,46 @@ export function MediaToolkitOptions() {
       .finally(() => {
         setSending(false);
         listSites();
+        settings.answers.getValue().then(setAnswers, () => undefined);
         askUnfinished();
       });
+  }
+
+  /**
+   * Have the app ask the site who is signed in with the session it keeps. The
+   * answer is kept by the background script and shown in the site's row; why
+   * nothing was checked is said there until the next check or sending.
+   */
+  function check(site: string) {
+    const say = (said: Said) => setNotes((notes) => ({ ...notes, [site]: said }));
+    setChecking((sites) => [...sites, site]);
+    setNotes(({ [site]: _, ...others }) => others);
+    ask("check", { site })
+      .then(
+        (reached) => {
+          if (reached.kind === "problem") {
+            say({
+              tone: problemTone(reached.problem),
+              words: problemWords(reached.problem, reached.address),
+            });
+            return;
+          }
+          const checked = reached.value;
+          if (checked.kind === "ok")
+            setAnswers((kept) => ({ ...kept, [site]: checked.value }));
+          else
+            say({
+              tone: checkTone(checked),
+              words: checkWords(checked, reached.address),
+            });
+        },
+        () =>
+          say({
+            tone: "danger",
+            words: "The extension's background script did not answer.",
+          }),
+      )
+      .finally(() => setChecking((sites) => sites.filter((other) => other !== site)));
   }
 
   function sendTyped(event: FormEvent) {
@@ -199,7 +248,15 @@ export function MediaToolkitOptions() {
           <ToolPart className="px-0 pb-3">
             <PartHeading className="px-(--part-x)">Sent by "Send sessions"</PartHeading>
             {wanted.length ? (
-              <SiteList sites={wanted} sending={sending} onSend={send} />
+              <SiteList
+                sites={wanted}
+                sending={sending}
+                onSend={send}
+                answers={answers}
+                checking={checking}
+                notes={notes}
+                onCheck={check}
+              />
             ) : (
               <p className="px-(--part-x) text-[0.8rem] text-muted-foreground">
                 None yet: a site is sent with the others once it was sent by itself.
@@ -223,7 +280,15 @@ export function MediaToolkitOptions() {
               <PartHeading className="px-(--part-x)">
                 Other sites the app can use
               </PartHeading>
-              <SiteList sites={others} sending={sending} onSend={send} />
+              <SiteList
+                sites={others}
+                sending={sending}
+                onSend={send}
+                answers={answers}
+                checking={checking}
+                notes={notes}
+                onCheck={check}
+              />
             </ToolPart>
           )}
 
@@ -270,46 +335,98 @@ function SiteList({
   sites,
   sending,
   onSend,
+  answers,
+  checking,
+  notes,
+  onCheck,
 }: {
   sites: SiteStanding[];
   sending: boolean;
   onSend: (names: string[]) => void;
+  /** Each site's last answer of who is signed in. */
+  answers: Record<string, settings.Answer>;
+  /** The sites being checked now. */
+  checking: string[];
+  /** Why a site's check came to nothing, by site. */
+  notes: Record<string, Said>;
+  onCheck: (site: string) => void;
 }) {
   return (
     <ul className="divide-y divide-white/[0.04]">
-      {sites.map((site) => (
-        <li
-          key={site.site}
-          className="flex flex-wrap items-center gap-x-4 gap-y-2 px-(--part-x) py-2.5"
-        >
-          <div className="min-w-0 flex-1 space-y-1">
-            <span className="block truncate font-mono text-[0.8rem] text-foreground">
-              {site.site}
-            </span>
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.78rem] text-muted-foreground">
-              <span>
-                {site.saved === null
-                  ? "No session yet."
-                  : `Last session ${when(site.saved)}.`}
-              </span>
-              <Badge variant={site.leave ? "ok" : "muted"}>
-                {site.leave ? "May be read." : "No leave to read it yet."}
-              </Badge>
-            </div>
-          </div>
-          <Button
-            type="button"
-            variant="subtle"
-            size="sm"
-            aria-label={`Send ${site.site}`}
-            disabled={sending}
-            onClick={() => onSend([site.site])}
+      {sites.map((site) => {
+        const busy = checking.includes(site.site);
+        const answer = answers[site.site];
+        const note = notes[site.site];
+        return (
+          <li
+            key={site.site}
+            className="flex flex-wrap items-center gap-x-4 gap-y-2 px-(--part-x) py-2.5"
           >
-            <Send />
-            Send
-          </Button>
-        </li>
-      ))}
+            <div className="min-w-0 flex-1 space-y-1">
+              <span className="block truncate font-mono text-[0.8rem] text-foreground">
+                {site.site}
+              </span>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.78rem] text-muted-foreground">
+                <span>
+                  {site.saved === null
+                    ? "No session yet."
+                    : `Last session ${when(site.saved)}.`}
+                </span>
+                <Badge variant={site.leave ? "ok" : "muted"}>
+                  {site.leave ? "May be read." : "No leave to read it yet."}
+                </Badge>
+              </div>
+              <div aria-live="polite" className="space-y-1">
+                {busy ? (
+                  <Standing tone="busy" className="text-[0.78rem]">
+                    Asking {site.site} who is signed in…
+                  </Standing>
+                ) : (
+                  <>
+                    {note && (
+                      <Standing tone={note.tone} className="text-[0.78rem]">
+                        {note.words}
+                      </Standing>
+                    )}
+                    {answer && (
+                      <Standing tone={answerTone(answer)} className="text-[0.78rem]">
+                        {answerWords(answer, when(answer.at / 1000))}
+                      </Standing>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              {/* Only a site the app can ask, and has a session of, is checked. */}
+              {site.checks && site.saved !== null && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  aria-label={`Check ${site.site}`}
+                  disabled={sending || busy}
+                  onClick={() => onCheck(site.site)}
+                >
+                  <UserCheck />
+                  Check
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="subtle"
+                size="sm"
+                aria-label={`Send ${site.site}`}
+                disabled={sending || busy}
+                onClick={() => onSend([site.site])}
+              >
+                <Send />
+                Send
+              </Button>
+            </div>
+          </li>
+        );
+      })}
     </ul>
   );
 }

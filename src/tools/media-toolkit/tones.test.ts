@@ -1,8 +1,8 @@
 import { expect, it } from "vitest";
 import type { Tone } from "@/ui/standing";
-import type { Checked } from "./app";
+import type { Checked, Outcome } from "./app";
 import type { SiteResult } from "./send";
-import { resultTone } from "./tones";
+import { checkTone, resultTone } from "./tones";
 
 const site = "onlyfans.com";
 
@@ -58,4 +58,21 @@ it.each<[string, Tone, SiteResult]>([
   ],
 ])("shows a site %s in the tone %s", (_, tone, result) => {
   expect(resultTone(result)).toBe(tone);
+});
+
+// A check asked for by a click: the answer in the tone it has in a sending,
+// and nothing checked never in the tone of an answer that worked.
+it.each<[string, Tone, Outcome<Checked>]>([
+  [
+    "signed in",
+    "ok",
+    checked({ signedIn: true, as: "the account of the test", detail: null }),
+  ],
+  ["not signed in", "danger", checked({ signedIn: false, as: null, detail: null })],
+  ["that could not tell", "warn", checked({ signedIn: null, as: null, detail: null })],
+  ["the app refused", "warn", { kind: "refused", status: 409, detail: "No session." }],
+  ["nothing answered", "warn", { kind: "unreachable" }],
+  ["the app did not take the token", "danger", { kind: "token", detail: "Not it." }],
+])("shows a check %s in the tone %s", (_, tone, check) => {
+  expect(checkTone(check)).toBe(tone);
 });

@@ -2,12 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Browser } from "wxt/browser";
 import { fakeBrowser } from "wxt/testing/fake-browser";
 import { promised } from "../../test/browser";
-import { fakeMediaToolkit } from "../../test/fake-media-toolkit";
-import type { ListedSite } from "./app";
-import { AWAKE_EVERY, type SiteResult, send, sites, unfinished } from "./send";
+import { fakeMediaToolkit, tokenRefused } from "../../test/fake-media-toolkit";
+import type { Checked, ListedSite } from "./app";
+import { AWAKE_EVERY, check, type SiteResult, send, sites, unfinished } from "./send";
 import * as settings from "./settings";
 import { originsFor } from "./sites";
-import { problemWords, resultWords } from "./words";
+import { answerWords, checkWords, problemWords, resultWords } from "./words";
 
 const ADDRESS = "http://127.0.0.1:8000";
 const TOKEN = "the token of the test";
@@ -277,6 +277,144 @@ it("lists the app's sites with whether the extension may read each", async () =>
   ]);
 });
 
+describe("Check", () => {
+  const NOW = Date.UTC(2026, 11, 4, 9, 30);
+  const EARLIER = { signedIn: true, as: "the account of before", detail: null, at: 1 };
+
+  beforeEach(() => {
+    vi.spyOn(Date, "now").mockReturnValue(NOW);
+  });
+
+  it.each<[Checked, string, string]>([
+    [
+      { signedIn: true, as: "the account of the test", detail: null },
+      "Signed in as the account of the test.",
+      "Signed in as the account of the test, asked just then.",
+    ],
+    [
+      { signedIn: false, as: null, detail: "The session has run out." },
+      "Not signed in: The session has run out.",
+      "Not signed in, asked just then: The session has run out.",
+    ],
+    [
+      { signedIn: null, as: null, detail: "No answer in time." },
+      "Could not tell who is signed in: No answer in time.",
+      "Could not tell who is signed in, asked just then: No answer in time.",
+    ],
+  ])(
+    "asks the app with the token alone, says and keeps %j",
+    async (checked, said, row) => {
+      const app = fakeMediaToolkit({
+        token: TOKEN,
+        checks: { "onlyfans.com": checked },
+      });
+      const { getAll } = browserHas({ leave: ["onlyfans.com"] });
+
+      const report = await check("onlyfans.com");
+
+      const value = report.kind === "done" ? report.value : null;
+      expect(value && checkWords(value, ADDRESS)).toBe(said);
+      expect(app.arrived.at(-1)).toEqual({
+        method: "POST",
+        path: "/api/extension/sessions/onlyfans.com/check",
+        authorization: `Bearer ${TOKEN}`,
+        body: undefined,
+      });
+      // A check reads nothing of the browser and sends no session.
+      expect(getAll).not.toHaveBeenCalled();
+      expect(app.sessions().size).toBe(0);
+      const kept = await settings.answers.getValue();
+      expect(kept).toEqual({ "onlyfans.com": { ...checked, at: NOW } });
+      expect(answerWords(kept["onlyfans.com"] as Checked, "just then")).toBe(row);
+    },
+  );
+
+  it("says why the app did not check, and keeps the answer there was", async () => {
+    await settings.answers.setValue({ "onlyfans.com": EARLIER });
+    fakeMediaToolkit({ token: TOKEN });
+
+    const report = await check("onlyfans.com");
+
+    expect(report.kind === "done" && checkWords(report.value, ADDRESS)).toBe(
+      "Not checked: The app cannot check this site.",
+    );
+    expect(await settings.answers.getValue()).toEqual({ "onlyfans.com": EARLIER });
+  });
+
+  it("says that the app did not take the token, and keeps nothing", async () => {
+    await settings.answers.setValue({ "onlyfans.com": EARLIER });
+    const app = fakeMediaToolkit({ token: "another token" });
+
+    const report = await check("onlyfans.com");
+
+    expect(
+      report.kind === "problem" && problemWords(report.problem, report.address),
+    ).toBe("The app did not take the token: That is not the token of this app.");
+    expect(app.arrived.map((arrival) => arrival.path)).toEqual([
+      "/api/extension/hello",
+    ]);
+
+    // Nor where the token stops being taken between the two requests.
+    fakeMediaToolkit({
+      token: TOKEN,
+      answers: { "POST /api/extension/sessions/onlyfans.com/check": tokenRefused },
+    });
+    const late = await check("onlyfans.com");
+    expect(late.kind === "done" && checkWords(late.value, ADDRESS)).toBe(
+      "Not checked: The app did not take the token: That is not the token of this app.",
+    );
+    expect(await settings.answers.getValue()).toEqual({ "onlyfans.com": EARLIER });
+  });
+
+  it("has a sending replace the answer of a site it sent, or clear it where nothing was checked", async () => {
+    await settings.answers.setValue({
+      "onlyfans.com": EARLIER,
+      "patreon.com": EARLIER,
+      "youtube.com": EARLIER,
+    });
+    fakeMediaToolkit({
+      token: TOKEN,
+      sites: [onlyfans, patreon, { ...youtube, wanted: true, checks: true }],
+      checks: {
+        "onlyfans.com": { signedIn: true, as: "the account of the test", detail: null },
+      },
+    });
+    browserHas({
+      leave: ["onlyfans.com", "patreon.com"],
+      cookies: [cookie("sess", "onlyfans.com"), cookie("session_id", ".patreon.com")],
+      tabs: [{ id: 7, url: "https://onlyfans.com/" }],
+    });
+
+    await send();
+
+    // onlyfans.com is checked again, patreon.com cannot be, and youtube.com
+    // was not sent (no leave): its session is the one its answer is about.
+    expect(await settings.answers.getValue()).toEqual({
+      "onlyfans.com": {
+        signedIn: true,
+        as: "the account of the test",
+        detail: null,
+        at: NOW,
+      },
+      "youtube.com": EARLIER,
+    });
+  });
+
+  it("has a sending clear the answer of a site whose new session could not be checked", async () => {
+    await settings.answers.setValue({ "onlyfans.com": EARLIER });
+    fakeMediaToolkit({ token: TOKEN, sites: [onlyfans] });
+    browserHas({
+      leave: ["onlyfans.com"],
+      cookies: [cookie("sess", "onlyfans.com")],
+      tabs: [{ id: 7, url: "https://onlyfans.com/" }],
+    });
+
+    await send();
+
+    expect(await settings.answers.getValue()).toEqual({});
+  });
+});
+
 describe("A sending that takes a while", () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -345,6 +483,38 @@ describe("A sending that takes a while", () => {
     await sending;
     vi.advanceTimersByTime(AWAKE_EVERY * 3);
     expect(stirred).toHaveBeenCalledTimes(3);
+  });
+
+  it("keeps the background script awake for a check asked by a click, until the app has answered it", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const stirred = vi
+      .spyOn(promised.runtime, "getPlatformInfo")
+      .mockResolvedValue({ os: "win", arch: "x86-64" } as Browser.runtime.PlatformInfo);
+    fakeMediaToolkit({
+      token: TOKEN,
+      // A site the app does not check: sending it asks no check of its own.
+      sites: [patreon],
+      checks: {
+        "onlyfans.com": { signedIn: true, as: "the account of the test", detail: null },
+      },
+    });
+    browserHas({ leave: ["patreon.com"], cookies: [cookie("sess", "patreon.com")] });
+    const held = holdAnswers("POST");
+
+    const checking = check("onlyfans.com");
+    await held.asked;
+    vi.advanceTimersByTime(AWAKE_EVERY * 3);
+    expect(stirred).toHaveBeenCalledTimes(3);
+
+    // A sending that comes and goes meanwhile leaves the check waited for.
+    await send();
+    vi.advanceTimersByTime(AWAKE_EVERY * 2);
+    expect(stirred).toHaveBeenCalledTimes(5);
+
+    held.answer();
+    await checking;
+    vi.advanceTimersByTime(AWAKE_EVERY * 3);
+    expect(stirred).toHaveBeenCalledTimes(5);
   });
 });
 

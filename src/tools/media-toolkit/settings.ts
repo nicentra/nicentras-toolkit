@@ -3,7 +3,7 @@
 // ever kept.
 import { storage } from "#imports";
 import { DEFAULT_ADDRESS } from "./address";
-import type { Connection } from "./app";
+import type { Checked, Connection } from "./app";
 import type { SiteResult } from "./send";
 
 /** Where the app is: an origin `takeAddress` took. */
@@ -27,6 +27,23 @@ export const lastSent = storage.defineItem<LastSent | null>(
   {
     fallback: null,
   },
+);
+
+/**
+ * What a site said of who is signed in with the session the app keeps, and
+ * when it was asked, in milliseconds. The account's handle is no secret of
+ * the session, and is kept.
+ */
+export type Answer = Checked & { at: number };
+
+/**
+ * The last answer of each site, by site. An answer is about the session it
+ * was asked of: a new sending of the site replaces it with that sending's
+ * check, or clears it where nothing was checked.
+ */
+export const answers = storage.defineItem<Record<string, Answer>>(
+  "local:mediaToolkit.answers",
+  { fallback: {} },
 );
 
 /**
