@@ -1,7 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
-import "./style.css";
+import "@/ui/theme.css";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("The popup's page has no #root to render into.");

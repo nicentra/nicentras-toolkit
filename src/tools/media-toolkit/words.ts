@@ -1,0 +1,118 @@
+// What the owner reads of each answer of the app. The app's own `detail` is
+// shown as it is; nothing here ever holds a value of a session.
+import type { Checked, Outcome, Problem } from "./app";
+import type { SiteResult } from "./send";
+import type { Begun } from "./settings";
+
+/** What stands between the extension and the app at `address`. */
+export function problemWords(problem: Problem, address: string): string {
+  switch (problem.kind) {
+    case "unset":
+      return "Not connected yet: give the app's address and token in the options.";
+    case "unreachable":
+      return `Nothing answers at ${address}. Is Media Toolkit running there?`;
+    case "slow":
+      return `Media Toolkit at ${address} did not answer in time.`;
+    case "token":
+      return `The app did not take the token: ${problem.detail}`;
+    case "notApp":
+      return `What answers at ${address} is not Media Toolkit, or not one that takes sessions from this extension.`;
+    case "protocol":
+      return `The app speaks version ${problem.protocol} of the extension's contract, and this extension version 1: update the older of the two.`;
+    case "garbled":
+      return "The app's answer is not what this extension understands: update the older of the two.";
+    case "failed":
+      return problem.detail
+        ? `The app answered ${problem.status}: ${problem.detail}`
+        : `The app answered ${problem.status}.`;
+  }
+}
+
+/** What came of sending a site, a sentence each. */
+export function resultWords(result: SiteResult, address: string): string[] {
+  const { site } = result;
+  switch (result.kind) {
+    case "sent":
+      return [
+        `Sent ${count(result.cookies, "cookie")}.`,
+        ...(result.missing.length
+          ? [missingWords(site, result.missing, result.pageRead)]
+          : []),
+        ...(result.check ? [checkWords(result.check, address)] : []),
+      ];
+    case "noCookies":
+      return [`Not signed in to ${site} in this browser: nothing was sent.`];
+    case "noLeave":
+      return [
+        `No leave to read ${site} yet: send it from the options page, which asks for it.`,
+      ];
+    case "unread":
+      return [`The browser did not give the cookies of ${site}: ${result.detail}`];
+    case "refused":
+      return [`Refused: ${result.detail}`];
+    case "problem":
+      return [problemWords(result.problem, address)];
+  }
+}
+
+function missingWords(site: string, missing: string[], pageRead: boolean): string {
+  return pageRead
+    ? `The page of ${site} has no ${list(missing)}: sign in there, then send again.`
+    : `Open ${site} in a tab and send again: the app also wants ${list(missing)} from its page.`;
+}
+
+/** What came of having the app check a site's session, or why it was not checked. */
+export function checkWords(check: Outcome<Checked>, address: string): string {
+  switch (check.kind) {
+    case "ok":
+      return answerWords(check.value);
+    case "refused":
+      return `Not checked: ${check.detail}`;
+    default:
+      return `Not checked: ${problemWords(check, address)}`;
+  }
+}
+
+/**
+ * What the site said of who is signed in with the session the app keeps, and,
+ * for an answer kept beside its site, when it was asked. The result of a
+ * sending and a site's row say an answer in these same words.
+ */
+export function answerWords({ signedIn, as, detail }: Checked, asked?: string): string {
+  const at = asked ? `, asked ${asked}` : "";
+  if (signedIn === true) return `${as ? `Signed in as ${as}` : "Signed in"}${at}.`;
+  if (signedIn === false) {
+    return detail
+      ? `Not signed in${at}: ${detail}`
+      : `Not signed in with this session${at}.`;
+  }
+  return `Could not tell who is signed in${at}${detail ? `: ${detail}` : "."}`;
+}
+
+/** A sending that began and was never through, and the sites it was to send. */
+export function unfinishedWords(begun: Begun): string {
+  const sites = begun.sites.length ? list(begun.sites) : "no site";
+  return `The last sending did not finish: it began ${when(begun.at / 1000)}, with ${sites}.`;
+}
+
+/** How many sites of a sending went through, as the popup says it. */
+export function summary(results: readonly SiteResult[]): string {
+  const sent = results.filter((result) => result.kind === "sent").length;
+  return results.length
+    ? `${sent} of ${count(results.length, "site")} sent`
+    : "no site to send";
+}
+
+/** A moment the app or the extension gave, in seconds, as the browser writes dates. */
+export function when(seconds: number): string {
+  return new Date(seconds * 1000).toLocaleString();
+}
+
+export function count(n: number, thing: string): string {
+  return `${n} ${thing}${n === 1 ? "" : "s"}`;
+}
+
+function list(names: readonly string[]): string {
+  if (names.length < 2) return names.join("");
+  return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+}

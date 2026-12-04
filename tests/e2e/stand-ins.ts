@@ -1,0 +1,186 @@
+// Stand-ins on this machine for what the extension talks to: Media Toolkit's
+// routes for the extension (media-toolkit#387, protocol 1), and a site that a
+// browser signs in to. No test reaches the real app or a real site.
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import type { AddressInfo } from "node:net";
+
+export type Arrival = {
+  method: string;
+  path: string;
+  authorization: string | undefined;
+  body: unknown;
+};
+
+export type StandIn = {
+  /** Where it answers, such as `http://127.0.0.1:50123`. */
+  url: string;
+  close(): Promise<void>;
+};
+
+/**
+ * What became of a request, and when, in ms since 1970: it came, it was
+ * answered, or the browser closed its connection before it was answered.
+ */
+export type Happening = {
+  at: number;
+  what: "came" | "answered" | "dropped";
+  method: string;
+  path: string;
+};
+
+export type AppStandIn = StandIn & {
+  /** Every request, in the order it came. */
+  arrived: Arrival[];
+  /** Every request's coming and going, in order. */
+  happened: Happening[];
+  /** Who the check says is signed in, on every site, from now on. */
+  signedInAs: string;
+};
+
+export type ListedSite = {
+  site: string;
+  wanted: boolean;
+  saved: number | null;
+  storage: string[];
+  checks: boolean;
+};
+
+/** Media Toolkit as the extension sees it, on 127.0.0.1. */
+export async function standInApp({
+  token,
+  sites: given,
+  signedInAs,
+  checkAfter = 0,
+}: {
+  token: string;
+  sites: ListedSite[];
+  /** Who the check says is signed in, on every site, until it is changed. */
+  signedInAs: string;
+  /** How long a check takes to be answered, in ms, as a slow site makes it. */
+  checkAfter?: number;
+}): Promise<AppStandIn> {
+  const arrived: Arrival[] = [];
+  const happened: Happening[] = [];
+  const checks = { signedInAs };
+  // A copy, which a session that is put marks as saved.
+  const sites = given.map((site) => ({ ...site }));
+  const server = createServer(async (request, response) => {
+    const body = await read(request);
+    const path = new URL(request.url ?? "/", "http://stand-in").pathname;
+    const method = request.method ?? "GET";
+    arrived.push({ method, path, authorization: request.headers.authorization, body });
+    happened.push({ at: Date.now(), what: "came", method, path });
+    response.on("close", () =>
+      happened.push({
+        at: Date.now(),
+        what: response.writableFinished ? "answered" : "dropped",
+        method,
+        path,
+      }),
+    );
+
+    if (request.headers.authorization !== `Bearer ${token}`) {
+      return json(response, 401, { detail: "That is not the token of this app." });
+    }
+    const session = path.match(/^\/api\/extension\/sessions\/([^/]+)(\/check)?$/);
+    if (method === "GET" && path === "/api/extension/hello") {
+      return json(response, 200, { app: "media-toolkit", protocol: 1 });
+    }
+    if (method === "GET" && path === "/api/extension/sites") {
+      return json(response, 200, { sites });
+    }
+    if (method === "PUT" && session && !session[2]) {
+      const site = decodeURIComponent(session[1] ?? "");
+      const sent = body as { cookies: unknown[]; storage: Record<string, string> };
+      const listed = sites.find((listed) => listed.site === site);
+      const wanted = listed?.storage ?? [];
+      const got = Object.keys(sent.storage).filter((name) => wanted.includes(name));
+      const saved = Date.now() / 1000;
+      // The app lists when it last got a session of the site from now on.
+      if (listed) listed.saved = saved;
+      return json(response, 200, {
+        site,
+        cookies: sent.cookies.length,
+        saved,
+        storage: got,
+        missing: wanted.filter((name) => !got.includes(name)),
+      });
+    }
+    if (method === "POST" && session?.[2]) {
+      await new Promise((resolve) => setTimeout(resolve, checkAfter));
+      if (response.destroyed) return;
+      return json(response, 200, {
+        signedIn: true,
+        as: checks.signedInAs,
+        detail: null,
+      });
+    }
+    return json(response, 404, { detail: "Not Found" });
+  });
+  return {
+    ...(await listen(server, "127.0.0.1")),
+    arrived,
+    happened,
+    get signedInAs() {
+      return checks.signedInAs;
+    },
+    set signedInAs(who: string) {
+      checks.signedInAs = who;
+    },
+  };
+}
+
+/**
+ * A site at `localhost` that signs the browser in: its page sets a cookie and
+ * a value in its local storage.
+ */
+export async function standInSite({
+  cookie,
+  storage,
+}: {
+  cookie: { name: string; value: string };
+  storage: { name: string; value: string };
+}): Promise<StandIn> {
+  const server = createServer((_, response) => {
+    response.writeHead(200, {
+      "Content-Type": "text/html; charset=utf-8",
+      "Set-Cookie": `${cookie.name}=${encodeURIComponent(cookie.value)}; Path=/; HttpOnly; SameSite=Lax`,
+    });
+    response.end(`<!doctype html>
+<title>The site of the test</title>
+<script>localStorage.setItem(${JSON.stringify(storage.name)}, ${JSON.stringify(storage.value)});</script>
+<p>Signed in.</p>`);
+  });
+  // Every loopback address, whichever of them Firefox takes `localhost` for.
+  const { url, close } = await listen(server, "::");
+  return { url: url.replace("[::]", "localhost"), close };
+}
+
+async function listen(
+  server: ReturnType<typeof createServer>,
+  host: string,
+): Promise<StandIn> {
+  await new Promise<void>((resolve) => server.listen({ port: 0, host }, resolve));
+  const { port } = server.address() as AddressInfo;
+  const shown = host.includes(":") ? `[${host}]` : host;
+  return {
+    url: `http://${shown}:${port}`,
+    close: () =>
+      new Promise((resolve) => {
+        server.closeAllConnections();
+        server.close(() => resolve());
+      }),
+  };
+}
+
+async function read(request: IncomingMessage): Promise<unknown> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of request) chunks.push(chunk as Buffer);
+  const text = Buffer.concat(chunks).toString("utf8");
+  return text ? JSON.parse(text) : undefined;
+}
+
+function json(response: ServerResponse, status: number, body: unknown): void {
+  response.writeHead(status, { "Content-Type": "application/json" });
+  response.end(JSON.stringify(body));
+}

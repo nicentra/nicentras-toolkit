@@ -6,7 +6,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { Builder, type WebDriver } from "selenium-webdriver";
-import { Options, ServiceBuilder } from "selenium-webdriver/firefox";
+import { Context, Options, ServiceBuilder } from "selenium-webdriver/firefox";
 
 /** Where `pnpm run build` puts the extension. */
 const BUILT = resolve(import.meta.dirname, "../../.output/firefox-mv3");
@@ -26,12 +26,32 @@ type FirefoxDriver = WebDriver & {
     folder: string,
     options: { permanent: boolean },
   ): Promise<unknown>;
+  setContext(context: Context): Promise<void>;
 };
+
+/**
+ * What Firefox says of the extension's background script: `starting`,
+ * `running`, `suspending` (its idle time is up) or `stopped`.
+ */
+export type BackgroundState = "starting" | "running" | "suspending" | "stopped";
+
+/** A change of the background script's state, and when, in ms since 1970. */
+export type BackgroundChange = { at: number; state: BackgroundState };
 
 export type Toolkit = {
   driver: WebDriver;
   /** The address of one of the extension's own pages, such as `popup.html`. */
   page(name: string): string;
+  /**
+   * Every change of the background script's state since Firefox started, as
+   * Firefox's own side sees it, which no page of the extension can.
+   */
+  backgroundChanges(): Promise<BackgroundChange[]>;
+  /**
+   * Stop the background script now, whatever keeps it awake, as Firefox does
+   * when it quits or crashes in the middle of something.
+   */
+  stopBackground(): Promise<void>;
   quit(): Promise<void>;
 };
 
@@ -44,8 +64,15 @@ export function builtManifest(): Manifest {
   return JSON.parse(readFileSync(file, "utf8"));
 }
 
-/** Start Firefox and install the built extension into it, as a temporary add-on. */
-export async function startFirefox(): Promise<Toolkit> {
+/**
+ * Start Firefox and install the built extension into it, as a temporary add-on.
+ * `preferences` are set in its profile, over the tests' own.
+ */
+export async function startFirefox({
+  preferences = {},
+}: {
+  preferences?: Record<string, string | number | boolean>;
+} = {}): Promise<Toolkit> {
   const id = builtManifest().browser_specific_settings.gecko.id;
 
   const options = new Options();
@@ -55,18 +82,25 @@ export async function startFirefox(): Promise<Toolkit> {
     "extensions.webextensions.uuids",
     JSON.stringify({ [id]: HOST }),
   );
+  // Nobody can click Firefox's own question when an extension asks for an
+  // optional permission: without it, the request is granted.
+  options.setPreference("extensions.webextOptionalPermissionPrompts", false);
+  for (const [name, value] of Object.entries(preferences)) {
+    options.setPreference(name, value);
+  }
 
   // Since Firefox 153, a page of an extension is opened only for a driver that
   // was started with access to the browser's own, privileged side.
   const service = new ServiceBuilder().addArguments("--allow-system-access");
 
-  const driver = await new Builder()
+  const driver = (await new Builder()
     .forBrowser("firefox")
     .setFirefoxOptions(options)
     .setFirefoxService(service)
-    .build();
+    .build()) as FirefoxDriver;
   try {
-    await (driver as FirefoxDriver).installWebExtension(BUILT, { permanent: false });
+    await driver.installWebExtension(BUILT, { permanent: false });
+    await privileged(driver, WATCH_BACKGROUND, id);
   } catch (error) {
     await driver.quit();
     throw error;
@@ -75,6 +109,59 @@ export async function startFirefox(): Promise<Toolkit> {
   return {
     driver,
     page: (name) => `moz-extension://${HOST}/${name}`,
+    backgroundChanges: () => privileged(driver, READ_BACKGROUND, id),
+    stopBackground: () => privileged(driver, STOP_BACKGROUND, id),
     quit: () => driver.quit(),
   };
+}
+
+// Run on Firefox's own side: write down every change of the extension's
+// background state, as Firefox's idle timer and its wake-ups make them. Firefox
+// sets the state on its \`Extension\`, through an accessor; one on the object
+// itself sees each change as it is made. The list is kept there too, since
+// each privileged script runs in a sandbox of its own.
+const WATCH_BACKGROUND = `
+  const extension = WebExtensionPolicy.getByID(arguments[0]).extension;
+  const changes = (extension.toolkitBackgroundChanges = []);
+  const own = Object.getPrototypeOf(extension);
+  const accessor = Object.getOwnPropertyDescriptor(own, "backgroundState")
+    ?? Object.getOwnPropertyDescriptor(Object.getPrototypeOf(own), "backgroundState");
+  Object.defineProperty(extension, "backgroundState", {
+    configurable: true,
+    get() {
+      return accessor.get.call(this);
+    },
+    set(state) {
+      accessor.set.call(this, state);
+      if (changes.at(-1)?.state !== state) changes.push({ at: Date.now(), state });
+    },
+  });
+  changes.push({ at: Date.now(), state: extension.backgroundState });
+`;
+
+const READ_BACKGROUND = `
+  return [...WebExtensionPolicy.getByID(arguments[0]).extension.toolkitBackgroundChanges];
+`;
+
+// Firefox's own way for its tests to stop an event page, past what would
+// keep it awake (the reasons its idle timer is reset for).
+const STOP_BACKGROUND = `
+  return WebExtensionPolicy.getByID(arguments[0]).extension.terminateBackground({
+    ignoreDevToolsAttached: true,
+    disableResetIdleForTest: true,
+  });
+`;
+
+/** Run a script on Firefox's privileged side, and come back to the pages. */
+async function privileged<T>(
+  driver: FirefoxDriver,
+  script: string,
+  ...args: unknown[]
+): Promise<T> {
+  await driver.setContext(Context.CHROME);
+  try {
+    return await driver.executeScript<T>(script, ...args);
+  } finally {
+    await driver.setContext(Context.CONTENT);
+  }
 }

@@ -1,8 +1,22 @@
 # Nicentra's Toolkit
 
-A Firefox extension that holds my own browser tools. It holds none yet: its toolbar button opens a popup that says hello and which version is installed.
+A Firefox extension that holds my own browser tools. Each tool has a section of its own on the options page and a block of its own in the popup that the toolbar button opens.
 
 It is built with [WXT](https://wxt.dev), React and TypeScript, for Firefox only (Manifest V3, Firefox 142 or newer).
+
+Its pages look like a page of Media Toolkit, and are built the same way: Tailwind 4, the app's theme, Geist, [lucide](https://lucide.dev)'s icons and the app's [shadcn/ui](https://ui.shadcn.com) primitives on [Base UI](https://base-ui.com). The theme, the primitives and the blocks every tool's part is built from are in `src/ui`; each tool is a folder of its own in `src/tools`; `src/entrypoints` has the popup, the options page and the background script, which only list the tools' parts.
+
+## Media Toolkit
+
+The first tool sends the browser's session of a site to [Media Toolkit](https://github.com/nicentra/media-toolkit), the app on this machine that downloads with yt-dlp, so that the app can download what needs an account without a cookie file exported by hand. A session is the site's cookies, the browser's user agent and, for a site the app asks it for, values of the page's local storage.
+
+- **Connect.** On the app's Settings page, make a token for the browser extension. Open the extension's options (the popup's "Options"), paste the app's address and the token, and click "Connect". Only an address on this machine is taken.
+- **Send.** "Send sessions", in the popup or on the options page, sends every site the app wants, and says of each what came of it. A site the app can use but does not want yet, or one it does not list, is sent by itself from the options page.
+- **Check.** A site the app can ask, and has a session of, has a "Check" button on the options page: the app asks the site who is signed in with the session it keeps. The site's row then says the answer and when it was asked, and keeps saying it until the site is checked or sent again. A sending checks each site it sends where the app can, and that answer is kept the same way.
+- **Leave to read a site** is asked for each site, the first time it is sent from the options page; Firefox asks you then. The popup cannot ask: it says which sites still need it.
+- Where the app wants a value of the site's page (OnlyFans' `bcTokenSha`), have the site open in a tab when you send.
+- Nothing is sent or checked by itself: only a click sends, and only to this machine. A check is a request to the site with your session, which some sites count. The extension keeps the token and never a session.
+- A sending goes on when the popup closes, however long the app takes to check a session. Where Firefox was closed in the middle of one, the popup and the options page say that the last sending did not finish.
 
 ## Set-up
 

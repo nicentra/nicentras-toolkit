@@ -1,0 +1,75 @@
+// How each answer of the app is shown, beside what `words.ts` says of it: in
+// the app's status colours, with the icon of the tone.
+import type { Tone } from "@/ui/standing";
+import type { Checked, Outcome, Problem } from "./app";
+import type { SiteResult } from "./send";
+
+/** What stands between the extension and the app, as a tone. */
+export function problemTone(problem: Problem): Tone {
+  switch (problem.kind) {
+    case "unset":
+      // Not connected yet: nothing has gone wrong.
+      return "quiet";
+    case "unreachable":
+    case "slow":
+    case "protocol":
+    case "garbled":
+      // The app is not running, or one of the two is to be updated.
+      return "warn";
+    case "token":
+    case "notApp":
+    case "failed":
+      return "danger";
+  }
+}
+
+/**
+ * What came of sending a site, as a tone: signed in is well; not signed in,
+ * refused or not read is wrong; sent where the site could not tell who is
+ * signed in, or where the app still misses a value of the page, is to be seen
+ * to; sent without a check says nothing either way.
+ */
+export function resultTone(result: SiteResult): Tone {
+  switch (result.kind) {
+    case "sent": {
+      const { check } = result;
+      if (check?.kind === "ok") return answerTone(check.value);
+      if (check || result.missing.length) return "warn";
+      return "quiet";
+    }
+    case "noLeave":
+      return "warn";
+    case "noCookies":
+    case "unread":
+    case "refused":
+    case "problem":
+      return "danger";
+  }
+}
+
+/**
+ * What the site said of who is signed in, as a tone, wherever it is shown:
+ * signed in is well, not signed in is wrong, and an answer that could not
+ * tell is to be seen to.
+ */
+export function answerTone({ signedIn }: Checked): Tone {
+  if (signedIn === true) return "ok";
+  if (signedIn === false) return "danger";
+  return "warn";
+}
+
+/**
+ * What came of a check asked for by a click, as a tone: the answer's own, or,
+ * where nothing was checked, a refusal of the app's (no session of the site,
+ * or a site it cannot ask) to be seen to, and a problem as problems are.
+ */
+export function checkTone(check: Outcome<Checked>): Tone {
+  switch (check.kind) {
+    case "ok":
+      return answerTone(check.value);
+    case "refused":
+      return "warn";
+    default:
+      return problemTone(check);
+  }
+}

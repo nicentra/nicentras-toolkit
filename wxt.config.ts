@@ -1,3 +1,4 @@
+import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "wxt";
 
 // https://wxt.dev/api/config.html
@@ -10,10 +11,21 @@ export default defineConfig({
   // see every import, and so does whoever reads a file.
   imports: false,
   modules: ["@wxt-dev/module-react"],
+  // The pages are styled as Media Toolkit's are, with Tailwind (src/ui/theme.css).
+  vite: () => ({ plugins: [tailwindcss()] }),
   manifest: {
     name: "Nicentra's Toolkit",
     icons: { 48: "icon.svg", 96: "icon.svg" },
     action: { default_icon: "icon.svg" },
+    // Media Toolkit: what it keeps, a site's cookies, the page's storage it
+    // reads from an open tab of the site.
+    permissions: ["storage", "cookies", "scripting"],
+    // Media Toolkit: the app is called on this machine only (`address.ts`).
+    // With these, the browser hands its answers over without CORS.
+    host_permissions: ["http://127.0.0.1/*", "http://localhost/*", "http://[::1]/*"],
+    // Media Toolkit: leave to read a site is asked for that site, from a click
+    // on the options page, never for every site at install.
+    optional_host_permissions: ["*://*/*"],
     browser_specific_settings: {
       gecko: {
         // Mozilla ties a signed add-on to its id for good.
@@ -21,7 +33,12 @@ export default defineConfig({
         // The first version in which Firefox, on Android too, reads
         // `data_collection_permissions`.
         strict_min_version: "142.0",
-        data_collection_permissions: { required: ["none"] },
+        // Media Toolkit sends a site's session (its cookies, the browser's
+        // user agent, values of the page's storage) to the app. The app is on
+        // this machine, but Mozilla counts as transmission whatever is
+        // "handled outside the add-on or the local browser", and a session is
+        // authentication information. Nothing else is collected.
+        data_collection_permissions: { required: ["authenticationInfo"] },
       },
     },
   },
