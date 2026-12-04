@@ -52,3 +52,27 @@ export async function connect(
     10_000,
   );
 }
+
+/**
+ * Run `body`, the body of an async function, on the extension's page open in
+ * the current tab, where `browser` is the extension's API, and give back what
+ * it returns. `args` are its `args`. What only a test does to the browser (a
+ * container made, a cookie put in) is done so, as the extension's own page.
+ */
+export async function inExtension<T>(
+  driver: WebDriver,
+  body: string,
+  ...args: unknown[]
+): Promise<T> {
+  const answer = await driver.executeAsyncScript<{ value?: T; error?: string }>(
+    `const done = arguments[arguments.length - 1];
+     const args = Array.from(arguments).slice(0, -1);
+     (async () => { ${body} })().then(
+       (value) => done({ value }),
+       (error) => done({ error: String(error) }),
+     );`,
+    ...args,
+  );
+  if (answer.error !== undefined) throw new Error(answer.error);
+  return answer.value as T;
+}

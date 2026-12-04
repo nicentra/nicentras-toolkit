@@ -132,7 +132,8 @@ export async function standInApp({
 
 /**
  * A site at `localhost` that signs the browser in: its page sets a cookie and
- * a value in its local storage.
+ * a value in its local storage. `?as=<mark>` adds the mark to both, as
+ * another account's session would differ (`marked`).
  */
 export async function standInSite({
   cookie,
@@ -141,19 +142,34 @@ export async function standInSite({
   cookie: { name: string; value: string };
   storage: { name: string; value: string };
 }): Promise<StandIn> {
-  const server = createServer((_, response) => {
+  const server = createServer((request, response) => {
+    const asked = new URL(request.url ?? "/", "http://stand-in");
+    // Only its page signs in: the icon Firefox asks for sets no cookie.
+    if (asked.pathname !== "/") {
+      response.writeHead(404);
+      response.end();
+      return;
+    }
+    const mark = asked.searchParams.get("as");
+    const value = mark ? marked(cookie.value, mark) : cookie.value;
+    const kept = mark ? marked(storage.value, mark) : storage.value;
     response.writeHead(200, {
       "Content-Type": "text/html; charset=utf-8",
-      "Set-Cookie": `${cookie.name}=${encodeURIComponent(cookie.value)}; Path=/; HttpOnly; SameSite=Lax`,
+      "Set-Cookie": `${cookie.name}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax`,
     });
     response.end(`<!doctype html>
 <title>The site of the test</title>
-<script>localStorage.setItem(${JSON.stringify(storage.name)}, ${JSON.stringify(storage.value)});</script>
+<script>localStorage.setItem(${JSON.stringify(storage.name)}, ${JSON.stringify(kept)});</script>
 <p>Signed in.</p>`);
   });
   // Every loopback address, whichever of them Firefox takes `localhost` for.
   const { url, close } = await listen(server, "::");
   return { url: url.replace("[::]", "localhost"), close };
+}
+
+/** A value of the stand-in site as `?as=<mark>` sets it. */
+export function marked(value: string, mark: string): string {
+  return `${value} (${mark})`;
 }
 
 async function listen(
