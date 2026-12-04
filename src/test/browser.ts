@@ -17,6 +17,9 @@ export const promised = {
     contains(permissions: Browser.permissions.Permissions): Promise<boolean>;
     request(permissions: Browser.permissions.Permissions): Promise<boolean>;
   },
+  runtime: fakeBrowser.runtime as {
+    sendMessage(message: unknown): Promise<unknown>;
+  },
   scripting: fakeBrowser.scripting as {
     executeScript(
       injection: Browser.scripting.ScriptInjection<[string[]], StorageValues>,

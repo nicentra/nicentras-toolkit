@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { fakeBrowser } from "wxt/testing/fake-browser";
+import { promised } from "../../test/browser";
 import { App } from "./App";
 
 it("says which version of the toolkit is installed", () => {
@@ -9,6 +10,8 @@ it("says which version of the toolkit is installed", () => {
     name: "Nicentra's Toolkit",
     version: "1.2.3",
   });
+  // The tools' blocks ask their background parts, which do not answer here.
+  vi.spyOn(promised.runtime, "sendMessage").mockReturnValue(new Promise(() => {}));
 
   render(<App />);
 
