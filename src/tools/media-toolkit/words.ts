@@ -65,8 +65,13 @@ export function checkWords(check: Outcome<Checked>, address: string): string {
   switch (check.kind) {
     case "ok": {
       const { signedIn, as, detail } = check.value;
-      if (signedIn) return as ? `Signed in as ${as}.` : "Signed in.";
-      return detail ? `Not signed in: ${detail}` : "Not signed in with this session.";
+      if (signedIn === true) return as ? `Signed in as ${as}.` : "Signed in.";
+      if (signedIn === false) {
+        return detail ? `Not signed in: ${detail}` : "Not signed in with this session.";
+      }
+      return detail
+        ? `Could not tell who is signed in: ${detail}`
+        : "Could not tell who is signed in.";
     }
     case "refused":
       return `Not checked: ${check.detail}`;

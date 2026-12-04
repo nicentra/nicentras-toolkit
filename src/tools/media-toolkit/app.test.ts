@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { fakeMediaToolkit, tokenRefused } from "../../test/fake-media-toolkit";
-import { hello } from "./app";
-import { problemWords } from "./words";
+import { type Checked, checkSession, hello } from "./app";
+import { checkWords, problemWords } from "./words";
 
 const connection = { address: "http://127.0.0.1:8000", token: "the token of the test" };
 
@@ -93,6 +93,50 @@ describe("what each answer of the app to Connect is said as", () => {
 
     expect(await connectSays()).toBe(
       "Media Toolkit at http://127.0.0.1:8000 did not answer in time.",
+    );
+  });
+});
+
+describe("what the app's check of a session is said as", () => {
+  /** What the tool says of the app's answer to a check of `onlyfans.com`. */
+  async function checkSays(response: () => Response): Promise<string> {
+    fakeMediaToolkit({
+      token: connection.token,
+      answers: { "POST /api/extension/sessions/onlyfans.com/check": response },
+    });
+    return checkWords(
+      await checkSession(connection, "onlyfans.com"),
+      connection.address,
+    );
+  }
+
+  it.each<[Checked, string]>([
+    [
+      { signedIn: true, as: "the account of the test", detail: null },
+      "Signed in as the account of the test.",
+    ],
+    [{ signedIn: true, as: null, detail: null }, "Signed in."],
+    [
+      { signedIn: false, as: null, detail: "The session has run out." },
+      "Not signed in: The session has run out.",
+    ],
+    [
+      { signedIn: null, as: null, detail: "The site could not be reached." },
+      "Could not tell who is signed in: The site could not be reached.",
+    ],
+  ])("%j", async (checked, words) => {
+    expect(await checkSays(() => Response.json(checked))).toBe(words);
+  });
+
+  it("says why the app did not check, where it cannot", async () => {
+    const refused = () =>
+      Response.json(
+        { detail: "There is no session of onlyfans.com." },
+        { status: 409 },
+      );
+
+    expect(await checkSays(refused)).toBe(
+      "Not checked: There is no session of onlyfans.com.",
     );
   });
 });

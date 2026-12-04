@@ -57,7 +57,14 @@ export type SentSession = {
 
 export type Kept = { cookies: number; saved: number | null; missing: string[] };
 
-export type Checked = { signedIn: boolean; as: string | null; detail: string | null };
+export type Checked = {
+  /** Whether the site takes the session; null where it could not be told. */
+  signedIn: boolean | null;
+  /** The account's handle, where it signs in. */
+  as: string | null;
+  /** Why not, or why it could not be told, in the app's words. */
+  detail: string | null;
+};
 
 /** Whether the address and the token are right. */
 export async function hello(connection: Connection): Promise<Outcome<Hello>> {
@@ -129,7 +136,12 @@ export async function checkSession(
   const outcome = await call(connection, "POST", path, { seconds: 60 });
   if (outcome.kind !== "ok") return outcome;
   const body = outcome.value;
-  if (!isObject(body) || typeof body.signedIn !== "boolean") return { kind: "garbled" };
+  if (
+    !isObject(body) ||
+    !(typeof body.signedIn === "boolean" || body.signedIn === null)
+  ) {
+    return { kind: "garbled" };
+  }
   return {
     kind: "ok",
     value: {
