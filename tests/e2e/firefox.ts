@@ -55,6 +55,9 @@ export async function startFirefox(): Promise<Toolkit> {
     "extensions.webextensions.uuids",
     JSON.stringify({ [id]: HOST }),
   );
+  // Nobody can click Firefox's own question when an extension asks for an
+  // optional permission: without it, the request is granted.
+  options.setPreference("extensions.webextOptionalPermissionPrompts", false);
 
   // Since Firefox 153, a page of an extension is opened only for a driver that
   // was started with access to the browser's own, privileged side.

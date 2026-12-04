@@ -1,0 +1,22 @@
+/* The options page's own, beside what src/ui/page.css gives every page. */
+
+main {
+  max-width: 44rem;
+  margin: 0 auto;
+}
+
+.connect,
+.another {
+  max-width: 24rem;
+}
+
+.sites li {
+  display: grid;
+  grid-template-columns: 12rem 1fr 1fr auto;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.sites .site {
+  font-weight: 600;
+}
