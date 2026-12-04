@@ -2,6 +2,7 @@
 // shown as it is; nothing here ever holds a value of a session.
 import type { Checked, Outcome, Problem } from "./app";
 import type { SiteResult } from "./send";
+import type { Begun } from "./settings";
 
 /** What stands between the extension and the app at `address`. */
 export function problemWords(problem: Problem, address: string): string {
@@ -80,12 +81,23 @@ export function checkWords(check: Outcome<Checked>, address: string): string {
   }
 }
 
+/** A sending that began and was never through, and the sites it was to send. */
+export function unfinishedWords(begun: Begun): string {
+  const sites = begun.sites.length ? list(begun.sites) : "no site";
+  return `The last sending did not finish: it began ${when(begun.at / 1000)}, with ${sites}.`;
+}
+
 /** How many sites of a sending went through, as the popup says it. */
 export function summary(results: readonly SiteResult[]): string {
   const sent = results.filter((result) => result.kind === "sent").length;
   return results.length
     ? `${sent} of ${count(results.length, "site")} sent`
     : "no site to send";
+}
+
+/** A moment the app or the extension gave, in seconds, as the browser writes dates. */
+export function when(seconds: number): string {
+  return new Date(seconds * 1000).toLocaleString();
 }
 
 export function count(n: number, thing: string): string {

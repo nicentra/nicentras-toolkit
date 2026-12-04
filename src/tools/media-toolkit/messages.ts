@@ -8,7 +8,9 @@ import {
   send,
   sites,
   status,
+  unfinished,
 } from "./send";
+import type { Begun } from "./settings";
 
 const TOOL = "media-toolkit";
 
@@ -19,6 +21,8 @@ type Asks = {
   sites: { args: object; answer: Reached<SiteStanding[]> };
   /** Send the sites named, or every wanted one. */
   send: { args: { sites?: string[] }; answer: Reached<SiteResult[]> };
+  /** The last sending, where it began and was never through. */
+  unfinished: { args: object; answer: Begun | null };
 };
 
 type Message = {
@@ -54,6 +58,8 @@ function answer(message: Message): Promise<Asks[keyof Asks]["answer"]> {
       return sites();
     case "send":
       return send(message.sites);
+    case "unfinished":
+      return unfinished();
   }
 }
 
@@ -61,7 +67,12 @@ function isMessage(message: unknown): message is Message {
   if (typeof message !== "object" || message === null) return false;
   if (!("tool" in message) || message.tool !== TOOL || !("ask" in message))
     return false;
-  if (message.ask === "status" || message.ask === "sites") return true;
+  if (
+    message.ask === "status" ||
+    message.ask === "sites" ||
+    message.ask === "unfinished"
+  )
+    return true;
   if (message.ask !== "send") return false;
   const named = "sites" in message ? message.sites : undefined;
   return (

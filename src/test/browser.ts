@@ -19,6 +19,7 @@ export const promised = {
   },
   runtime: fakeBrowser.runtime as {
     sendMessage(message: unknown): Promise<unknown>;
+    getPlatformInfo(): Promise<Browser.runtime.PlatformInfo>;
   },
   scripting: fakeBrowser.scripting as {
     executeScript(
