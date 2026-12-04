@@ -44,9 +44,32 @@ export async function connect(
     until.elementLocated(By.css("[role=status]")),
     10_000,
   );
+  // The page fills both fields in from what the extension keeps, and says how
+  // it stands only once it has: what is typed before that is written over.
+  await driver.wait(
+    async () => {
+      const said = await status.getText();
+      return said !== "" && said !== "Asking the app…";
+    },
+    10_000,
+    "The options page did not say how it stands.",
+  );
   await type(driver, field(driver, "Address of the app"), address);
   await type(driver, field(driver, "Token"), token);
   await button(driver, "Connect").click();
+  await connected(driver, address);
+}
+
+/**
+ * Wait until the options page, open in the current tab, says that it is
+ * connected to the app at `address`: after `connect`, and by itself where it
+ * is opened with a token kept.
+ */
+export async function connected(driver: WebDriver, address: string): Promise<void> {
+  const status = await driver.wait(
+    until.elementLocated(By.css("[role=status]")),
+    10_000,
+  );
   await driver.wait(
     until.elementTextIs(status, `Connected to Media Toolkit at ${address}.`),
     10_000,

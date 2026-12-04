@@ -5,7 +5,7 @@
 import { By, until, type WebDriver } from "selenium-webdriver";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import { startFirefox, type Toolkit } from "./firefox";
-import { button, connect, inExtension, whatIsThere } from "./pages";
+import { button, connect, connected, inExtension, whatIsThere } from "./pages";
 import {
   type AppStandIn,
   marked,
@@ -109,8 +109,10 @@ it("sends the store chosen in the options where the default store and a containe
     site.url,
   );
   await waitForTabs(driver, 2);
+  // Opened again, the page connects by itself with the token it keeps, and
+  // lists the sites once: nothing takes the row away again under the test.
   await driver.navigate().refresh();
-  await connect(driver, app.url, TOKEN);
+  await connected(driver, app.url);
 
   // Until one is chosen, the default store.
   const choice = await driver.wait(
