@@ -100,6 +100,8 @@ it("sends a site signed in to in a container only, with the container's cookies 
 it("sends the store chosen in the options where the default store and a container both have the site's cookies", async () => {
   const { driver } = toolkit;
 
+  // It goes on from the test before, whose sending gave the extension leave
+  // to read the site: without leave, a site's row says nothing of its stores.
   // Now signed in to it in a tab of no container as well, as another account.
   await inExtension(
     driver,

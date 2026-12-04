@@ -6,9 +6,9 @@
    the colours of its charts and sidebar, the shadow of its glow, its
    animations but `rise` (a select's list opens without its fade), its WebKit
    scrollbars (Firefox reads only `scrollbar-color`), its view transitions,
-   and the utilities no page of the extension uses yet. Its ambient light, on the body of every page of the
-   app, is the `ambient` utility here, which the options page puts on its
-   body. */
+   and the utilities no page of the extension uses yet. Its ambient light, on
+   the body of every page of the app, is the `ambient` utility here, which the
+   options page puts on its body. */
 
 @import "tailwindcss";
 @import "@fontsource-variable/geist";
