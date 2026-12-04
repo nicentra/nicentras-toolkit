@@ -44,11 +44,103 @@ export async function connect(
     until.elementLocated(By.css("[role=status]")),
     10_000,
   );
+  // The page fills both fields in from what the extension keeps, and says how
+  // it stands only once it has: what is typed before that is written over.
+  await driver.wait(
+    async () => {
+      const said = await status.getText();
+      return said !== "" && said !== "Asking the app…";
+    },
+    10_000,
+    "The options page did not say how it stands.",
+  );
   await type(driver, field(driver, "Address of the app"), address);
   await type(driver, field(driver, "Token"), token);
   await button(driver, "Connect").click();
+  await connected(driver, address);
+}
+
+/**
+ * Wait until the options page, open in the current tab, says that it is
+ * connected to the app at `address`: after `connect`, and by itself where it
+ * is opened with a token kept.
+ */
+export async function connected(driver: WebDriver, address: string): Promise<void> {
+  const status = await driver.wait(
+    until.elementLocated(By.css("[role=status]")),
+    10_000,
+  );
   await driver.wait(
     until.elementTextIs(status, `Connected to Media Toolkit at ${address}.`),
     10_000,
   );
+}
+
+/**
+ * Run `body`, the body of an async function, on the extension's page open in
+ * the current tab, where `browser` is the extension's API, and give back what
+ * it returns. `args` are its `args`. What only a test does to the browser (a
+ * container made, a cookie put in) is done so, as the extension's own page.
+ */
+export async function inExtension<T>(
+  driver: WebDriver,
+  body: string,
+  ...args: unknown[]
+): Promise<T> {
+  const answer = await driver.executeAsyncScript<{ value?: T; error?: string }>(
+    `const done = arguments[arguments.length - 1];
+     const args = Array.from(arguments).slice(0, -1);
+     (async () => { ${body} })().then(
+       (value) => done({ value }),
+       (error) => done({ error: String(error) }),
+     );`,
+    ...args,
+  );
+  if (answer.error !== undefined) throw new Error(answer.error);
+  return answer.value as T;
+}
+
+/**
+ * What the extension's page open in the current tab shows, and what the
+ * browser has that it goes by, for a test that failed to say: the page's
+ * text, the containers, the names of the cookies of `site` in each cookie
+ * store, and the tabs. Names only, though the tests' values are made up.
+ */
+export async function whatIsThere(driver: WebDriver, site: string): Promise<string> {
+  const there = await inExtension(
+    driver,
+    `const site = args[0];
+     let containers;
+     try {
+       containers = (await browser.contextualIdentities.query({})).map(
+         ({ cookieStoreId, name }) => ({ cookieStoreId, name }),
+       );
+     } catch (error) {
+       containers = String(error);
+     }
+     const stores = ["firefox-default"];
+     if (Array.isArray(containers))
+       for (const { cookieStoreId } of containers) stores.push(cookieStoreId);
+     const cookies = {};
+     for (const storeId of stores) {
+       try {
+         const found = await browser.cookies.getAll({
+           domain: site, storeId, firstPartyDomain: null, partitionKey: {},
+         });
+         cookies[storeId] = found.map((cookie) => cookie.name);
+       } catch (error) {
+         cookies[storeId] = String(error);
+       }
+     }
+     const tabs = (await browser.tabs.query({})).map((tab) => ({
+       url: tab.url, store: tab.cookieStoreId, status: tab.status,
+     }));
+     return {
+       browser: navigator.userAgent,
+       page: document.body.innerText,
+       containers, cookies, tabs,
+     };`,
+    site,
+  );
+  return JSON.stringify(there, null, 2);
 }

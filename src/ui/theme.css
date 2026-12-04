@@ -3,12 +3,12 @@
    extension's pages use it. A change to the app's theme is carried over here.
 
    What is the app's and left out: the `dark` variant (both are dark only),
-   the colours of its charts, sidebar and popovers, the shadow of its glow,
-   its animations but `rise`, its WebKit scrollbars (Firefox reads only
-   `scrollbar-color`), its view transitions, and the utilities no page of the
-   extension uses yet. Its ambient light, on the body of every page of the
-   app, is the `ambient` utility here, which the options page puts on its
-   body. */
+   the colours of its charts and sidebar, the shadow of its glow, its
+   animations but `rise` (a select's list opens without its fade), its WebKit
+   scrollbars (Firefox reads only `scrollbar-color`), its view transitions,
+   and the utilities no page of the extension uses yet. Its ambient light, on
+   the body of every page of the app, is the `ambient` utility here, which the
+   options page puts on its body. */
 
 @import "tailwindcss";
 @import "@fontsource-variable/geist";
@@ -49,6 +49,8 @@
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
@@ -86,6 +88,8 @@
   --surface: oklch(0.175 0.014 280);
   --card: oklch(0.185 0.015 280);
   --card-foreground: oklch(0.965 0.004 280);
+  --popover: oklch(0.2 0.017 280);
+  --popover-foreground: oklch(0.965 0.004 280);
 
   --primary: oklch(0.575 0.215 281);
   --primary-foreground: oklch(0.99 0.004 281);

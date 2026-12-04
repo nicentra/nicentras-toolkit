@@ -36,12 +36,18 @@ const youtube: ListedSite = {
   checks: false,
 };
 
-function cookie(name: string, domain: string): Browser.cookies.Cookie {
+const WORK = "firefox-container-2";
+
+function cookie(
+  name: string,
+  domain: string,
+  storeId = "firefox-default",
+): Browser.cookies.Cookie {
   return {
     name,
     value: COOKIE_VALUE,
     domain,
-    storeId: "firefox-default",
+    storeId,
     session: false,
     hostOnly: !domain.startsWith("."),
     expirationDate: 1797242400,
@@ -52,29 +58,50 @@ function cookie(name: string, domain: string): Browser.cookies.Cookie {
   };
 }
 
-/** The browser: the sites the extension may read, their cookies and their open tabs. */
+/**
+ * The browser: the sites the extension may read, its containers, the sites'
+ * cookies in each store and their open tabs (in the default store unless a
+ * tab says another).
+ */
 function browserHas({
   leave,
+  containers = [],
   cookies = [],
   tabs = [],
 }: {
   leave: string[];
+  containers?: { cookieStoreId: string; name: string }[];
   cookies?: Browser.cookies.Cookie[];
-  tabs?: { id: number; url: string }[];
+  tabs?: { id: number; url: string; cookieStoreId?: string }[];
 }) {
+  vi.spyOn(promised.contextualIdentities, "query").mockResolvedValue(containers);
   const granted = leave.flatMap(originsFor);
   vi.spyOn(promised.permissions, "contains").mockImplementation(
     async ({ origins = [] }) => origins.every((origin) => granted.includes(origin)),
   );
   const getAll = vi
     .spyOn(promised.cookies, "getAll")
-    .mockImplementation(async ({ domain = "" }) =>
-      cookies.filter((c) => c.domain.replace(/^\./, "").endsWith(domain)),
+    .mockImplementation(async ({ domain = "", storeId }) =>
+      cookies.filter(
+        (c) => c.storeId === storeId && c.domain.replace(/^\./, "").endsWith(domain),
+      ),
     );
-  vi.spyOn(promised.tabs, "query").mockResolvedValue(tabs as Browser.tabs.Tab[]);
-  vi.spyOn(promised.scripting, "executeScript").mockResolvedValue([
-    { documentId: "the page", frameId: 0, result: { bcTokenSha: PAGE_VALUE } },
-  ]);
+  vi.spyOn(promised.tabs, "query").mockImplementation(
+    async ({ cookieStoreId }) =>
+      tabs
+        .map((tab) => ({ cookieStoreId: "firefox-default", ...tab }))
+        .filter((tab) => tab.cookieStoreId === cookieStoreId) as (Browser.tabs.Tab & {
+        cookieStoreId: string;
+      })[],
+  );
+  // Each tab's page has a value of its own store.
+  vi.spyOn(promised.scripting, "executeScript").mockImplementation(
+    async ({ target }) => {
+      const store = tabs.find((tab) => tab.id === target.tabId)?.cookieStoreId;
+      const value = store ? `${PAGE_VALUE} in ${store}` : PAGE_VALUE;
+      return [{ documentId: "the page", frameId: 0, result: { bcTokenSha: value } }];
+    },
+  );
   return { getAll };
 }
 
@@ -214,6 +241,81 @@ describe("Send sessions", () => {
     expect(app.sessions().get("example.com")).toMatchObject({ storage: {} });
   });
 
+  it("sends the session of a site signed in to in a container, and says which", async () => {
+    const app = fakeMediaToolkit({
+      token: TOKEN,
+      sites: [{ ...onlyfans, checks: false }],
+    });
+    browserHas({
+      leave: ["onlyfans.com"],
+      containers: [{ cookieStoreId: WORK, name: "Work" }],
+      cookies: [cookie("sess", "onlyfans.com", WORK)],
+      tabs: [
+        { id: 7, url: "https://onlyfans.com/" },
+        { id: 8, url: "https://onlyfans.com/", cookieStoreId: WORK },
+      ],
+    });
+
+    const report = await send();
+
+    expect(report.kind === "done" && said(report.value)).toEqual({
+      "onlyfans.com": [`Sent 1 cookie, read from the container "Work".`],
+    });
+    // The page's value is the container's tab's, not the default store's.
+    expect(app.sessions().get("onlyfans.com")).toMatchObject({
+      cookies: [expect.objectContaining({ name: "sess" })],
+      storage: { bcTokenSha: `${PAGE_VALUE} in ${WORK}` },
+    });
+  });
+
+  it("says in which container to open the site where no tab of it is open there", async () => {
+    fakeMediaToolkit({ token: TOKEN, sites: [{ ...onlyfans, checks: false }] });
+    browserHas({
+      leave: ["onlyfans.com"],
+      containers: [{ cookieStoreId: WORK, name: "Work" }],
+      cookies: [cookie("sess", "onlyfans.com", WORK)],
+      tabs: [{ id: 7, url: "https://onlyfans.com/" }],
+    });
+
+    const report = await send();
+
+    expect(report.kind === "done" && said(report.value)).toEqual({
+      "onlyfans.com": [
+        `Sent 1 cookie, read from the container "Work".`,
+        `Open onlyfans.com in a tab of the container "Work" and send again: the app also wants bcTokenSha from its page.`,
+      ],
+    });
+  });
+
+  it("sends the store chosen for a site where more than one has its cookies, and the default one until one is chosen", async () => {
+    const app = fakeMediaToolkit({ token: TOKEN, sites: [patreon] });
+    browserHas({
+      leave: ["patreon.com"],
+      containers: [{ cookieStoreId: WORK, name: "Work" }],
+      cookies: [
+        cookie("default_session", ".patreon.com"),
+        cookie("work_session", ".patreon.com", WORK),
+      ],
+    });
+
+    const before = await send();
+    expect(before.kind === "done" && said(before.value)).toEqual({
+      "patreon.com": ["Sent 1 cookie."],
+    });
+    expect(app.sessions().get("patreon.com")).toMatchObject({
+      cookies: [expect.objectContaining({ name: "default_session" })],
+    });
+
+    await settings.chosenStores.setValue({ "patreon.com": WORK });
+    const after = await send();
+    expect(after.kind === "done" && said(after.value)).toEqual({
+      "patreon.com": [`Sent 1 cookie, read from the container "Work".`],
+    });
+    expect(app.sessions().get("patreon.com")).toMatchObject({
+      cookies: [expect.objectContaining({ name: "work_session" })],
+    });
+  });
+
   it("reads and sends nothing where the app does not take the token", async () => {
     const app = fakeMediaToolkit({ token: "another token", sites: [onlyfans] });
     const { getAll } = browserHas({
@@ -263,18 +365,42 @@ describe("Send sessions", () => {
   });
 });
 
-it("lists the app's sites with whether the extension may read each", async () => {
+it("lists the app's sites with whether the extension may read each, and which stores have the cookies of those it may", async () => {
+  await settings.chosenStores.setValue({ "youtube.com": WORK });
   fakeMediaToolkit({ token: TOKEN, sites: [onlyfans, youtube] });
-  browserHas({ leave: ["youtube.com"] });
+  browserHas({
+    leave: ["youtube.com"],
+    containers: [{ cookieStoreId: WORK, name: "Work" }],
+    cookies: [
+      cookie("SID", ".youtube.com"),
+      cookie("SID", ".youtube.com", WORK),
+      cookie("sess", "onlyfans.com"),
+    ],
+  });
 
   const report = await sites();
 
   expect(
-    report.kind === "done" && report.value.map(({ site, leave }) => ({ site, leave })),
+    report.kind === "done" &&
+      report.value.map(({ site, leave, stores }) => ({ site, leave, stores })),
   ).toEqual([
-    { site: "onlyfans.com", leave: false },
-    { site: "youtube.com", leave: true },
+    // Without leave, nothing of the site is read.
+    { site: "onlyfans.com", leave: false, stores: null },
+    {
+      site: "youtube.com",
+      leave: true,
+      stores: {
+        having: [
+          { id: "firefox-default", container: null },
+          { id: WORK, container: "Work" },
+        ],
+        read: { id: WORK, container: "Work" },
+        passedOver: null,
+      },
+    },
   ]);
+  // What is listed holds nothing of a cookie.
+  expect(JSON.stringify(report)).not.toContain(COOKIE_VALUE);
 });
 
 describe("Check", () => {

@@ -3,6 +3,7 @@
 import type { Checked, Outcome, Problem } from "./app";
 import type { SiteResult } from "./send";
 import type { Begun } from "./settings";
+import type { Stores } from "./stores";
 
 /** What stands between the extension and the app at `address`. */
 export function problemWords(problem: Problem, address: string): string {
@@ -34,9 +35,11 @@ export function resultWords(result: SiteResult, address: string): string[] {
   switch (result.kind) {
     case "sent":
       return [
-        `Sent ${count(result.cookies, "cookie")}.`,
+        result.container
+          ? `Sent ${count(result.cookies, "cookie")}, read from ${storeWords(result.container)}.`
+          : `Sent ${count(result.cookies, "cookie")}.`,
         ...(result.missing.length
-          ? [missingWords(site, result.missing, result.pageRead)]
+          ? [missingWords(site, result.missing, result.pageRead, result.container)]
           : []),
         ...(result.check ? [checkWords(result.check, address)] : []),
       ];
@@ -55,10 +58,54 @@ export function resultWords(result: SiteResult, address: string): string[] {
   }
 }
 
-function missingWords(site: string, missing: string[], pageRead: boolean): string {
+function missingWords(
+  site: string,
+  missing: string[],
+  pageRead: boolean,
+  container: string | null | undefined,
+): string {
+  const tab = container ? `a tab of ${storeWords(container)}` : "a tab";
+  const page = container
+    ? `The page of ${site} in ${storeWords(container)}`
+    : `The page of ${site}`;
   return pageRead
-    ? `The page of ${site} has no ${list(missing)}: sign in there, then send again.`
-    : `Open ${site} in a tab and send again: the app also wants ${list(missing)} from its page.`;
+    ? `${page} has no ${list(missing)}: sign in there, then send again.`
+    : `Open ${site} in ${tab} and send again: the app also wants ${list(missing)} from its page.`;
+}
+
+/** A cookie store, by its container's name: `the container "Work"`, or `no container`. */
+export function storeWords(container: string | null): string {
+  return container ? `the container "${container}"` : "no container";
+}
+
+/** A store as the choice of a site's row offers it. */
+export function storeChoiceWords(container: string | null): string {
+  return container ?? "No container";
+}
+
+/**
+ * What a site's row says of the store it is read from: which container,
+ * where it is one and is not chosen in the row, and a choice that is not
+ * followed, with why. Nothing where the site is read from the default store
+ * and nothing was chosen.
+ */
+export function storesWords(site: string, stores: Stores): string[] {
+  const { read, passedOver, having } = stores;
+  const said: string[] = [];
+  if (read?.container && having.length < 2)
+    said.push(`Read from ${storeWords(read.container)}.`);
+  if (passedOver) {
+    const chosen =
+      passedOver.why === "gone"
+        ? "Chosen to be read from a container that is gone"
+        : `Chosen to be read from ${storeWords(passedOver.container)}, which has no cookie of ${site} any more`;
+    said.push(
+      read
+        ? `${chosen}: read from ${storeWords(read.container)} instead.`
+        : `${chosen}.`,
+    );
+  }
+  return said;
 }
 
 /** What came of having the app check a site's session, or why it was not checked. */

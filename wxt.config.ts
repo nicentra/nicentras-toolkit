@@ -18,8 +18,11 @@ export default defineConfig({
     icons: { 48: "icon.svg", 96: "icon.svg" },
     action: { default_icon: "icon.svg" },
     // Media Toolkit: what it keeps, a site's cookies, the page's storage it
-    // reads from an open tab of the site.
-    permissions: ["storage", "cookies", "scripting"],
+    // reads from an open tab of the site, and the containers' names, to read
+    // a site signed in to in a container tab (`stores.ts`). Firefox takes
+    // `contextualIdentities` only as a required permission; it adds no line
+    // to the note at install, and it turns container tabs on.
+    permissions: ["storage", "cookies", "scripting", "contextualIdentities"],
     // Media Toolkit: the app is called on this machine only (`address.ts`).
     // With these, the browser hands its answers over without CORS.
     host_permissions: ["http://127.0.0.1/*", "http://localhost/*", "http://[::1]/*"],

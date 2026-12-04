@@ -4,6 +4,13 @@ import { browser } from "wxt/browser";
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { Field } from "@/ui/field";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/ui/select";
 import { Problem, Standing, type Tone } from "@/ui/standing";
 import { PartHeading, ToolPart, ToolSection } from "@/ui/tool-section";
 import { takeAddress } from "./address";
@@ -12,8 +19,17 @@ import { Results } from "./Results";
 import type { Reached, SiteResult, SiteStanding } from "./send";
 import * as settings from "./settings";
 import { originsFor, siteOf } from "./sites";
+import type { Stores } from "./stores";
 import { answerTone, checkTone, problemTone } from "./tones";
-import { answerWords, checkWords, problemWords, unfinishedWords, when } from "./words";
+import {
+  answerWords,
+  checkWords,
+  problemWords,
+  storeChoiceWords,
+  storesWords,
+  unfinishedWords,
+  when,
+} from "./words";
 
 /** How the connection stands, as the page says it. */
 type Said = { tone: Tone; words: string };
@@ -179,6 +195,30 @@ export function MediaToolkitOptions() {
       .finally(() => setChecking((sites) => sites.filter((other) => other !== site)));
   }
 
+  /**
+   * Read the site from `store` from now on, where it has cookies in more than
+   * one. The background script reads the choice when it sends.
+   */
+  function choose(site: string, store: string) {
+    setSites((listed) =>
+      listed?.kind === "done"
+        ? {
+            ...listed,
+            value: listed.value.map((standing) =>
+              standing.site === site && standing.stores
+                ? { ...standing, stores: chosen(standing.stores, store) }
+                : standing,
+            ),
+          }
+        : listed,
+    );
+    void (async () => {
+      const kept = await settings.chosenStores.getValue();
+      await settings.chosenStores.setValue({ ...kept, [site]: store });
+      listSites();
+    })();
+  }
+
   function sendTyped(event: FormEvent) {
     event.preventDefault();
     const site = siteOf(typed);
@@ -256,6 +296,7 @@ export function MediaToolkitOptions() {
                 checking={checking}
                 notes={notes}
                 onCheck={check}
+                onChoose={choose}
               />
             ) : (
               <p className="px-(--part-x) text-[0.8rem] text-muted-foreground">
@@ -288,6 +329,7 @@ export function MediaToolkitOptions() {
                 checking={checking}
                 notes={notes}
                 onCheck={check}
+                onChoose={choose}
               />
             </ToolPart>
           )}
@@ -339,6 +381,7 @@ function SiteList({
   checking,
   notes,
   onCheck,
+  onChoose,
 }: {
   sites: SiteStanding[];
   sending: boolean;
@@ -350,6 +393,8 @@ function SiteList({
   /** Why a site's check came to nothing, by site. */
   notes: Record<string, Said>;
   onCheck: (site: string) => void;
+  /** Read a site from another of the stores that have its cookies. */
+  onChoose: (site: string, store: string) => void;
 }) {
   return (
     <ul className="divide-y divide-white/[0.04]">
@@ -376,6 +421,13 @@ function SiteList({
                   {site.leave ? "May be read." : "No leave to read it yet."}
                 </Badge>
               </div>
+              {site.stores && (
+                <StoreOfSite
+                  site={site.site}
+                  stores={site.stores}
+                  onChoose={onChoose}
+                />
+              )}
               <div aria-live="polite" className="space-y-1">
                 {busy ? (
                   <Standing tone="busy" className="text-[0.78rem]">
@@ -428,5 +480,70 @@ function SiteList({
         );
       })}
     </ul>
+  );
+}
+
+/** A site's stores as the choice in its row shows them, the one read from chosen. */
+function chosen(stores: Stores, store: string): Stores {
+  const read = stores.having.find((having) => having.id === store) ?? stores.read;
+  return { ...stores, read, passedOver: null };
+}
+
+/**
+ * Which cookie store a site is read from: a choice where more than one has its
+ * cookies, the container where it is one, and a choice that is not followed.
+ */
+function StoreOfSite({
+  site,
+  stores,
+  onChoose,
+}: {
+  site: string;
+  stores: Stores;
+  onChoose: (site: string, store: string) => void;
+}) {
+  const said = storesWords(site, stores);
+  const choices = Object.fromEntries(
+    stores.having.map((store) => [store.id, storeChoiceWords(store.container)]),
+  );
+  return (
+    <>
+      {stores.having.length > 1 && stores.read && (
+        <div className="flex flex-wrap items-center gap-2 text-[0.78rem] text-muted-foreground">
+          <span>Read from</span>
+          <Select
+            items={choices}
+            value={stores.read.id}
+            onValueChange={(next) => {
+              if (typeof next === "string" && next in choices) onChoose(site, next);
+            }}
+          >
+            <SelectTrigger
+              size="sm"
+              aria-label={`Read ${site} from`}
+              className="min-w-36"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {Object.entries(choices).map(([id, name]) => (
+                <SelectItem key={id} value={id}>
+                  {name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+      {said.map((words, index) => (
+        <Standing
+          key={words}
+          tone={index === said.length - 1 && stores.passedOver ? "warn" : "quiet"}
+          className="text-[0.78rem]"
+        >
+          {words}
+        </Standing>
+      ))}
+    </>
   );
 }

@@ -9,7 +9,22 @@ import { fakeBrowser } from "wxt/testing/fake-browser";
 
 type StorageValues = Record<string, string>;
 
+/**
+ * Firefox's containers (`contextualIdentities`), which neither the types nor
+ * `fakeBrowser` have. The test browser has none until a test says otherwise:
+ * `vi.spyOn(promised.contextualIdentities, "query").mockResolvedValue(…)`.
+ */
+const contextualIdentities = {
+  async query(_details: {
+    name?: string;
+  }): Promise<{ cookieStoreId: string; name: string }[]> {
+    return [];
+  },
+};
+Object.assign(fakeBrowser, { contextualIdentities });
+
 export const promised = {
+  contextualIdentities,
   cookies: fakeBrowser.cookies as {
     getAll(details: Browser.cookies.GetAllDetails): Promise<Browser.cookies.Cookie[]>;
   },
@@ -27,6 +42,8 @@ export const promised = {
     ): Promise<Browser.scripting.InjectionResult<StorageValues>[]>;
   },
   tabs: fakeBrowser.tabs as {
-    query(query: Browser.tabs.QueryInfo): Promise<Browser.tabs.Tab[]>;
+    query(
+      query: Browser.tabs.QueryInfo & { cookieStoreId?: string },
+    ): Promise<(Browser.tabs.Tab & { cookieStoreId?: string })[]>;
   },
 };
