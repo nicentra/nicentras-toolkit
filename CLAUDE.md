@@ -4,7 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-Nicentra's Toolkit is a Firefox extension that holds the owner's own browser tools: one extension that tools are added to over time, among them what used to be user scripts. It holds none yet; the popup says hello and which version is installed. It is for Firefox only, on Manifest V3.
+Nicentra's Toolkit is a Firefox extension that holds the owner's own browser tools: one extension that tools are added to over time, among them what used to be user scripts. It is for Firefox only, on Manifest V3.
+
+It holds one tool so far, **Media Toolkit**: it sends the browser's session of a site (its cookies, the browser's user agent and named values of the page's local storage) to [Media Toolkit](https://github.com/nicentra/media-toolkit), the owner's app on the same machine that downloads with yt-dlp, so that the app can download what needs an account. See "Media Toolkit" below.
 
 ## Commands
 
@@ -29,11 +31,37 @@ Nicentra's Toolkit is a Firefox extension that holds the owner's own browser too
 
 ## Layout
 
-- `wxt.config.ts`: the build and the manifest. WXT writes `manifest.json` from it and from the files in `src/entrypoints/`; no manifest is written by hand.
-- `src/entrypoints/`: one file or folder for each part of the extension (`popup/` today). A tool for one site is a content script there that names its site in its own `matches`.
+- `wxt.config.ts`: the build and the manifest. WXT writes `manifest.json` from it and from the files in `src/entrypoints/`; no manifest is written by hand. A key that is there for a tool says which in a comment.
+- `src/entrypoints/`: one file or folder for each part of the extension: `background.ts`, `popup/`, `options/`. They are thin: each lists the tools' parts and holds nothing of a tool. A content script for one site is a file there that names its site in its own `matches` and imports the rest from its tool's folder.
+- `src/tools/<tool>/`: everything of one tool (`media-toolkit/` today). See "Tools".
+- `src/ui/page.css`: what every page of the extension shares.
+- `src/test/`: what the unit tests share (see "Tests").
 - `public/`: files copied into the extension as they are (the icon). It is at the root, not in `src/`.
-- `tests/e2e/`: the browser tests, and `firefox.ts`, which starts the Firefox they run in.
+- `tests/e2e/`: the browser tests, `firefox.ts`, which starts the Firefox they run in, and `stand-ins.ts`, the servers on this machine that stand in for what the extension talks to.
 - `.github/workflows/ci.yml`: what a pull request has to pass, and the build kept when one is merged.
+
+## Tools
+
+Each tool is a part of its own, in the code and in what the owner sees. The next one follows what Media Toolkit does; there is no registry of tools.
+
+- **Its folder**, `src/tools/<tool>/`, holds all of it: its rules, its background part, its pages' parts, its tests. Nothing of one tool is in another's folder or in an entrypoint.
+- **Its section of the options page**, a component the tool exports (`MediaToolkitOptions` of `Options.tsx`), which `entrypoints/options/App.tsx` lists. It is a `<section class="tool">` with the tool's name as its heading.
+- **Its block of the popup**, likewise (`MediaToolkitPopup` of `Popup.tsx`, listed by `entrypoints/popup/App.tsx`).
+- **Its background part**, a `listen()` that `entrypoints/background.ts` calls. Its pages ask it through `runtime.sendMessage` with messages that name the tool (`tool: "media-toolkit"`), so that each tool's listener answers its own and leaves the others' alone (`messages.ts`). A listener answers the extension's own pages only, never a content script in a web page.
+- **What it keeps**, in `browser.storage.local`, under keys that start with its name (`local:mediaToolkit.…`, `settings.ts`).
+
+## Media Toolkit
+
+The extension's side of a contract with the app, written down in nicentra/media-toolkit#387 ("protocol 1"): four routes under `/api/extension/` (`hello`, `sites`, `PUT sessions/{site}`, `POST sessions/{site}/check`), each with the pairing token as `Authorization: Bearer …`. The paths, the fields and the status codes are the contract's; change them there first.
+
+- **The address and the token** are given on the options page and kept in `browser.storage.local`. Only an address on this machine is taken (`address.ts`: `http://` on `127.0.0.1`, `localhost` or `[::1]`, any port): a session must not cross a network in the clear, and these are the hosts of `host_permissions`, with which Firefox hands the app's answers to the extension without CORS. The token is the one secret the extension keeps; the options page shows it as a password field.
+- **The background script reads and sends** (`send.ts`). The pages ask it (`messages.ts`), so that a session never passes through a page, and a sending goes on when the popup closes. It asks `hello` first, then `sites`, then sends each wanted site, one request each, and asks the app to check the session where the app can (`checks`). What came of it is kept for the popup (`lastSent`), without anything of the session.
+- **A site's session** (`session.ts`): the cookies of the site and the hosts below it from the default cookie store, unpartitioned or in the partition of their own site, with `firstPartyDomain: null` so that first-party isolation hides none; `navigator.userAgent`; and the values of the page's local storage that the app names (`storage` of `sites`), read with `scripting.executeScript` from an open tab of the site, the site's own host first. A site without cookies is not signed in to: nothing is sent.
+- **Its values are secrets.** No value of a cookie or of the page's storage is shown, logged, kept in the extension's storage or put into an error. They go from the browser's API into the one request (`app.ts`) and nowhere else. A request sends nothing of the browser's own (`credentials: "omit"`) and follows no redirect.
+- **Leave to read a site** is an optional host permission (`optional_host_permissions`: every site), asked for the site and the hosts below it (`originsFor` of `sites.ts`) when it is first sent. Firefox asks the owner only for a request made while it handles a click, and a question from the popup would close it, so it is asked on the options page, from the click itself, before anything is awaited (`send` of `Options.tsx`). The popup says which sites lack it.
+- **Each answer of the app is said in one place** (`words.ts`), the app's `detail` as it gives it: connected, the token not the app's (401), nothing answering, something that is not the app, another version of the contract; of a site sent, how many cookies, what of the page's storage the app still misses (and which site to open), refused and why, not signed in to in the browser, no leave yet; of a check, signed in as whom, not signed in, or could not be told.
+- **`data_collection_permissions`** declares `authenticationInfo`: Mozilla counts as transmission whatever is "handled outside the add-on or the local browser", the app included, and a session is authentication information.
+- Nothing is sent by itself yet, only on a click; and only Firefox's default cookie store is read, not a container tab's.
 
 ## Conventions
 
@@ -45,11 +73,16 @@ Nicentra's Toolkit is a Firefox extension that holds the owner's own browser too
 
 Every change to code comes with tests in the same pull request, and a test is there because it would fail if behaviour someone relies on broke: a rule the code decides, an edge that bites, a contract between parts, a bug reproduced before it is fixed. No test of a constant, of a library doing its job, or of "renders without crashing".
 
-- **Unit tests** sit beside the code as `*.test.ts(x)` and run on Vitest with Testing Library. WXT's plugin puts an in-memory `browser` in place of the extension API (`fakeBrowser` of `wxt/testing/fake-browser`). It implements storage, tabs, windows, alarms, notifications, web navigation and a part of `runtime`; whatever else a test needs (`runtime.getManifest`, `cookies`) it stubs with `vi.spyOn(fakeBrowser.…)`.
-- **Browser tests** (`tests/e2e/*.test.ts`) drive the built extension in a real Firefox through Selenium. They are for what only a real browser shows: that Firefox takes the manifest, that a page of the extension works under its content security policy, that a content script meets its site. Keep them few.
+- **Unit tests** sit beside the code as `*.test.ts(x)` and run on Vitest with Testing Library. WXT's plugin puts an in-memory `browser` in place of the extension API (`fakeBrowser` of `wxt/testing/fake-browser`). It implements storage, tabs, windows, alarms, notifications, web navigation and a part of `runtime`; whatever else a test needs (`runtime.getManifest`, `cookies`) it stubs with `vi.spyOn`.
+  - Vitest's `spyOn` sees only the last overload of a function, which in the extension API is the one with a callback. `promised` of `src/test/browser.ts` is the same objects seen by the overloads that return a promise: `vi.spyOn(promised.cookies, "getAll").mockResolvedValue(…)`. A function a test needs that is not there yet is added there.
+  - `fakeMediaToolkit` of `src/test/fake-media-toolkit.ts` puts a stand-in for the app's routes in place of `fetch`: it answers as the contract says, refuses a wrong token with 401, and writes down what arrived.
+- **Browser tests** (`tests/e2e/*.test.ts`) drive the built extension in a real Firefox through Selenium. They are for what only a real browser shows: that Firefox takes the manifest, that a page of the extension works under its content security policy, that a content script meets its site, that a permission is granted from a click. Keep them few.
   - Playwright cannot load an extension into Firefox, which is why they are not written with it.
   - Since Firefox 153 a driver opens an extension's own pages only with access to the browser's privileged side: geckodriver is started with `--allow-system-access`.
   - Firefox gives an add-on's pages a random host in every profile. `firefox.ts` fixes it (the `extensions.webextensions.uuids` preference), and `page("popup.html")` is the address of a page.
+  - Nobody can click Firefox's own question when the extension asks for an optional permission: `firefox.ts` sets `extensions.webextOptionalPermissionPrompts` to false, and a request is granted without one.
+  - No real site and no real app: `stand-ins.ts` starts servers on this machine. Media Toolkit's routes are on `127.0.0.1`, a site that signs the browser in (a cookie and a value of its local storage) is on `localhost`.
+  - geckodriver keeps Ctrl down for what follows a chord in the same `sendKeys`: send a chord by itself.
 - A pull request passes `pnpm run test:all`, which is what CI runs.
 
 ## Firefox MCP
@@ -57,5 +90,5 @@ Every change to code comes with tests in the same pull request, and a test is th
 `.mcp.json` starts Mozilla's Firefox MCP server from `node_modules`: a headless Firefox with an empty profile, for looking at the extension while working on it.
 
 - `install_extension` with `type: "path"` and the absolute path of `.output/firefox-mv3` loads the build (run `pnpm run build` first).
-- The extension's pages are then at `moz-extension://6e1c3f6a-3c9e-4b7e-9d53-0a1f4d2b7c11/`, the host the browser tests use: `popup.html` is the popup. They open because the server's Firefox is given `MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1`; without it, Firefox refuses the navigation.
+- The extension's pages are then at `moz-extension://6e1c3f6a-3c9e-4b7e-9d53-0a1f4d2b7c11/`, the host the browser tests use: `popup.html` is the popup, `options.html` the options page. They open because the server's Firefox is given `MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1`; without it, Firefox refuses the navigation.
 - It is for looking and trying. What has to hold is a test.
