@@ -76,7 +76,7 @@ it("sends a site's session to the app from the options page", async () => {
     10_000,
   );
   await driver.wait(
-    until.elementLocated(By.xpath("//li[span[text()='localhost']]")),
+    until.elementLocated(By.xpath("//li[.//span[text()='localhost']]")),
     10_000,
   );
 

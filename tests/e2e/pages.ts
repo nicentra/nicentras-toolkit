@@ -1,9 +1,11 @@
 // What the browser tests do on the extension's pages, as the owner does it.
 import { By, Key, until, type WebDriver, type WebElement } from "selenium-webdriver";
 
-/** The text field whose label holds `label`. */
+/** The field a label names, by the label's `for`. */
 export function field(driver: WebDriver, label: string): Promise<WebElement> {
-  return driver.findElement(By.xpath(`//label[contains(., '${label}')]//input`));
+  return driver.findElement(
+    By.xpath(`//input[@id = //label[normalize-space() = '${label}']/@for]`),
+  );
 }
 
 /** The button whose text is `name`. */

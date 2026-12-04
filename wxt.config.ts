@@ -1,3 +1,4 @@
+import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "wxt";
 
 // https://wxt.dev/api/config.html
@@ -10,6 +11,8 @@ export default defineConfig({
   // see every import, and so does whoever reads a file.
   imports: false,
   modules: ["@wxt-dev/module-react"],
+  // The pages are styled as Media Toolkit's are, with Tailwind (src/ui/theme.css).
+  vite: () => ({ plugins: [tailwindcss()] }),
   manifest: {
     name: "Nicentra's Toolkit",
     icons: { 48: "icon.svg", 96: "icon.svg" },

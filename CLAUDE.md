@@ -34,7 +34,7 @@ It holds one tool so far, **Media Toolkit**: it sends the browser's session of a
 - `wxt.config.ts`: the build and the manifest. WXT writes `manifest.json` from it and from the files in `src/entrypoints/`; no manifest is written by hand. A key that is there for a tool says which in a comment.
 - `src/entrypoints/`: one file or folder for each part of the extension: `background.ts`, `popup/`, `options/`. They are thin: each lists the tools' parts and holds nothing of a tool. A content script for one site is a file there that names its site in its own `matches` and imports the rest from its tool's folder.
 - `src/tools/<tool>/`: everything of one tool (`media-toolkit/` today). See "Tools".
-- `src/ui/page.css`: what every page of the extension shares.
+- `src/ui/`: what every page of the extension shares: the theme (`theme.css`), the primitives (`button.tsx`, …) and what every tool's part is built from (`page-header.tsx`, `tool-section.tsx`, `standing.tsx`). See "UI".
 - `src/test/`: what the unit tests share (see "Tests").
 - `public/`: files copied into the extension as they are (the icon). It is at the root, not in `src/`.
 - `tests/e2e/`: the browser tests, `firefox.ts`, which starts the Firefox they run in, `stand-ins.ts`, the servers on this machine that stand in for what the extension talks to, and `pages.ts`, what the tests do on the extension's pages.
@@ -45,8 +45,9 @@ It holds one tool so far, **Media Toolkit**: it sends the browser's session of a
 Each tool is a part of its own, in the code and in what the owner sees. The next one follows what Media Toolkit does; there is no registry of tools.
 
 - **Its folder**, `src/tools/<tool>/`, holds all of it: its rules, its background part, its pages' parts, its tests. Nothing of one tool is in another's folder or in an entrypoint.
-- **Its section of the options page**, a component the tool exports (`MediaToolkitOptions` of `Options.tsx`), which `entrypoints/options/App.tsx` lists. It is a `<section class="tool">` with the tool's name as its heading.
-- **Its block of the popup**, likewise (`MediaToolkitPopup` of `Popup.tsx`, listed by `entrypoints/popup/App.tsx`).
+- **Its section of the options page**, a component the tool exports (`MediaToolkitOptions` of `Options.tsx`), which `entrypoints/options/App.tsx` lists. It is a `ToolSection` of `src/ui/tool-section.tsx`, with the tool's name as its heading and its parts as `ToolPart`s.
+- **Its block of the popup**, likewise (`MediaToolkitPopup` of `Popup.tsx`, listed by `entrypoints/popup/App.tsx`), a `ToolSection` that is `compact`.
+- **What its parts show** is the tool's own (Media Toolkit's `words.ts` and `tones.ts`); how a standing, a problem and a result look is `src/ui`'s.
 - **Its background part**, a `listen()` that `entrypoints/background.ts` calls. Its pages ask it through `runtime.sendMessage` with messages that name the tool (`tool: "media-toolkit"`), so that each tool's listener answers its own and leaves the others' alone (`messages.ts`). A listener answers the extension's own pages only, never a content script in a web page.
 - **What it keeps**, in `browser.storage.local`, under keys that start with its name (`local:mediaToolkit.…`, `settings.ts`).
 
@@ -62,14 +63,31 @@ The extension's side of a contract with the app, written down in nicentra/media-
 - **Its values are secrets.** No value of a cookie or of the page's storage is shown, logged, kept in the extension's storage or put into an error. They go from the browser's API into the one request (`app.ts`) and nowhere else. A request sends nothing of the browser's own (`credentials: "omit"`) and follows no redirect.
 - **Leave to read a site** is an optional host permission (`optional_host_permissions`: every site), asked for the site and the hosts below it (`originsFor` of `sites.ts`) when it is first sent. Firefox asks the owner only for a request made while it handles a click, and a question from the popup would close it, so it is asked on the options page, from the click itself, before anything is awaited (`send` of `Options.tsx`). The popup says which sites lack it.
 - **Each answer of the app is said in one place** (`words.ts`), the app's `detail` as it gives it: connected, the token not the app's (401), nothing answering, something that is not the app, another version of the contract; of a site sent, how many cookies, what of the page's storage the app still misses (and which site to open), refused and why, not signed in to in the browser, no leave yet; of a check, signed in as whom, not signed in, or could not be told.
+- **Each answer is shown in one tone** (`tones.ts`), the same wherever it is shown. Of a site sent: signed in is `ok`; not signed in, not signed in to in the browser, refused, not read and a problem are `danger`; a check that could not tell or was not made, a value of the page the app still misses, and no leave yet are `warn`; sent without a check is `quiet`. Of what stands between the extension and the app: not connected yet is `quiet`; nothing answering, too slow, another version of the contract and an answer it does not understand are `warn` (start the app, update one of the two); the token not the app's, not the app and any other answer are `danger`.
 - **`data_collection_permissions`** declares `authenticationInfo`: Mozilla counts as transmission whatever is "handled outside the add-on or the local browser", the app included, and a session is authentication information.
 - Nothing is sent by itself yet, only on a click; and only Firefox's default cookie store is read, not a container tab's.
 
+## UI
+
+The pages look like a page of Media Toolkit, and are built as the app's are: Tailwind 4 through its Vite plugin (`wxt.config.ts`), the app's theme, Geist, lucide's icons and the app's shadcn/ui primitives on Base UI. The rules are the app's (`src/frontend/.cursor/rules/ui-and-icons.mdc` in nicentra/media-toolkit), in the extension's words.
+
+- **The theme is the app's.** `src/ui/theme.css` follows `src/frontend/src/index.css` of nicentra/media-toolkit: its tokens, radius, shadows, base layer and utilities, as far as the pages use them; its top says what it leaves out. A change to the app's theme is carried over there. Both pages import it from their `main.tsx`. Tailwind 4 needs no config file, and there is none.
+- **Dark only**, as the app is: one palette, `color-scheme: dark`.
+- **Build from the primitives in `src/ui`**: `button.tsx`, `input.tsx`, `label.tsx`, `field.tsx`, `badge.tsx`, `spinner.tsx`, one import each (`@/ui/button`) and no barrel file. They are copies of the app's `src/frontend/src/components/ui` with only their imports changed, and their class names and variants stay the app's, so that a copy in either direction stays a copy. A primitive a page needs that is not here yet is copied from there the same way, never drawn by hand. Classes are merged with `cn` of `src/ui/utils.ts`.
+- **A tool's parts are built from the blocks in `src/ui`**: `PageHeader` (the extension's icon, name and version), `ToolSection`, `ToolPart` and `PartHeading` (a tool's section as the app's Settings page heads one, with a panel of parts), `Standing` (a line that says how something stands, with the icon of its tone), `Problem` (an alert in a box of its tone) and `ToneIcon`. The popup's are `compact`.
+- **Icons are `lucide-react`.** Never a raw `<svg>` in a component. The extension's own icon, `public/icon.svg`, is shown as an `<img>`.
+- **Colours are the semantic tokens**: `bg-background`, `text-foreground`, `text-muted-foreground`, `bg-primary`, `text-brand`, `border-border`, `ring-ring`, never a raw palette colour such as `text-amber-300`. Status is `success`, `warning` and `destructive`, which a `Tone` names `ok`, `warn` and `danger`. Hairlines and tints on the dark surfaces are white at low alpha (`border-white/10`). A panel is `surface`.
+- **An icon-only control gets a tooltip and an `aria-label`**: the app's `tooltip.tsx` and its `Tip`, carried over with the first such control. There is none yet.
+- **The words carry the meaning.** An icon says nothing to a screen reader (`aria-hidden`), and neither does a spinner beside words that say what is asked. The roles (`status`, `alert`) and the live regions are the page's, given to a block as it is used.
+- **Motion** honours `prefers-reduced-motion`, as the app's style sheet does. The options page rises into place, with the app's ambient light behind it; the popup is there at once, on the plain background.
+- **Nothing is fetched from the web.** Geist and Geist Mono are bundled (`@fontsource-variable/geist`, `geist-mono`) and loaded from the extension itself.
+- **Focus is shown.** The primitives' rings are the app's (`focus-visible:ring-3`); a panel's parts have room around their controls so that no ring is cut off.
+
 ## Conventions
 
-- **Imports are written out.** WXT's auto-imports are off (`imports: false`), so that Biome and the type checker see every name: `browser` comes from `wxt/browser`, WXT's helpers from `#imports`.
+- **Imports are written out.** WXT's auto-imports are off (`imports: false`), so that Biome and the type checker see every name: `browser` comes from `wxt/browser`, WXT's helpers from `#imports`. What is in `src/ui` is imported as `@/ui/…`: `@` is WXT's alias for `src/`, which the build, the types (`.wxt/tsconfig.json`) and Vitest (`WxtVitest`) all know. The rest is imported by relative paths.
 - **Firefox only.** No code path, manifest key or test is there for another browser. An API that only Firefox has may be missing from the types of `browser`, which follow Chrome's; add it by a declaration, never by a cast to `any`.
-- Biome formats and lints everything, as in Media Toolkit (two spaces, 88 columns, double quotes). A commit runs it on the staged files.
+- Biome formats and lints everything, as in Media Toolkit (two spaces, 88 columns, double quotes), CSS with Tailwind's directives (`css.parser.tailwindDirectives`). A commit runs it on the staged files.
 
 ## Tests
 
@@ -78,6 +96,7 @@ Every change to code comes with tests in the same pull request, and a test is th
 - **Unit tests** sit beside the code as `*.test.ts(x)` and run on Vitest with Testing Library. WXT's plugin puts an in-memory `browser` in place of the extension API (`fakeBrowser` of `wxt/testing/fake-browser`). It implements storage, tabs, windows, alarms, notifications, web navigation and a part of `runtime`; whatever else a test needs (`runtime.getManifest`, `cookies`) it stubs with `vi.spyOn`.
   - Vitest's `spyOn` sees only the last overload of a function, which in the extension API is the one with a callback. `promised` of `src/test/browser.ts` is the same objects seen by the overloads that return a promise: `vi.spyOn(promised.cookies, "getAll").mockResolvedValue(…)`. A function a test needs that is not there yet is added there.
   - `fakeMediaToolkit` of `src/test/fake-media-toolkit.ts` puts a stand-in for the app's routes in place of `fetch`: it answers as the contract says, refuses a wrong token with 401, and writes down what arrived.
+  - happy-dom loads no CSS: nothing in a unit test may depend on a style. A test finds what it looks for by its role, its name or its words.
 - **Browser tests** (`tests/e2e/*.test.ts`) drive the built extension in a real Firefox through Selenium. They are for what only a real browser shows: that Firefox takes the manifest, that a page of the extension works under its content security policy, that a content script meets its site, that a permission is granted from a click, that the background script is not stopped in the middle of a sending. Keep them few.
   - Playwright cannot load an extension into Firefox, which is why they are not written with it.
   - Since Firefox 153 a driver opens an extension's own pages only with access to the browser's privileged side: geckodriver is started with `--allow-system-access`.

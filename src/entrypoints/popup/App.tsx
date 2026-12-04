@@ -1,14 +1,16 @@
 import { browser } from "wxt/browser";
+import { PageHeader } from "@/ui/page-header";
 import { MediaToolkitPopup } from "../../tools/media-toolkit/Popup";
 
 /** What the toolbar button opens: a block for each tool. */
 export function App() {
   const { name, version } = browser.runtime.getManifest();
   return (
-    <main>
-      <h1>{name}</h1>
-      <p className="version">Version {version}</p>
-      <MediaToolkitPopup />
+    <main className="p-4">
+      <PageHeader name={name} version={version} compact />
+      <div className="space-y-4">
+        <MediaToolkitPopup />
+      </div>
     </main>
   );
 }
