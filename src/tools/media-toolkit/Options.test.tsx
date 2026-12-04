@@ -285,3 +285,70 @@ describe("Which store a site is read from", () => {
     expect(screen.queryByText(/container/)).toBeNull();
   });
 });
+
+describe("What the last sending of a site missed of its page", () => {
+  const SAVED = 1796378400;
+  const sent: SiteStanding = { ...onlyfans, saved: SAVED, leave: true };
+  const COULD_NOT =
+    'The page of onlyfans.com in the container "Work" could not be read for bcTokenSha, as it did not load in time: open onlyfans.com in a tab of the container "Work" and send again.';
+
+  beforeEach(async () => {
+    await settings.token.setValue("the token of the test");
+    await settings.missed.setValue({
+      "onlyfans.com": {
+        missing: ["bcTokenSha"],
+        page: "slow",
+        container: "Work",
+        saved: SAVED,
+      },
+    });
+  });
+
+  it("is said in the site's row of the session it is about, whenever the page opens", async () => {
+    background([sent, { ...sent, site: "patreon.com" }]);
+
+    render(<MediaToolkitOptions />);
+
+    const row = (await screen.findByText(COULD_NOT)).closest("li");
+    expect(row).toHaveTextContent("onlyfans.com");
+    expect(screen.getAllByText(/could not be read/)).toHaveLength(1);
+  });
+
+  it("is not said of a session the app got from elsewhere since, or of none", async () => {
+    background([
+      { ...sent, saved: SAVED + 60 },
+      { ...sent, site: "patreon.com", saved: null },
+      { ...sent, site: "fansly.com" },
+    ]);
+    const missed: settings.Missed = {
+      missing: ["bcTokenSha"],
+      page: "read",
+      container: null,
+      saved: SAVED,
+    };
+    await settings.missed.setValue({
+      "onlyfans.com": missed,
+      "patreon.com": missed,
+      "fansly.com": missed,
+    });
+
+    render(<MediaToolkitOptions />);
+
+    // The one site whose session is still the one it is about.
+    await screen.findByText(
+      "The page of fansly.com has no bcTokenSha: sign in there, then send again.",
+    );
+    expect(screen.getAllByText(/has no bcTokenSha/)).toHaveLength(1);
+  });
+
+  it("goes from the row once a sending of the site misses nothing", async () => {
+    background([sent]);
+    render(<MediaToolkitOptions />);
+    await screen.findByText(COULD_NOT);
+
+    // As the background script keeps it after such a sending.
+    await settings.missed.setValue({});
+
+    await vi.waitFor(() => expect(screen.queryByText(COULD_NOT)).toBeNull());
+  });
+});
