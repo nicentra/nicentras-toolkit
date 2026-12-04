@@ -1,7 +1,9 @@
 // How the tool's pages ask its background part (`send.ts`) for something. A
 // message names the tool, so that each tool's listener answers its own.
 import { type Browser, browser } from "wxt/browser";
+import type { Outcome } from "./app";
 import {
+  check,
   type Reached,
   type SiteResult,
   type SiteStanding,
@@ -9,6 +11,7 @@ import {
   sites,
   status,
 } from "./send";
+import type { Answer } from "./settings";
 
 const TOOL = "media-toolkit";
 
@@ -19,6 +22,8 @@ type Asks = {
   sites: { args: object; answer: Reached<SiteStanding[]> };
   /** Send the sites named, or every wanted one. */
   send: { args: { sites?: string[] }; answer: Reached<SiteResult[]> };
+  /** Have the app ask a site who is signed in, and keep the answer. */
+  check: { args: { site: string }; answer: Reached<Outcome<Answer>> };
 };
 
 type Message = {
@@ -54,6 +59,8 @@ function answer(message: Message): Promise<Asks[keyof Asks]["answer"]> {
       return sites();
     case "send":
       return send(message.sites);
+    case "check":
+      return check(message.site);
   }
 }
 
@@ -62,6 +69,8 @@ function isMessage(message: unknown): message is Message {
   if (!("tool" in message) || message.tool !== TOOL || !("ask" in message))
     return false;
   if (message.ask === "status" || message.ask === "sites") return true;
+  if (message.ask === "check")
+    return "site" in message && typeof message.site === "string";
   if (message.ask !== "send") return false;
   const named = "sites" in message ? message.sites : undefined;
   return (

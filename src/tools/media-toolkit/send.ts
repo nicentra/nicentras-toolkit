@@ -91,8 +91,52 @@ export async function send(names?: readonly string[]): Promise<Reached<SiteResul
   const results: SiteResult[] = [];
   for (const site of chosen) results.push(await sendOne(connection, site));
 
-  await settings.lastSent.setValue({ at: Date.now(), results });
+  const at = Date.now();
+  await settings.lastSent.setValue({ at, results });
+  await keepAnswers((kept) => {
+    // An answer is about the session it was asked of: one the app no longer
+    // keeps takes its answer along, and the new one's check, if any, comes in.
+    for (const result of results) {
+      if (result.kind !== "sent") continue;
+      delete kept[result.site];
+      if (result.check?.kind === "ok")
+        kept[result.site] = { ...result.check.value, at };
+    }
+  });
   return { ...reached, value: results };
+}
+
+/**
+ * Have the app ask a site who is signed in with the session it keeps, and
+ * keep the answer beside the site. Nothing of the browser is read or sent.
+ * Where nothing was checked (the app cannot ask the site, has no session of
+ * it, or could not be reached), what was kept stays as it was.
+ */
+export async function check(site: string): Promise<Reached<Outcome<settings.Answer>>> {
+  const reached = await reach();
+  if (reached.kind !== "done") return reached;
+  const checked = await checkSession(reached.value, site);
+  if (checked.kind !== "ok") return { ...reached, value: checked };
+  const answer = { ...checked.value, at: Date.now() };
+  await keepAnswers((kept) => {
+    kept[site] = answer;
+  });
+  return { ...reached, value: { kind: "ok", value: answer } };
+}
+
+/** The writes to the kept answers, one after the other, so that none is lost. */
+let keeping: Promise<void> = Promise.resolve();
+
+function keepAnswers(change: (kept: Record<string, settings.Answer>) => void) {
+  // A write that failed holds up none after it.
+  keeping = keeping
+    .catch(() => undefined)
+    .then(async () => {
+      const kept = { ...(await settings.answers.getValue()) };
+      change(kept);
+      await settings.answers.setValue(kept);
+    });
+  return keeping;
 }
 
 async function sendOne(
