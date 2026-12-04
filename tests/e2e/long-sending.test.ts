@@ -1,0 +1,157 @@
+// A sending that outlasts the background script's idle time (#7). Firefox stops
+// an idle event page after `extensions.background.idle.timeout` (30 seconds by
+// default, 3 here), and a request under way does not count as busy: without
+// being kept awake, a check that the app answers late is cut off.
+import { By, until, type WebDriver } from "selenium-webdriver";
+import { afterAll, beforeAll, expect, it } from "vitest";
+import { type BackgroundChange, startFirefox, type Toolkit } from "./firefox";
+import { button, connect } from "./pages";
+import { type AppStandIn, type StandIn, standInApp, standInSite } from "./stand-ins";
+
+const IDLE = 3_000;
+/** Longer than two idle times, so that no one reset of the timer covers it. */
+const CHECK = 8_000;
+const TOKEN = "the token of the test";
+const CHECK_PATH = "/api/extension/sessions/localhost/check";
+const DONE = "localhost Sent 1 cookie. Signed in as the account of the test.";
+
+let toolkit: Toolkit;
+let app: AppStandIn;
+let site: StandIn;
+
+beforeAll(async () => {
+  app = await standInApp({
+    token: TOKEN,
+    sites: [
+      { site: "localhost", wanted: true, saved: null, storage: [], checks: true },
+    ],
+    signedInAs: "the account of the test",
+    checkAfter: CHECK,
+  });
+  site = await standInSite({
+    cookie: { name: "session", value: "the session of the test" },
+    storage: { name: "unwanted", value: "the page value of the test" },
+  });
+  toolkit = await startFirefox({
+    preferences: { "extensions.background.idle.timeout": IDLE },
+  });
+
+  const { driver } = toolkit;
+  await driver.get(site.url);
+  await driver.wait(until.elementLocated(By.xpath("//p[text()='Signed in.']")), 10_000);
+  await driver.switchTo().newWindow("tab");
+  await driver.get(toolkit.page("options.html"));
+  await connect(driver, app.url, TOKEN);
+  await driver.wait(
+    until.elementLocated(By.xpath("//li[span[text()='localhost']]")),
+    10_000,
+  );
+});
+
+afterAll(async () => {
+  await toolkit?.quit();
+  await app?.close();
+  await site?.close();
+});
+
+it("ends a sending from the options page whose check outlasts the idle time, and says it", async () => {
+  const { driver } = toolkit;
+  const began = Date.now();
+  await button(driver, "Send sessions").click();
+
+  const results = await driver.wait(
+    until.elementLocated(By.css("[aria-label='What came of it']")),
+    CHECK + 10_000,
+  );
+  expect(await results.getText()).toBe(DONE);
+  const ended = Date.now();
+  expect(checks()).toEqual(["answered"]);
+  expect(stops(await toolkit.backgroundChanges(), began, ended)).toEqual([]);
+
+  // Kept awake for the sending and no longer: Firefox stops it once idle.
+  await driver.wait(
+    async () => stops(await toolkit.backgroundChanges(), ended, Infinity).length > 0,
+    IDLE + 5_000,
+    "The background script was kept awake after the sending.",
+  );
+});
+
+it("ends a sending from the popup that was closed, and the popup says it when opened again", async () => {
+  const { driver } = toolkit;
+  app.happened.length = 0;
+  await driver.get(toolkit.page("popup.html"));
+  await driver.wait(async () => (await lastSentText(driver)) !== "", 10_000);
+  const before = await lastSentText(driver);
+
+  await button(driver, "Send sessions").click();
+  await driver.wait(checkAsked, 5_000, "No check was asked.");
+  // The popup closes; the sending goes on without it.
+  await driver.get("about:blank");
+  await driver.wait(() => checks().includes("answered"), CHECK + 10_000);
+  expect(checks()).toEqual(["answered"]);
+
+  await driver.get(toolkit.page("popup.html"));
+  await driver.wait(
+    async () => (await lastSentText(driver)) !== before,
+    5_000,
+    "The popup still says the sending before.",
+  );
+  expect(await lastSentText(driver)).toMatch(/^Last sent .*: 1 of 1 site sent\.$/);
+});
+
+it("says a sending that was cut off all the same as not finished", async () => {
+  const { driver } = toolkit;
+  app.happened.length = 0;
+  await driver.get(toolkit.page("options.html"));
+  await driver.wait(
+    until.elementLocated(By.xpath("//li[span[text()='localhost']]")),
+    10_000,
+  );
+
+  await button(driver, "Send sessions").click();
+  await driver.wait(checkAsked, 5_000, "No check was asked.");
+  // As when Firefox quits or crashes in the middle.
+  await toolkit.stopBackground();
+
+  const unfinished = By.xpath(
+    "//p[starts-with(text(), 'The last sending did not finish')]",
+  );
+  const said = await driver.wait(until.elementLocated(unfinished), 10_000);
+  expect(await said.getText()).toMatch(
+    /^The last sending did not finish: it began .+, with localhost\.$/,
+  );
+  expect(checks()).toEqual(["dropped"]);
+
+  // The popup says it too, next to the last sending that went through.
+  await driver.get(toolkit.page("popup.html"));
+  await driver.wait(until.elementLocated(unfinished), 10_000);
+  expect(await lastSentText(driver)).toMatch(/^Last sent .*: 1 of 1 site sent\.$/);
+});
+
+/** Whether the stand-in was asked for a check. */
+function checkAsked(): boolean {
+  return app.happened.some((h) => h.path === CHECK_PATH && h.what === "came");
+}
+
+/** What became of each check the stand-in was asked: answered or dropped. */
+function checks(): string[] {
+  return app.happened
+    .filter((h) => h.path === CHECK_PATH && h.what !== "came")
+    .map((h) => h.what);
+}
+
+/** When the background script was stopped between `from` and `to`. */
+function stops(changes: BackgroundChange[], from: number, to: number): number[] {
+  return changes
+    .filter(
+      (change) => change.state === "stopped" && change.at > from && change.at < to,
+    )
+    .map((change) => change.at);
+}
+
+async function lastSentText(driver: WebDriver): Promise<string> {
+  const [found] = await driver.findElements(
+    By.xpath("//p[starts-with(text(), 'Last sent') or text()='Nothing sent yet.']"),
+  );
+  return found ? await found.getText() : "";
+}

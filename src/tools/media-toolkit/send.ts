@@ -71,11 +71,51 @@ export async function sites(): Promise<Reached<SiteStanding[]>> {
 }
 
 /**
+ * How often a sending under way calls the extension API, in ms. Firefox stops
+ * an idle background script after `extensions.background.idle.timeout` (30
+ * seconds by default), and a request under way, or a page waiting for the
+ * answer to its message, does not count as busy: a check the app answers late
+ * was cut off (#7). Each call that Firefox answers in its own process starts
+ * the idle time again.
+ */
+export const AWAKE_EVERY = 1_000;
+
+/** The sendings under way in this background script, by when each began. */
+const underWay = new Set<number>();
+/** When the last sending that this background script wrote down began. */
+let latestBegun = 0;
+let awake: ReturnType<typeof setInterval> | undefined;
+
+/**
  * Send the sessions of the sites named, or of every wanted site, one request
  * each, and keep what came of it. A site the app does not list is sent as one
- * it wants nothing of the page's storage of.
+ * it wants nothing of the page's storage of. The background script is kept
+ * awake until it is through.
  */
 export async function send(names?: readonly string[]): Promise<Reached<SiteResult[]>> {
+  let at = Date.now();
+  while (underWay.has(at)) at++;
+  keepAwake(at);
+  try {
+    return await sendAll(at, names);
+  } finally {
+    letSleep(at);
+  }
+}
+
+/**
+ * The last sending that began and was never through, where it is not under
+ * way: the browser quit or crashed in the middle. None where it went through.
+ */
+export async function unfinished(): Promise<settings.Begun | null> {
+  const begun = await settings.begun.getValue();
+  return begun && !underWay.has(begun.at) ? begun : null;
+}
+
+async function sendAll(
+  at: number,
+  names: readonly string[] | undefined,
+): Promise<Reached<SiteResult[]>> {
   const reached = await reach();
   if (reached.kind !== "done") return reached;
   const connection = reached.value;
@@ -88,11 +128,42 @@ export async function send(names?: readonly string[]): Promise<Reached<SiteResul
         (name) => listed.value.find((site) => site.site === name) ?? unlisted(name),
       )
     : listed.value.filter((site) => site.wanted);
+
+  // Written down before anything is sent, so that a sending that is cut off
+  // is said as that, and never as nothing.
+  latestBegun = at;
+  await settings.begun.setValue({ at, sites: chosen.map((site) => site.site) });
+
   const results: SiteResult[] = [];
   for (const site of chosen) results.push(await sendOne(connection, site));
 
   await settings.lastSent.setValue({ at: Date.now(), results });
+  // A sending that began since is under way, and stays written down.
+  if (latestBegun === at) await settings.begun.setValue(null);
   return { ...reached, value: results };
+}
+
+/** Keep the background script awake while any sending is under way. */
+function keepAwake(at: number): void {
+  underWay.add(at);
+  awake ??= setInterval(stir, AWAKE_EVERY);
+}
+
+/** Let Firefox stop the background script once no sending is under way. */
+function letSleep(at: number): void {
+  underWay.delete(at);
+  if (underWay.size) return;
+  clearInterval(awake);
+  awake = undefined;
+}
+
+/** One call that Firefox answers in its own process, which is all that counts. */
+async function stir(): Promise<void> {
+  try {
+    await browser.runtime.getPlatformInfo();
+  } catch {
+    // Nothing to do: the next one comes in a moment.
+  }
 }
 
 async function sendOne(

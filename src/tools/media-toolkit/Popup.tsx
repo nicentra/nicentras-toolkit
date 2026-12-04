@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { browser } from "wxt/browser";
 import { ask } from "./messages";
-import { Results, when } from "./Results";
+import { Results } from "./Results";
 import type { Reached, SiteResult } from "./send";
 import * as settings from "./settings";
-import { problemWords, summary } from "./words";
+import { problemWords, summary, unfinishedWords, when } from "./words";
 
 /** The tool's block of the popup: how it stands, and "Send sessions". */
 export function MediaToolkitPopup() {
@@ -12,6 +12,11 @@ export function MediaToolkitPopup() {
   const [lastSent, setLastSent] = useState<settings.LastSent | null>(null);
   const [results, setResults] = useState<Reached<SiteResult[]> | null>(null);
   const [sending, setSending] = useState(false);
+  const [unfinished, setUnfinished] = useState<settings.Begun | null>(null);
+
+  const askUnfinished = useCallback(() => {
+    ask("unfinished").then(setUnfinished, () => setUnfinished(null));
+  }, []);
 
   useEffect(() => {
     ask("status").then(
@@ -24,15 +29,19 @@ export function MediaToolkitPopup() {
       () => setStanding("The extension's background script did not answer."),
     );
     settings.lastSent.getValue().then(setLastSent);
+    askUnfinished();
     return settings.lastSent.watch(setLastSent);
-  }, []);
+  }, [askUnfinished]);
 
   function send() {
     setSending(true);
     setResults(null);
     ask("send")
       .then(setResults, () => setResults(null))
-      .finally(() => setSending(false));
+      .finally(() => {
+        setSending(false);
+        askUnfinished();
+      });
   }
 
   return (
@@ -44,6 +53,7 @@ export function MediaToolkitPopup() {
           ? `Last sent ${when(lastSent.at / 1000)}: ${summary(lastSent.results)}.`
           : "Nothing sent yet."}
       </p>
+      {unfinished && !sending && <p>{unfinishedWords(unfinished)}</p>}
       <div className="actions">
         <button type="button" disabled={sending} onClick={send}>
           Send sessions

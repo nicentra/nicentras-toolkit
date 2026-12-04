@@ -22,8 +22,3 @@ export function Results({ reached }: { reached: Reached<SiteResult[]> }) {
     </ul>
   );
 }
-
-/** A moment the app or the extension gave, in seconds, as the browser writes dates. */
-export function when(seconds: number): string {
-  return new Date(seconds * 1000).toLocaleString();
-}

@@ -2,11 +2,11 @@ import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { browser } from "wxt/browser";
 import { takeAddress } from "./address";
 import { ask } from "./messages";
-import { Results, when } from "./Results";
+import { Results } from "./Results";
 import type { Reached, SiteResult, SiteStanding } from "./send";
 import * as settings from "./settings";
 import { originsFor, siteOf } from "./sites";
-import { problemWords } from "./words";
+import { problemWords, unfinishedWords, when } from "./words";
 
 /** The tool's section of the options page: where the app is, and its sites. */
 export function MediaToolkitOptions() {
@@ -18,6 +18,11 @@ export function MediaToolkitOptions() {
   const [sending, setSending] = useState(false);
   const [typed, setTyped] = useState("");
   const [typedNote, setTypedNote] = useState("");
+  const [unfinished, setUnfinished] = useState<settings.Begun | null>(null);
+
+  const askUnfinished = useCallback(() => {
+    ask("unfinished").then(setUnfinished, () => setUnfinished(null));
+  }, []);
 
   const listSites = useCallback(() => {
     ask("sites").then(setSites, () => setSites(null));
@@ -46,13 +51,16 @@ export function MediaToolkitOptions() {
       ]);
       setAddress(where);
       setToken(secret);
-      if (secret) await tellStanding();
-      else
+      if (secret) {
+        // Without a token, no sending can have begun.
+        askUnfinished();
+        await tellStanding();
+      } else
         setStanding(
           "Not connected yet: paste the address and the token that the app's Settings page shows.",
         );
     })();
-  }, [tellStanding]);
+  }, [tellStanding, askUnfinished]);
 
   async function connect(event: FormEvent) {
     event.preventDefault();
@@ -97,6 +105,7 @@ export function MediaToolkitOptions() {
       .finally(() => {
         setSending(false);
         listSites();
+        askUnfinished();
       });
   }
 
@@ -197,6 +206,7 @@ export function MediaToolkitOptions() {
 
       <div aria-live="polite">
         {sending && <p>Sending…</p>}
+        {unfinished && !sending && <p>{unfinishedWords(unfinished)}</p>}
         {results && <Results reached={results} />}
       </div>
     </section>

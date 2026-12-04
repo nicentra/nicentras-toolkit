@@ -23,6 +23,7 @@ function background(listed: SiteStanding[]) {
     .mockImplementation(async (message) => {
       const { ask } = message as { ask: string };
       if (ask === "status") return { address: ADDRESS, kind: "done", value: null };
+      if (ask === "unfinished") return null;
       if (ask === "sites") {
         return { address: ADDRESS, kind: "done", value: listed } satisfies Reached<
           SiteStanding[]

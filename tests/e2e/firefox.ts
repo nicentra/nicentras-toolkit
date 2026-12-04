@@ -47,6 +47,11 @@ export type Toolkit = {
    * Firefox's own side sees it, which no page of the extension can.
    */
   backgroundChanges(): Promise<BackgroundChange[]>;
+  /**
+   * Stop the background script now, whatever keeps it awake, as Firefox does
+   * when it quits or crashes in the middle of something.
+   */
+  stopBackground(): Promise<void>;
   quit(): Promise<void>;
 };
 
@@ -105,6 +110,7 @@ export async function startFirefox({
     driver,
     page: (name) => `moz-extension://${HOST}/${name}`,
     backgroundChanges: () => privileged(driver, READ_BACKGROUND, id),
+    stopBackground: () => privileged(driver, STOP_BACKGROUND, id),
     quit: () => driver.quit(),
   };
 }
@@ -135,6 +141,15 @@ const WATCH_BACKGROUND = `
 
 const READ_BACKGROUND = `
   return [...WebExtensionPolicy.getByID(arguments[0]).extension.toolkitBackgroundChanges];
+`;
+
+// Firefox's own way for its tests to stop an event page, past what would
+// keep it awake (the reasons its idle timer is reset for).
+const STOP_BACKGROUND = `
+  return WebExtensionPolicy.getByID(arguments[0]).extension.terminateBackground({
+    ignoreDevToolsAttached: true,
+    disableResetIdleForTest: true,
+  });
 `;
 
 /** Run a script on Firefox's privileged side, and come back to the pages. */
