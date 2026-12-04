@@ -75,7 +75,7 @@ it("sends a site's session to the app from the options page", async () => {
     10_000,
   );
   await driver.wait(
-    until.elementLocated(By.xpath("//li[span[text()='localhost']]")),
+    until.elementLocated(By.xpath("//li[.//span[text()='localhost']]")),
     10_000,
   );
 
@@ -127,8 +127,11 @@ it("sends a site's session to the app from the options page", async () => {
   expect(await last.getText()).toMatch(/: 1 of 1 site sent\.$/);
 });
 
+/** The field a label names, by the label's `for`. */
 function field(driver: WebDriver, label: string): Promise<WebElement> {
-  return driver.findElement(By.xpath(`//label[contains(., '${label}')]//input`));
+  return driver.findElement(
+    By.xpath(`//input[@id = //label[normalize-space() = '${label}']/@for]`),
+  );
 }
 
 function button(driver: WebDriver, name: string): WebElement {

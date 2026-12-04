@@ -19,6 +19,8 @@ it("opens its popup in Firefox and says which version is installed", async () =>
   const heading = await driver.wait(until.elementLocated(By.css("h1")), 10_000);
   expect(await heading.getText()).toBe("Nicentra's Toolkit");
 
-  const version = await driver.findElement(By.css(".version")).getText();
+  const version = await driver
+    .findElement(By.xpath("//header//p[starts-with(., 'Version ')]"))
+    .getText();
   expect(version).toBe(`Version ${builtManifest().version}`);
 });
