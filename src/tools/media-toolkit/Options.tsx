@@ -8,12 +8,12 @@ import { Problem, Standing, type Tone } from "@/ui/standing";
 import { PartHeading, ToolPart, ToolSection } from "@/ui/tool-section";
 import { takeAddress } from "./address";
 import { ask } from "./messages";
-import { Results, when } from "./Results";
+import { Results } from "./Results";
 import type { Reached, SiteResult, SiteStanding } from "./send";
 import * as settings from "./settings";
 import { originsFor, siteOf } from "./sites";
 import { answerTone, checkTone, problemTone } from "./tones";
-import { answerWords, checkWords, problemWords } from "./words";
+import { answerWords, checkWords, problemWords, unfinishedWords, when } from "./words";
 
 /** How the connection stands, as the page says it. */
 type Said = { tone: Tone; words: string };
@@ -31,6 +31,11 @@ export function MediaToolkitOptions() {
   const [answers, setAnswers] = useState<Record<string, settings.Answer>>({});
   const [checking, setChecking] = useState<string[]>([]);
   const [notes, setNotes] = useState<Record<string, Said>>({});
+  const [unfinished, setUnfinished] = useState<settings.Begun | null>(null);
+
+  const askUnfinished = useCallback(() => {
+    ask("unfinished").then(setUnfinished, () => setUnfinished(null));
+  }, []);
 
   const listSites = useCallback(() => {
     ask("sites").then(setSites, () => setSites(null));
@@ -72,15 +77,18 @@ export function MediaToolkitOptions() {
       ]);
       setAddress(where);
       setToken(secret);
-      if (secret) await tellStanding();
-      else
+      if (secret) {
+        // Without a token, no sending can have begun.
+        askUnfinished();
+        await tellStanding();
+      } else
         setStanding({
           tone: "quiet",
           words:
             "Not connected yet: paste the address and the token that the app's Settings page shows.",
         });
     })();
-  }, [tellStanding]);
+  }, [tellStanding, askUnfinished]);
 
   async function connect(event: FormEvent) {
     event.preventDefault();
@@ -130,6 +138,7 @@ export function MediaToolkitOptions() {
         setSending(false);
         listSites();
         settings.answers.getValue().then(setAnswers, () => undefined);
+        askUnfinished();
       });
   }
 
@@ -313,6 +322,9 @@ export function MediaToolkitOptions() {
 
       <ToolPart aria-live="polite">
         {sending && <Standing tone="busy">Sending…</Standing>}
+        {unfinished && !sending && (
+          <Standing tone="warn">{unfinishedWords(unfinished)}</Standing>
+        )}
         {results && <Results reached={results} />}
       </ToolPart>
     </ToolSection>

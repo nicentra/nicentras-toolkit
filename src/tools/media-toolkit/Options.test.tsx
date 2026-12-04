@@ -3,9 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { promised } from "../../test/browser";
 import type { Outcome } from "./app";
 import { MediaToolkitOptions } from "./Options";
-import { when } from "./Results";
 import type { Reached, SiteStanding } from "./send";
 import * as settings from "./settings";
+import { when } from "./words";
 
 const ADDRESS = "http://127.0.0.1:8000";
 
@@ -28,6 +28,7 @@ function background(
     .mockImplementation(async (message) => {
       const { ask } = message as { ask: string };
       if (ask === "status") return { address: ADDRESS, kind: "done", value: null };
+      if (ask === "unfinished") return null;
       if (ask === "sites") {
         return { address: ADDRESS, kind: "done", value: listed } satisfies Reached<
           SiteStanding[]

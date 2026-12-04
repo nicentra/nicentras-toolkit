@@ -17,9 +17,22 @@ export type StandIn = {
   close(): Promise<void>;
 };
 
+/**
+ * What became of a request, and when, in ms since 1970: it came, it was
+ * answered, or the browser closed its connection before it was answered.
+ */
+export type Happening = {
+  at: number;
+  what: "came" | "answered" | "dropped";
+  method: string;
+  path: string;
+};
+
 export type AppStandIn = StandIn & {
   /** Every request, in the order it came. */
   arrived: Arrival[];
+  /** Every request's coming and going, in order. */
+  happened: Happening[];
   /** Who the check says is signed in, on every site, from now on. */
   signedInAs: string;
 };
@@ -37,13 +50,17 @@ export async function standInApp({
   token,
   sites: given,
   signedInAs,
+  checkAfter = 0,
 }: {
   token: string;
   sites: ListedSite[];
   /** Who the check says is signed in, on every site, until it is changed. */
   signedInAs: string;
+  /** How long a check takes to be answered, in ms, as a slow site makes it. */
+  checkAfter?: number;
 }): Promise<AppStandIn> {
   const arrived: Arrival[] = [];
+  const happened: Happening[] = [];
   const checks = { signedInAs };
   // A copy, which a session that is put marks as saved.
   const sites = given.map((site) => ({ ...site }));
@@ -52,6 +69,15 @@ export async function standInApp({
     const path = new URL(request.url ?? "/", "http://stand-in").pathname;
     const method = request.method ?? "GET";
     arrived.push({ method, path, authorization: request.headers.authorization, body });
+    happened.push({ at: Date.now(), what: "came", method, path });
+    response.on("close", () =>
+      happened.push({
+        at: Date.now(),
+        what: response.writableFinished ? "answered" : "dropped",
+        method,
+        path,
+      }),
+    );
 
     if (request.headers.authorization !== `Bearer ${token}`) {
       return json(response, 401, { detail: "That is not the token of this app." });
@@ -81,6 +107,8 @@ export async function standInApp({
       });
     }
     if (method === "POST" && session?.[2]) {
+      await new Promise((resolve) => setTimeout(resolve, checkAfter));
+      if (response.destroyed) return;
       return json(response, 200, {
         signedIn: true,
         as: checks.signedInAs,
@@ -92,6 +120,7 @@ export async function standInApp({
   return {
     ...(await listen(server, "127.0.0.1")),
     arrived,
+    happened,
     get signedInAs() {
       return checks.signedInAs;
     },

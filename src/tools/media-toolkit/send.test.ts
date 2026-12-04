@@ -1,10 +1,10 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Browser } from "wxt/browser";
 import { fakeBrowser } from "wxt/testing/fake-browser";
 import { promised } from "../../test/browser";
 import { fakeMediaToolkit, tokenRefused } from "../../test/fake-media-toolkit";
 import type { Checked, ListedSite } from "./app";
-import { check, type SiteResult, send, sites } from "./send";
+import { AWAKE_EVERY, check, type SiteResult, send, sites, unfinished } from "./send";
 import * as settings from "./settings";
 import { originsFor } from "./sites";
 import { answerWords, checkWords, problemWords, resultWords } from "./words";
@@ -414,3 +414,124 @@ describe("Check", () => {
     expect(await settings.answers.getValue()).toEqual({});
   });
 });
+
+describe("A sending that takes a while", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("is written down as begun before anything is sent, and taken away once it is through", async () => {
+    fakeMediaToolkit({ token: TOKEN, sites: [onlyfans] });
+    browserHas({ leave: ["onlyfans.com"], cookies: [cookie("sess", "onlyfans.com")] });
+    const put = holdAnswers("PUT");
+
+    const sending = send();
+    await put.asked;
+    expect(await settings.begun.getValue()).toEqual({
+      at: expect.any(Number),
+      sites: ["onlyfans.com"],
+    });
+    // Under way: not said as unfinished.
+    expect(await unfinished()).toBeNull();
+    expect(await settings.lastSent.getValue()).toBeNull();
+
+    put.answer();
+    await sending;
+    expect(await settings.begun.getValue()).toBeNull();
+    expect(await unfinished()).toBeNull();
+    expect(await settings.lastSent.getValue()).toMatchObject({
+      results: [{ site: "onlyfans.com", kind: "sent" }],
+    });
+  });
+
+  it("is said as not finished once the background script that sent it is gone", async () => {
+    fakeMediaToolkit({ token: TOKEN, sites: [onlyfans, patreon] });
+    browserHas({ leave: ["onlyfans.com"], cookies: [cookie("sess", "onlyfans.com")] });
+    const check = holdAnswers("POST");
+
+    const sending = send();
+    await check.asked;
+    // A new background script, as Firefox starts one after it stopped the
+    // last: nothing of the sending is left in its memory.
+    vi.resetModules();
+    const anew = await import("./send");
+    expect(await anew.unfinished()).toEqual({
+      at: expect.any(Number),
+      sites: ["onlyfans.com", "patreon.com"],
+    });
+    expect(await settings.lastSent.getValue()).toBeNull();
+
+    check.answer();
+    await sending;
+  });
+
+  it("keeps the background script awake while it is under way, and no longer", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const stirred = vi
+      .spyOn(promised.runtime, "getPlatformInfo")
+      .mockResolvedValue({ os: "win", arch: "x86-64" } as Browser.runtime.PlatformInfo);
+    fakeMediaToolkit({ token: TOKEN, sites: [onlyfans] });
+    browserHas({ leave: ["onlyfans.com"], cookies: [cookie("sess", "onlyfans.com")] });
+    const check = holdAnswers("POST");
+
+    const sending = send();
+    await check.asked;
+    vi.advanceTimersByTime(AWAKE_EVERY * 3);
+    expect(stirred).toHaveBeenCalledTimes(3);
+
+    check.answer();
+    await sending;
+    vi.advanceTimersByTime(AWAKE_EVERY * 3);
+    expect(stirred).toHaveBeenCalledTimes(3);
+  });
+
+  it("keeps the background script awake for a check asked by a click, until the app has answered it", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const stirred = vi
+      .spyOn(promised.runtime, "getPlatformInfo")
+      .mockResolvedValue({ os: "win", arch: "x86-64" } as Browser.runtime.PlatformInfo);
+    fakeMediaToolkit({
+      token: TOKEN,
+      // A site the app does not check: sending it asks no check of its own.
+      sites: [patreon],
+      checks: {
+        "onlyfans.com": { signedIn: true, as: "the account of the test", detail: null },
+      },
+    });
+    browserHas({ leave: ["patreon.com"], cookies: [cookie("sess", "patreon.com")] });
+    const held = holdAnswers("POST");
+
+    const checking = check("onlyfans.com");
+    await held.asked;
+    vi.advanceTimersByTime(AWAKE_EVERY * 3);
+    expect(stirred).toHaveBeenCalledTimes(3);
+
+    // A sending that comes and goes meanwhile leaves the check waited for.
+    await send();
+    vi.advanceTimersByTime(AWAKE_EVERY * 2);
+    expect(stirred).toHaveBeenCalledTimes(5);
+
+    held.answer();
+    await checking;
+    vi.advanceTimersByTime(AWAKE_EVERY * 3);
+    expect(stirred).toHaveBeenCalledTimes(5);
+  });
+});
+
+/**
+ * Hold the stand-in app's answers to the requests of `method` until
+ * `answer` is called; `asked` is there once the first of them came.
+ */
+function holdAnswers(method: string) {
+  const app = globalThis.fetch;
+  const asked = Promise.withResolvers<void>();
+  const held = Promise.withResolvers<void>();
+  vi.stubGlobal("fetch", async (input: URL | string, init: RequestInit = {}) => {
+    if ((init.method ?? "GET") === method) {
+      asked.resolve();
+      await held.promise;
+    }
+    return app(input, init);
+  });
+  return { asked: asked.promise, answer: () => held.resolve() };
+}

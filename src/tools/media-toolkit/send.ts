@@ -71,11 +71,53 @@ export async function sites(): Promise<Reached<SiteStanding[]>> {
 }
 
 /**
+ * How often a sending or a check under way calls the extension API, in ms.
+ * Firefox stops an idle background script after
+ * `extensions.background.idle.timeout` (30 seconds by default), and a request
+ * under way, or a page waiting for the answer to its message, does not count
+ * as busy: a check the app answers late was cut off (#7). Each call that
+ * Firefox answers in its own process starts the idle time again.
+ */
+export const AWAKE_EVERY = 1_000;
+
+/** The sendings under way in this background script, by when each began. */
+const underWay = new Set<number>();
+/** When the last sending that this background script wrote down began. */
+let latestBegun = 0;
+/** How many sendings and checks the script is kept awake for. */
+let waitedFor = 0;
+let awake: ReturnType<typeof setInterval> | undefined;
+
+/**
  * Send the sessions of the sites named, or of every wanted site, one request
  * each, and keep what came of it. A site the app does not list is sent as one
- * it wants nothing of the page's storage of.
+ * it wants nothing of the page's storage of. The background script is kept
+ * awake until it is through.
  */
 export async function send(names?: readonly string[]): Promise<Reached<SiteResult[]>> {
+  let at = Date.now();
+  while (underWay.has(at)) at++;
+  underWay.add(at);
+  try {
+    return await keptAwake(() => sendAll(at, names));
+  } finally {
+    underWay.delete(at);
+  }
+}
+
+/**
+ * The last sending that began and was never through, where it is not under
+ * way: the browser quit or crashed in the middle. None where it went through.
+ */
+export async function unfinished(): Promise<settings.Begun | null> {
+  const begun = await settings.begun.getValue();
+  return begun && !underWay.has(begun.at) ? begun : null;
+}
+
+async function sendAll(
+  at: number,
+  names: readonly string[] | undefined,
+): Promise<Reached<SiteResult[]>> {
   const reached = await reach();
   if (reached.kind !== "done") return reached;
   const connection = reached.value;
@@ -88,11 +130,17 @@ export async function send(names?: readonly string[]): Promise<Reached<SiteResul
         (name) => listed.value.find((site) => site.site === name) ?? unlisted(name),
       )
     : listed.value.filter((site) => site.wanted);
+
+  // Written down before anything is sent, so that a sending that is cut off
+  // is said as that, and never as nothing.
+  latestBegun = at;
+  await settings.begun.setValue({ at, sites: chosen.map((site) => site.site) });
+
   const results: SiteResult[] = [];
   for (const site of chosen) results.push(await sendOne(connection, site));
 
-  const at = Date.now();
-  await settings.lastSent.setValue({ at, results });
+  const sent = Date.now();
+  await settings.lastSent.setValue({ at: sent, results });
   await keepAnswers((kept) => {
     // An answer is about the session it was asked of: one the app no longer
     // keeps takes its answer along, and the new one's check, if any, comes in.
@@ -100,9 +148,11 @@ export async function send(names?: readonly string[]): Promise<Reached<SiteResul
       if (result.kind !== "sent") continue;
       delete kept[result.site];
       if (result.check?.kind === "ok")
-        kept[result.site] = { ...result.check.value, at };
+        kept[result.site] = { ...result.check.value, at: sent };
     }
   });
+  // A sending that began since is under way, and stays written down.
+  if (latestBegun === at) await settings.begun.setValue(null);
   return { ...reached, value: results };
 }
 
@@ -110,18 +160,21 @@ export async function send(names?: readonly string[]): Promise<Reached<SiteResul
  * Have the app ask a site who is signed in with the session it keeps, and
  * keep the answer beside the site. Nothing of the browser is read or sent.
  * Where nothing was checked (the app cannot ask the site, has no session of
- * it, or could not be reached), what was kept stays as it was.
+ * it, or could not be reached), what was kept stays as it was. The background
+ * script is kept awake until the app has answered: a site may take its time.
  */
-export async function check(site: string): Promise<Reached<Outcome<settings.Answer>>> {
-  const reached = await reach();
-  if (reached.kind !== "done") return reached;
-  const checked = await checkSession(reached.value, site);
-  if (checked.kind !== "ok") return { ...reached, value: checked };
-  const answer = { ...checked.value, at: Date.now() };
-  await keepAnswers((kept) => {
-    kept[site] = answer;
+export function check(site: string): Promise<Reached<Outcome<settings.Answer>>> {
+  return keptAwake(async () => {
+    const reached = await reach();
+    if (reached.kind !== "done") return reached;
+    const checked = await checkSession(reached.value, site);
+    if (checked.kind !== "ok") return { ...reached, value: checked };
+    const answer = { ...checked.value, at: Date.now() };
+    await keepAnswers((kept) => {
+      kept[site] = answer;
+    });
+    return { ...reached, value: { kind: "ok", value: answer } };
   });
-  return { ...reached, value: { kind: "ok", value: answer } };
 }
 
 /** The writes to the kept answers, one after the other, so that none is lost. */
@@ -137,6 +190,33 @@ function keepAnswers(change: (kept: Record<string, settings.Answer>) => void) {
       await settings.answers.setValue(kept);
     });
   return keeping;
+}
+
+/**
+ * Do `work` with the background script kept awake until it is through, and
+ * let Firefox stop the script again once nothing is waited for.
+ */
+async function keptAwake<T>(work: () => Promise<T>): Promise<T> {
+  waitedFor++;
+  awake ??= setInterval(stir, AWAKE_EVERY);
+  try {
+    return await work();
+  } finally {
+    waitedFor--;
+    if (!waitedFor) {
+      clearInterval(awake);
+      awake = undefined;
+    }
+  }
+}
+
+/** One call that Firefox answers in its own process, which is all that counts. */
+async function stir(): Promise<void> {
+  try {
+    await browser.runtime.getPlatformInfo();
+  } catch {
+    // Nothing to do: the next one comes in a moment.
+  }
 }
 
 async function sendOne(

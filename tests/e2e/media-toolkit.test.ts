@@ -1,6 +1,7 @@
-import { By, Key, until, type WebDriver, type WebElement } from "selenium-webdriver";
+import { By, until } from "selenium-webdriver";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { startFirefox, type Toolkit } from "./firefox";
+import { button, field, type } from "./pages";
 import { type AppStandIn, type StandIn, standInApp, standInSite } from "./stand-ins";
 
 const TOKEN = "the token of the test";
@@ -171,28 +172,3 @@ it("sends a site's session to the app from the options page", async () => {
   );
   expect(await last.getText()).toMatch(/: 1 of 1 site sent\.$/);
 });
-
-/** The field a label names, by the label's `for`. */
-function field(driver: WebDriver, label: string): Promise<WebElement> {
-  return driver.findElement(
-    By.xpath(`//input[@id = //label[normalize-space() = '${label}']/@for]`),
-  );
-}
-
-function button(driver: WebDriver, name: string): WebElement {
-  return driver.findElement(By.xpath(`//button[text()='${name}']`));
-}
-
-/** Put `text` in place of what a field holds, as typing does. */
-async function type(driver: WebDriver, element: Promise<WebElement>, text: string) {
-  const input = await element;
-  // One call each: geckodriver would keep Ctrl down for what follows the chord.
-  await input.sendKeys(Key.chord(Key.CONTROL, "a"));
-  await input.sendKeys(Key.BACK_SPACE);
-  await input.sendKeys(text);
-  await driver.wait(
-    async () => (await input.getAttribute("value")) === text,
-    5_000,
-    `A field did not take "${text}": it holds "${await input.getAttribute("value")}".`,
-  );
-}
