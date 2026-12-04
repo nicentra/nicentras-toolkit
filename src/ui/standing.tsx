@@ -25,12 +25,14 @@ const ICONS: Record<Exclude<Tone, "busy">, [LucideIcon, string]> = {
 
 /** The icon of a tone. It says nothing to a screen reader: the words do. */
 export function ToneIcon({ tone, className }: { tone: Tone; className?: string }) {
-  const classes = cn("mt-[0.2rem] size-3.5 shrink-0", className);
+  const place = "mt-[0.2rem] size-3.5 shrink-0";
   if (tone === "busy") {
-    return <Spinner aria-hidden="true" className={cn(classes, "text-brand")} />;
+    return (
+      <Spinner aria-hidden="true" className={cn(place, "text-brand", className)} />
+    );
   }
   const [Icon, colour] = ICONS[tone];
-  return <Icon aria-hidden="true" className={cn(classes, colour)} />;
+  return <Icon aria-hidden="true" className={cn(place, colour, className)} />;
 }
 
 /**
@@ -63,25 +65,32 @@ export function Standing({
 }
 
 /**
- * What stands in the way of what was asked, as an alert: the app's `Notice`
- * in its danger tone.
+ * What stands in the way of what was asked, as an alert in a box of its tone:
+ * the app's `Notice`, whose tones are `danger`, `warn` and, for what is
+ * neither, `info`.
  */
 export function Problem({
+  tone = "danger",
   className,
   children,
 }: {
+  tone?: Tone;
   className?: string;
   children: ReactNode;
 }) {
+  const shown = tone === "danger" || tone === "warn" ? tone : "quiet";
   return (
     <p
       role="alert"
       className={cn(
-        "flex items-start gap-2.5 rounded-xl border border-destructive/30 bg-destructive/[0.08] px-3.5 py-2.5 text-[0.8rem] leading-relaxed",
+        "flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-[0.8rem] leading-relaxed",
+        shown === "danger" && "border-destructive/30 bg-destructive/[0.08]",
+        shown === "warn" && "border-warning/25 bg-warning/[0.07]",
+        shown === "quiet" && "border-brand/25 bg-brand/[0.07]",
         className,
       )}
     >
-      <ToneIcon tone="danger" />
+      <ToneIcon tone={shown} className={shown === "quiet" ? "text-brand" : undefined} />
       <span className="min-w-0 text-foreground/90">{children}</span>
     </p>
   );
