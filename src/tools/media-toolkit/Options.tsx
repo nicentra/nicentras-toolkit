@@ -47,6 +47,10 @@ export function MediaToolkitOptions() {
       setAddress(where);
       setToken(secret);
       if (secret) await tellStanding();
+      else
+        setStanding(
+          "Not connected yet: paste the address and the token that the app's Settings page shows.",
+        );
     })();
   }, [tellStanding]);
 
