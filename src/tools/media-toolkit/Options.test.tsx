@@ -16,11 +16,12 @@ const onlyfans: SiteStanding = {
   storage: ["bcTokenSha"],
   checks: true,
   leave: false,
+  stores: null,
 };
 
 /** The background part, answering the page as `messages.ts` would. */
 function background(
-  listed: SiteStanding[],
+  listed: SiteStanding[] | (() => Promise<SiteStanding[]>),
   checked?: () => Promise<Reached<Outcome<settings.Answer>>>,
 ) {
   return vi
@@ -30,7 +31,8 @@ function background(
       if (ask === "status") return { address: ADDRESS, kind: "done", value: null };
       if (ask === "unfinished") return null;
       if (ask === "sites") {
-        return { address: ADDRESS, kind: "done", value: listed } satisfies Reached<
+        const value = typeof listed === "function" ? await listed() : listed;
+        return { address: ADDRESS, kind: "done", value } satisfies Reached<
           SiteStanding[]
         >;
       }
@@ -190,4 +192,96 @@ describe("Check", () => {
       ).toBeVisible();
     },
   );
+});
+
+describe("Which store a site is read from", () => {
+  const WORK = "firefox-container-2";
+  const DEFAULT = { id: "firefox-default", container: null };
+  const work = { id: WORK, container: "Work" };
+  const sent: SiteStanding = { ...onlyfans, saved: 1796378400, leave: true };
+
+  beforeEach(async () => {
+    await settings.token.setValue("the token of the test");
+  });
+
+  it("offers the stores that have the site's cookies, by the containers' names, and keeps the one chosen", async () => {
+    // As the background script lists it: read from the store chosen, if any.
+    const sendMessage = background(async () => {
+      const chosen = (await settings.chosenStores.getValue())["onlyfans.com"];
+      const read = chosen === WORK ? work : DEFAULT;
+      return [{ ...sent, stores: { having: [DEFAULT, work], read, passedOver: null } }];
+    });
+    render(<MediaToolkitOptions />);
+
+    const choice = await screen.findByRole("combobox", {
+      name: "Read onlyfans.com from",
+    });
+    expect(choice).toHaveTextContent("No container");
+    fireEvent.click(choice);
+    const option = await screen.findByRole("option", { name: "Work" });
+    fireEvent.pointerDown(option, { pointerType: "mouse" });
+    fireEvent.pointerUp(option, { pointerType: "mouse" });
+    fireEvent.click(option);
+
+    await vi.waitFor(async () =>
+      expect(await settings.chosenStores.getValue()).toEqual({ "onlyfans.com": WORK }),
+    );
+    expect(
+      screen.getByRole("combobox", { name: "Read onlyfans.com from" }),
+    ).toHaveTextContent("Work");
+    // And the sites are asked for again, as the background script reads them now.
+    await vi.waitFor(() =>
+      expect(
+        sendMessage.mock.calls.filter(
+          ([message]) => (message as { ask: string }).ask === "sites",
+        ),
+      ).toHaveLength(2),
+    );
+  });
+
+  it.each<[string, SiteStanding["stores"], string[]]>([
+    [
+      "the container of a site read from one alone",
+      { having: [work], read: work, passedOver: null },
+      [`Read from the container "Work".`],
+    ],
+    [
+      "a container chosen that is gone",
+      {
+        having: [DEFAULT],
+        read: DEFAULT,
+        passedOver: { id: "firefox-container-9", container: null, why: "gone" },
+      },
+      [
+        "Chosen to be read from a container that is gone: read from no container instead.",
+      ],
+    ],
+    [
+      "a container chosen that has no cookie of the site any more",
+      {
+        having: [DEFAULT, work],
+        read: DEFAULT,
+        passedOver: { id: "firefox-container-1", container: "Personal", why: "empty" },
+      },
+      [
+        `Chosen to be read from the container "Personal", which has no cookie of onlyfans.com any more: read from no container instead.`,
+      ],
+    ],
+  ])("says %s", async (_, stores, said) => {
+    background([{ ...sent, stores }]);
+    render(<MediaToolkitOptions />);
+
+    for (const words of said) expect(await screen.findByText(words)).toBeVisible();
+  });
+
+  it("says nothing of stores for a site read from the default store alone", async () => {
+    background([
+      { ...sent, stores: { having: [DEFAULT], read: DEFAULT, passedOver: null } },
+    ]);
+    render(<MediaToolkitOptions />);
+
+    await screen.findByText("onlyfans.com");
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.queryByText(/container/)).toBeNull();
+  });
 });

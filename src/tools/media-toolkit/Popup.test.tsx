@@ -23,6 +23,7 @@ it("says how the tool stands and when it last sent", async () => {
         cookies: 8,
         missing: [],
         pageRead: false,
+        container: null,
         check: null,
       },
       { site: "patreon.com", kind: "noLeave" },

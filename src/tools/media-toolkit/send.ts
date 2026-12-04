@@ -14,9 +14,10 @@ import {
   type Problem,
   putSession,
 } from "./app";
-import { readSession } from "./session";
+import { readSession, storesOf } from "./session";
 import * as settings from "./settings";
 import { originsFor } from "./sites";
+import type { Stores } from "./stores";
 
 /** What came of asking the app something: the answer, or what stood in the way. */
 export type Reached<T> = { address: string } & (
@@ -24,8 +25,11 @@ export type Reached<T> = { address: string } & (
   | { kind: "problem"; problem: Problem }
 );
 
-/** A site the app lists, and whether the extension may read it. */
-export type SiteStanding = ListedSite & { leave: boolean };
+/**
+ * A site the app lists, whether the extension may read it, and, where it may,
+ * which cookie stores have cookies of the site and which one it is read from.
+ */
+export type SiteStanding = ListedSite & { leave: boolean; stores: Stores | null };
 
 /** What came of sending one site. It holds nothing of the session. */
 export type SiteResult = { site: string } & (
@@ -37,6 +41,8 @@ export type SiteResult = { site: string } & (
       missing: string[];
       /** Whether a page of the site was open to read them from. */
       pageRead: boolean;
+      /** The container the session was read from; null for the default store. */
+      container: string | null;
       /** What the site said of who is signed in, where the app could ask. */
       check: Outcome<Checked> | null;
     }
@@ -64,8 +70,16 @@ export async function sites(): Promise<Reached<SiteStanding[]>> {
   const listed = await listSites(reached.value);
   if (listed.kind !== "ok")
     return { ...reached, kind: "problem", problem: problemOf(listed) };
+  const chosen = await settings.chosenStores.getValue();
   const value = await Promise.all(
-    listed.value.map(async (site) => ({ ...site, leave: await mayRead(site.site) })),
+    listed.value.map(async (site) => {
+      const leave = await mayRead(site.site);
+      return {
+        ...site,
+        leave,
+        stores: leave ? await storesOrNone(site.site, chosen) : null,
+      };
+    }),
   );
   return { ...reached, value };
 }
@@ -136,8 +150,10 @@ async function sendAll(
   latestBegun = at;
   await settings.begun.setValue({ at, sites: chosen.map((site) => site.site) });
 
+  const stores = await settings.chosenStores.getValue();
   const results: SiteResult[] = [];
-  for (const site of chosen) results.push(await sendOne(connection, site));
+  for (const site of chosen)
+    results.push(await sendOne(connection, site, stores[site.site]));
 
   const sent = Date.now();
   await settings.lastSent.setValue({ at: sent, results });
@@ -222,13 +238,14 @@ async function stir(): Promise<void> {
 async function sendOne(
   connection: Connection,
   listed: ListedSite,
+  store: string | undefined,
 ): Promise<SiteResult> {
   const { site } = listed;
   if (!(await mayRead(site))) return { site, kind: "noLeave" };
 
   let session: Awaited<ReturnType<typeof readSession>>;
   try {
-    session = await readSession(site, listed.storage);
+    session = await readSession(site, listed.storage, store);
   } catch (error) {
     return {
       site,
@@ -252,6 +269,7 @@ async function sendOne(
     cookies: kept.value.cookies,
     missing: kept.value.missing,
     pageRead: session.pageRead,
+    container: session.store?.container ?? null,
     check: listed.checks ? await checkSession(connection, site) : null,
   };
 }
@@ -265,6 +283,18 @@ async function reach(): Promise<Reached<Connection>> {
   return greeted.kind === "ok"
     ? { address, kind: "done", value: connection }
     : { address, kind: "problem", problem: problemOf(greeted) };
+}
+
+/** Which stores have cookies of the site; none where the browser would not say. */
+async function storesOrNone(
+  site: string,
+  chosen: Record<string, string>,
+): Promise<Stores | null> {
+  try {
+    return await storesOf(site, chosen[site]);
+  } catch {
+    return null;
+  }
 }
 
 /** Whether the extension may read the site and the hosts below it. */

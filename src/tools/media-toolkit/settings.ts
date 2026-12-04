@@ -47,6 +47,18 @@ export const answers = storage.defineItem<Record<string, Answer>>(
 );
 
 /**
+ * The cookie store chosen for a site, by site, as its `cookieStoreId`: where
+ * a site has cookies in more than one store (the default one and containers),
+ * it is read from this one. A site without a choice is read from the default
+ * store where it has cookies there, else from the first container that has
+ * them (`stores.ts`).
+ */
+export const chosenStores = storage.defineItem<Record<string, string>>(
+  "local:mediaToolkit.chosenStores",
+  { fallback: {} },
+);
+
+/**
  * The last sending that began: when, in ms, and the sites it was to send.
  * It is written before anything is sent and taken away once the sending is
  * through, so one that is left was cut off (the browser quit or crashed).

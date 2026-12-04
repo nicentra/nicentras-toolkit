@@ -10,7 +10,15 @@ function sent(
   check: Extract<SiteResult, { kind: "sent" }>["check"],
   missing: string[] = [],
 ): SiteResult {
-  return { site, kind: "sent", cookies: 9, missing, pageRead: false, check };
+  return {
+    site,
+    kind: "sent",
+    cookies: 9,
+    missing,
+    pageRead: false,
+    container: null,
+    check,
+  };
 }
 
 function checked(value: Checked) {
