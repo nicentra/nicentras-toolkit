@@ -1,7 +1,9 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { promised } from "../../test/browser";
+import type { Outcome } from "./app";
 import { MediaToolkitOptions } from "./Options";
+import { when } from "./Results";
 import type { Reached, SiteStanding } from "./send";
 import * as settings from "./settings";
 
@@ -17,7 +19,10 @@ const onlyfans: SiteStanding = {
 };
 
 /** The background part, answering the page as `messages.ts` would. */
-function background(listed: SiteStanding[]) {
+function background(
+  listed: SiteStanding[],
+  checked?: () => Promise<Reached<Outcome<settings.Answer>>>,
+) {
   return vi
     .spyOn(promised.runtime, "sendMessage")
     .mockImplementation(async (message) => {
@@ -28,6 +33,7 @@ function background(listed: SiteStanding[]) {
           SiteStanding[]
         >;
       }
+      if (ask === "check" && checked) return await checked();
       return { address: ADDRESS, kind: "done", value: [] };
     });
 }
@@ -70,4 +76,117 @@ it("takes no address that is not on this machine, and asks nothing of it", async
   expect(await settings.address.getValue()).toBe(ADDRESS);
   expect(await settings.token.getValue()).toBe("");
   expect(sendMessage).not.toHaveBeenCalled();
+});
+
+describe("Check", () => {
+  const AT = Date.UTC(2026, 11, 4, 9, 30);
+  const sent: SiteStanding = { ...onlyfans, saved: 1796378400, leave: true };
+
+  beforeEach(async () => {
+    await settings.token.setValue("the token of the test");
+  });
+
+  it("shows each site's kept answer when the page opens, and offers Check only where the app can ask and has a session", async () => {
+    await settings.answers.setValue({
+      "onlyfans.com": { signedIn: false, as: null, detail: "Run out.", at: AT },
+    });
+    background([
+      sent,
+      { ...sent, site: "patreon.com", checks: false },
+      { ...sent, site: "fansly.com", saved: null },
+    ]);
+
+    render(<MediaToolkitOptions />);
+
+    expect(
+      await screen.findByText(`Not signed in, asked ${when(AT / 1000)}: Run out.`),
+    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "Check onlyfans.com" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Check patreon.com" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Check fansly.com" })).toBeNull();
+  });
+
+  it("says that it asks while it does, then the answer", async () => {
+    let answer = (_: Reached<Outcome<settings.Answer>>) => {};
+    const sendMessage = background(
+      [sent],
+      () => new Promise((resolve) => (answer = resolve)),
+    );
+    render(<MediaToolkitOptions />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Check onlyfans.com" }));
+
+    expect(
+      await screen.findByText("Asking onlyfans.com who is signed in…"),
+    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "Check onlyfans.com" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Send onlyfans.com" })).toBeDisabled();
+    expect(sendMessage).toHaveBeenCalledWith({
+      tool: "media-toolkit",
+      ask: "check",
+      site: "onlyfans.com",
+    });
+
+    answer({
+      address: ADDRESS,
+      kind: "done",
+      value: {
+        kind: "ok",
+        value: { signedIn: true, as: "the account of the test", detail: null, at: AT },
+      },
+    });
+
+    expect(
+      await screen.findByText(
+        `Signed in as the account of the test, asked ${when(AT / 1000)}.`,
+      ),
+    ).toBeVisible();
+    expect(screen.getByRole("button", { name: "Check onlyfans.com" })).toBeEnabled();
+  });
+
+  it.each<[string, Reached<Outcome<settings.Answer>>, string]>([
+    [
+      "the app refused",
+      {
+        address: ADDRESS,
+        kind: "done",
+        value: { kind: "refused", status: 409, detail: "There is no session." },
+      },
+      "Not checked: There is no session.",
+    ],
+    [
+      "the app did not take the token",
+      {
+        address: ADDRESS,
+        kind: "problem",
+        problem: { kind: "token", detail: "That is not the token of this app." },
+      },
+      "The app did not take the token: That is not the token of this app.",
+    ],
+  ])(
+    "says why nothing was checked where %s, beside the answer there was",
+    async (_, reached, said) => {
+      await settings.answers.setValue({
+        "onlyfans.com": {
+          signedIn: true,
+          as: "the account of before",
+          detail: null,
+          at: AT,
+        },
+      });
+      background([sent], async () => reached);
+      render(<MediaToolkitOptions />);
+
+      fireEvent.click(
+        await screen.findByRole("button", { name: "Check onlyfans.com" }),
+      );
+
+      expect(await screen.findByText(said)).toBeVisible();
+      expect(
+        screen.getByText(
+          `Signed in as the account of before, asked ${when(AT / 1000)}.`,
+        ),
+      ).toBeVisible();
+    },
+  );
 });
