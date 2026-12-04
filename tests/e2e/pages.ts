@@ -76,3 +76,48 @@ export async function inExtension<T>(
   if (answer.error !== undefined) throw new Error(answer.error);
   return answer.value as T;
 }
+
+/**
+ * What the extension's page open in the current tab shows, and what the
+ * browser has that it goes by, for a test that failed to say: the page's
+ * text, the containers, the names of the cookies of `site` in each cookie
+ * store, and the tabs. Names only, though the tests' values are made up.
+ */
+export async function whatIsThere(driver: WebDriver, site: string): Promise<string> {
+  const there = await inExtension(
+    driver,
+    `const site = args[0];
+     let containers;
+     try {
+       containers = (await browser.contextualIdentities.query({})).map(
+         ({ cookieStoreId, name }) => ({ cookieStoreId, name }),
+       );
+     } catch (error) {
+       containers = String(error);
+     }
+     const stores = ["firefox-default"];
+     if (Array.isArray(containers))
+       for (const { cookieStoreId } of containers) stores.push(cookieStoreId);
+     const cookies = {};
+     for (const storeId of stores) {
+       try {
+         const found = await browser.cookies.getAll({
+           domain: site, storeId, firstPartyDomain: null, partitionKey: {},
+         });
+         cookies[storeId] = found.map((cookie) => cookie.name);
+       } catch (error) {
+         cookies[storeId] = String(error);
+       }
+     }
+     const tabs = (await browser.tabs.query({})).map((tab) => ({
+       url: tab.url, store: tab.cookieStoreId, status: tab.status,
+     }));
+     return {
+       browser: navigator.userAgent,
+       page: document.body.innerText,
+       containers, cookies, tabs,
+     };`,
+    site,
+  );
+  return JSON.stringify(there, null, 2);
+}

@@ -3,9 +3,9 @@
 // The container is made in the tests' own Firefox, through the extension's
 // page, and a cookie is put into it there.
 import { By, until, type WebDriver } from "selenium-webdriver";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import { startFirefox, type Toolkit } from "./firefox";
-import { connect, inExtension } from "./pages";
+import { button, connect, inExtension, whatIsThere } from "./pages";
 import {
   type AppStandIn,
   marked,
@@ -47,6 +47,15 @@ afterAll(async () => {
   await toolkit?.quit();
   await app?.close();
   await site?.close();
+});
+
+// A test that fails says what the page showed and what the browser had: the
+// stores a site is read from are the browser's to say, and it says them
+// otherwise on another system.
+beforeEach(({ onTestFailed }) => {
+  onTestFailed(async () => {
+    console.log(await whatIsThere(toolkit.driver, "localhost"));
+  });
 });
 
 it("sends a site signed in to in a container only, with the container's cookies and its tab's value", async () => {
@@ -148,7 +157,13 @@ it("sends the store chosen in the options where the default store and a containe
 /** Click "Send sessions" and give back what came of it, once it is there. */
 async function sendAndSay(driver: WebDriver): Promise<string> {
   const before = app.arrived.length;
-  await driver.findElement(By.xpath("//button[text()='Send sessions']")).click();
+  // The button is there once the sites are listed, which is after the page
+  // says that it is connected.
+  await driver.wait(
+    until.elementLocated(By.xpath("//button[text()='Send sessions']")),
+    10_000,
+  );
+  await button(driver, "Send sessions").click();
   await driver.wait(
     () => app.arrived.slice(before).some((arrival) => arrival.method === "PUT"),
     10_000,
