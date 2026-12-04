@@ -1,12 +1,18 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Browser } from "wxt/browser";
 import { promised } from "../../test/browser";
-import { readSession, sentCookie, sessionCookies, storesOf } from "./session";
+import { browserTabs, type Look, OWN_TAB, overTime } from "../../test/tabs";
+import {
+  PAGE_TIME,
+  readSession,
+  SETTLE_TIME,
+  sentCookie,
+  sessionCookies,
+  storesOf,
+} from "./session";
 import type { PassedOver } from "./stores";
 
 type Cookie = Browser.cookies.Cookie;
-/** A tab as Firefox gives it, with its cookie store, which the types (Chrome's) lack. */
-type Tab = Browser.tabs.Tab & { cookieStoreId?: string };
 
 function cookie(fields: Partial<Cookie> & { name: string; domain: string }): Cookie {
   return {
@@ -119,6 +125,7 @@ describe("reading a site's session", () => {
     const getAll = vi
       .spyOn(promised.cookies, "getAll")
       .mockResolvedValue([cookie({ name: "sess", domain: "onlyfans.com" })]);
+    const tabs = browserTabs({});
 
     const session = await readSession("onlyfans.com", []);
 
@@ -131,65 +138,258 @@ describe("reading a site's session", () => {
     expect(session).toEqual({
       cookies: [expect.objectContaining({ name: "sess" })],
       storage: {},
-      pageRead: false,
+      page: "unasked",
       store: { id: "firefox-default", container: null },
     });
-  });
-
-  it("reads the values the app names from an open tab of the site, its own host first", async () => {
-    vi.spyOn(promised.cookies, "getAll").mockResolvedValue([
-      cookie({ name: "sess", domain: "onlyfans.com" }),
-    ]);
-    vi.spyOn(promised.tabs, "query").mockResolvedValue([
-      { id: 1, url: "https://example.com/", cookieStoreId: "firefox-default" },
-      { id: 2, url: "https://www.onlyfans.com/", cookieStoreId: "firefox-default" },
-      {
-        id: 3,
-        url: "https://onlyfans.com/my/settings",
-        cookieStoreId: "firefox-default",
-      },
-    ] as Tab[]);
-    const executeScript = vi
-      .spyOn(promised.scripting, "executeScript")
-      .mockImplementation(async ({ target }) =>
-        target.tabId === 3
-          ? [
-              {
-                documentId: "the page",
-                frameId: 0,
-                result: { bcTokenSha: "the page's value" },
-              },
-            ]
-          : [],
-      );
-
-    const session = await readSession("onlyfans.com", ["bcTokenSha", "another"]);
-
-    expect(executeScript.mock.calls.map(([call]) => call.target.tabId)).toEqual([3, 2]);
-    expect(session.storage).toEqual({ bcTokenSha: "the page's value" });
-    expect(session.pageRead).toBe(true);
-  });
-
-  it("goes on without the page's values where no tab of the site is open", async () => {
-    vi.spyOn(promised.cookies, "getAll").mockResolvedValue([
-      cookie({ name: "sess", domain: "onlyfans.com" }),
-    ]);
-    vi.spyOn(promised.tabs, "query").mockResolvedValue([]);
-
-    const session = await readSession("onlyfans.com", ["bcTokenSha"]);
-
-    expect(session).toMatchObject({ storage: {}, pageRead: false });
-    expect(session.cookies).toHaveLength(1);
+    // The app wants nothing of the page: no tab is opened for it.
+    expect(tabs.create).not.toHaveBeenCalled();
   });
 
   it("does not read the page of a site it has no cookies of", async () => {
     vi.spyOn(promised.cookies, "getAll").mockResolvedValue([]);
     const query = vi.spyOn(promised.tabs, "query");
+    const create = vi.spyOn(promised.tabs, "create");
 
     const session = await readSession("onlyfans.com", ["bcTokenSha"]);
 
     expect(session.cookies).toEqual([]);
     expect(query).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
+  });
+});
+
+describe("reading the values of a site's page", () => {
+  beforeEach(() => {
+    vi.spyOn(promised.cookies, "getAll").mockResolvedValue([
+      cookie({ name: "sess", domain: "onlyfans.com" }),
+    ]);
+  });
+
+  it("reads them from the open tabs that are loaded, its own host first, and opens no tab where they give every one", async () => {
+    const tabs = browserTabs({
+      open: [
+        {
+          id: 1,
+          url: "https://example.com/",
+          values: { bcTokenSha: "another site's" },
+        },
+        {
+          id: 2,
+          url: "https://www.onlyfans.com/",
+          values: { another: "the page's other" },
+        },
+        {
+          id: 3,
+          url: "https://onlyfans.com/my/settings",
+          values: { bcTokenSha: "the page's value" },
+        },
+      ],
+    });
+
+    const session = await readSession("onlyfans.com", ["bcTokenSha", "another"]);
+
+    expect(tabs.scripted()).toEqual([3, 2]);
+    expect(session.storage).toEqual({
+      bcTokenSha: "the page's value",
+      another: "the page's other",
+    });
+    expect(session.page).toBe("read");
+    expect(tabs.create).not.toHaveBeenCalled();
+  });
+
+  it("passes over an unloaded tab without waking it, and reads its own tab at that tab's address, closing it again", async () => {
+    const tabs = browserTabs({
+      open: [
+        { id: 4, url: "http://onlyfans.com:8080/my/notifications", discarded: true },
+      ],
+      own: (url): Look[] => [
+        { url: undefined, status: "loading", values: null },
+        { url, status: "loading", values: {} },
+        { url, status: "complete", values: { bcTokenSha: "the page's value" } },
+      ],
+    });
+
+    const { value: session } = await overTime(() =>
+      readSession("onlyfans.com", ["bcTokenSha"]),
+    );
+
+    // No script was tried in the owner's tab, and nothing else was done to it.
+    expect(tabs.scripted()).not.toContain(4);
+    expect(tabs.create).toHaveBeenCalledExactlyOnceWith({
+      url: "http://onlyfans.com:8080/",
+      active: false,
+      cookieStoreId: "firefox-default",
+    });
+    expect(tabs.remove).toHaveBeenCalledExactlyOnceWith(OWN_TAB);
+    expect(session).toMatchObject({
+      storage: { bcTokenSha: "the page's value" },
+      page: "read",
+    });
+  });
+
+  it("opens the site's front page where no tab of it is open, and takes a value as soon as the page has it", async () => {
+    const tabs = browserTabs({
+      own: (url): Look[] => [
+        { url, status: "loading", values: { bcTokenSha: "kept from a visit before" } },
+      ],
+    });
+
+    const session = await readSession("onlyfans.com", ["bcTokenSha"]);
+
+    expect(tabs.create).toHaveBeenCalledWith(
+      expect.objectContaining({ url: "https://onlyfans.com/" }),
+    );
+    expect(session).toMatchObject({
+      storage: { bcTokenSha: "kept from a visit before" },
+      page: "read",
+    });
+    expect(tabs.ownOpen()).toBe(false);
+  });
+
+  it("reads its own tab again until the page's script has set a value once it has loaded", async () => {
+    const tabs = browserTabs({
+      own: (url): Look[] => [
+        { url, status: "complete", values: {} },
+        { url, status: "complete", values: {} },
+        { url, status: "complete", values: { bcTokenSha: "set by the page's script" } },
+      ],
+    });
+
+    const { value: session } = await overTime(() =>
+      readSession("onlyfans.com", ["bcTokenSha"]),
+    );
+
+    expect(session).toMatchObject({
+      storage: { bcTokenSha: "set by the page's script" },
+      page: "read",
+    });
+    expect(tabs.ownOpen()).toBe(false);
+  });
+
+  it.each<{
+    case: string;
+    looks: (url: string) => Look[];
+    page: string;
+    soon: boolean;
+  }>([
+    {
+      case: "has loaded and has no such value",
+      looks: (url): Look[] => [{ url, status: "complete", values: {} }],
+      page: "read",
+      soon: true,
+    },
+    {
+      case: "ends on an error page, where no script runs",
+      looks: (url): Look[] => [
+        { url, status: "loading", values: null },
+        { url, status: "complete", values: null },
+      ],
+      page: "failed",
+      soon: true,
+    },
+    {
+      case: "ends on another site",
+      looks: (url): Look[] => [
+        { url, status: "loading", values: null },
+        {
+          url: undefined,
+          status: "complete",
+          values: { bcTokenSha: "another site's" },
+        },
+      ],
+      page: "elsewhere",
+      soon: true,
+    },
+    {
+      case: "does not load in time",
+      looks: (url): Look[] => [{ url, status: "loading", values: null }],
+      page: "slow",
+      soon: false,
+    },
+    {
+      case: "has a script that never comes back",
+      looks: (url): Look[] => [{ url, status: "complete", values: "hangs" }],
+      page: "slow",
+      soon: false,
+    },
+  ])(
+    "closes its own tab and says so where the page $case",
+    async ({ looks, page, soon }) => {
+      const tabs = browserTabs({ own: looks });
+
+      const { value: session, took } = await overTime(() =>
+        readSession("onlyfans.com", ["bcTokenSha"]),
+      );
+
+      expect(session).toMatchObject({ storage: {}, page });
+      expect(session.cookies).toHaveLength(1);
+      expect(tabs.remove).toHaveBeenCalledExactlyOnceWith(OWN_TAB);
+      expect(tabs.ownOpen()).toBe(false);
+      // A page that is through is given up once it is, not when the time is up.
+      if (soon) expect(took).toBeLessThan(SETTLE_TIME * 2);
+      else expect(took).toBeGreaterThanOrEqual(PAGE_TIME - 100);
+      expect(took).toBeLessThanOrEqual(PAGE_TIME + 500);
+    },
+  );
+
+  it("says the page was read where an open tab was read, though its own tab could not be", async () => {
+    browserTabs({
+      open: [{ id: 2, url: "https://www.onlyfans.com/" }],
+      own: (url): Look[] => [{ url, status: "complete", values: null }],
+    });
+
+    const { value: session } = await overTime(() =>
+      readSession("onlyfans.com", ["bcTokenSha"]),
+    );
+
+    expect(session).toMatchObject({ storage: {}, page: "read" });
+  });
+
+  it("goes on without the value where its tab could not be opened, or was closed by the owner", async () => {
+    vi.spyOn(promised.tabs, "query").mockResolvedValue([]);
+    vi.spyOn(promised.tabs, "create").mockRejectedValue(
+      new Error("No window to open it in"),
+    );
+    expect(await readSession("onlyfans.com", ["bcTokenSha"])).toMatchObject({
+      storage: {},
+      page: "failed",
+    });
+
+    const tabs = browserTabs({
+      own: (url): Look[] => [{ url, status: "loading", values: null }],
+      closedAfter: 2,
+    });
+    const { value: session } = await overTime(() =>
+      readSession("onlyfans.com", ["bcTokenSha"]),
+    );
+    expect(session).toMatchObject({ storage: {}, page: "failed" });
+    expect(session.cookies).toHaveLength(1);
+    expect(tabs.ownOpen()).toBe(false);
+  });
+
+  it("keeps no value of a page that moved on to another site before its script ran", async () => {
+    browserTabs({
+      open: [
+        // Its address was the site's when the tabs were asked for.
+        { id: 5, url: "https://onlyfans.com/", values: { bcTokenSha: "the page's" } },
+      ],
+    });
+    vi.spyOn(promised.scripting, "executeScript").mockResolvedValue([
+      {
+        documentId: "the page",
+        frameId: 0,
+        result: {
+          host: "another-site.example",
+          values: { bcTokenSha: "another site's" },
+        },
+      },
+    ]);
+
+    const { value: session } = await overTime(() =>
+      readSession("onlyfans.com", ["bcTokenSha"]),
+    );
+
+    expect(session.storage).toEqual({});
   });
 });
 
@@ -319,45 +519,60 @@ describe("which cookie store a site is read from", () => {
 
   it("reads the page's values from a tab of the store it read, never from another container's", async () => {
     storesHave(["firefox-default", WORK]);
-    const query = vi.spyOn(promised.tabs, "query").mockResolvedValue([
-      { id: 1, url: "https://onlyfans.com/", cookieStoreId: "firefox-default" },
-      { id: 2, url: "https://onlyfans.com/", cookieStoreId: PERSONAL },
-      { id: 3, url: "https://onlyfans.com/", cookieStoreId: WORK },
-    ] as Tab[]);
-    const executeScript = vi
-      .spyOn(promised.scripting, "executeScript")
-      .mockImplementation(async ({ target }) => [
+    const query = vi.spyOn(promised.tabs, "query");
+    const tabs = browserTabs({
+      open: [
+        { id: 1, url: "https://onlyfans.com/", values: { bcTokenSha: "tab 1" } },
         {
-          documentId: "the page",
-          frameId: 0,
-          result: { bcTokenSha: `tab ${target.tabId}` },
+          id: 2,
+          url: "https://onlyfans.com/",
+          cookieStoreId: PERSONAL,
+          values: { bcTokenSha: "tab 2" },
         },
-      ]);
+        {
+          id: 3,
+          url: "https://onlyfans.com/",
+          cookieStoreId: WORK,
+          values: { bcTokenSha: "tab 3" },
+        },
+      ],
+    });
 
     const session = await readSession("onlyfans.com", ["bcTokenSha"], WORK);
 
     expect(query).toHaveBeenCalledWith(
       expect.objectContaining({ cookieStoreId: WORK }),
     );
-    expect(executeScript.mock.calls.map(([call]) => call.target.tabId)).toEqual([3]);
+    expect(tabs.scripted()).toEqual([3]);
     expect(session).toMatchObject({
       storage: { bcTokenSha: "tab 3" },
-      pageRead: true,
+      page: "read",
       store: { id: WORK, container: "Work" },
     });
   });
 
-  it("goes on without the page's values where only another store's tab of the site is open", async () => {
+  it("opens its own tab in the container it read, where only another store's tab of the site is open", async () => {
     storesHave([WORK]);
-    vi.spyOn(promised.tabs, "query").mockResolvedValue([
-      { id: 1, url: "https://onlyfans.com/", cookieStoreId: "firefox-default" },
-    ] as Tab[]);
-    const executeScript = vi.spyOn(promised.scripting, "executeScript");
+    const tabs = browserTabs({
+      open: [
+        { id: 1, url: "http://onlyfans.com:8080/", values: { bcTokenSha: "tab 1" } },
+      ],
+      own: (url): Look[] => [
+        { url, status: "complete", values: { bcTokenSha: "its own" } },
+      ],
+    });
 
     const session = await readSession("onlyfans.com", ["bcTokenSha"]);
 
-    expect(executeScript).not.toHaveBeenCalled();
-    expect(session).toMatchObject({ storage: {}, pageRead: false });
+    expect(tabs.scripted()).toEqual([OWN_TAB]);
+    // Another store's tab says nothing of where the site is.
+    expect(tabs.create).toHaveBeenCalledExactlyOnceWith({
+      url: "https://onlyfans.com/",
+      active: false,
+      cookieStoreId: WORK,
+    });
+    expect(tabs.remove).toHaveBeenCalledExactlyOnceWith(OWN_TAB);
+    expect(session).toMatchObject({ storage: { bcTokenSha: "its own" }, page: "read" });
     expect(session.cookies).toHaveLength(1);
   });
 });

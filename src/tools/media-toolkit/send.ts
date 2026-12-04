@@ -14,7 +14,7 @@ import {
   type Problem,
   putSession,
 } from "./app";
-import { readSession, storesOf } from "./session";
+import { type PageRead, readSession, storesOf } from "./session";
 import * as settings from "./settings";
 import { originsFor } from "./sites";
 import type { Stores } from "./stores";
@@ -39,8 +39,10 @@ export type SiteResult = { site: string } & (
       cookies: number;
       /** What the app wanted of the page's storage and did not get. */
       missing: string[];
-      /** Whether a page of the site was open to read them from. */
-      pageRead: boolean;
+      /** How the site's page was read for them. */
+      page: PageRead;
+      /** When the app got the session, as it says it (`saved`): which session this is about. */
+      saved: number | null;
       /** The container the session was read from; null for the default store. */
       container: string | null;
       /** What the site said of who is signed in, where the app could ask. */
@@ -157,7 +159,7 @@ async function sendAll(
 
   const sent = Date.now();
   await settings.lastSent.setValue({ at: sent, results });
-  await keepAnswers((kept) => {
+  await keepBySite(settings.answers, (kept) => {
     // An answer is about the session it was asked of: one the app no longer
     // keeps takes its answer along, and the new one's check, if any, comes in.
     for (const result of results) {
@@ -165,6 +167,18 @@ async function sendAll(
       delete kept[result.site];
       if (result.check?.kind === "ok")
         kept[result.site] = { ...result.check.value, at: sent };
+    }
+  });
+  await keepBySite(settings.missed, (kept) => {
+    // What the session the app now keeps lacks of the page, as an answer is
+    // kept: a site sent again with nothing missing loses it.
+    for (const result of results) {
+      if (result.kind !== "sent") continue;
+      delete kept[result.site];
+      if (result.missing.length) {
+        const { missing, page, container, saved } = result;
+        kept[result.site] = { missing, page, container, saved };
+      }
     }
   });
   // A sending that began since is under way, and stays written down.
@@ -186,24 +200,30 @@ export function check(site: string): Promise<Reached<Outcome<settings.Answer>>> 
     const checked = await checkSession(reached.value, site);
     if (checked.kind !== "ok") return { ...reached, value: checked };
     const answer = { ...checked.value, at: Date.now() };
-    await keepAnswers((kept) => {
+    await keepBySite(settings.answers, (kept) => {
       kept[site] = answer;
     });
     return { ...reached, value: { kind: "ok", value: answer } };
   });
 }
 
-/** The writes to the kept answers, one after the other, so that none is lost. */
+/** What is kept by site: each site's answer, and what each site missed. */
+type BySite<T> = {
+  getValue(): Promise<Record<string, T>>;
+  setValue(value: Record<string, T>): Promise<void>;
+};
+
+/** The writes to what is kept by site, one after the other, so that none is lost. */
 let keeping: Promise<void> = Promise.resolve();
 
-function keepAnswers(change: (kept: Record<string, settings.Answer>) => void) {
+function keepBySite<T>(item: BySite<T>, change: (kept: Record<string, T>) => void) {
   // A write that failed holds up none after it.
   keeping = keeping
     .catch(() => undefined)
     .then(async () => {
-      const kept = { ...(await settings.answers.getValue()) };
+      const kept = { ...(await item.getValue()) };
       change(kept);
-      await settings.answers.setValue(kept);
+      await item.setValue(kept);
     });
   return keeping;
 }
@@ -268,7 +288,8 @@ async function sendOne(
     kind: "sent",
     cookies: kept.value.cookies,
     missing: kept.value.missing,
-    pageRead: session.pageRead,
+    page: session.page,
+    saved: kept.value.saved,
     container: session.store?.container ?? null,
     check: listed.checks ? await checkSession(connection, site) : null,
   };

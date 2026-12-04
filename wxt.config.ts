@@ -18,7 +18,8 @@ export default defineConfig({
     icons: { 48: "icon.svg", 96: "icon.svg" },
     action: { default_icon: "icon.svg" },
     // Media Toolkit: what it keeps, a site's cookies, the page's storage it
-    // reads from an open tab of the site, and the containers' names, to read
+    // reads from an open tab of the site or from one it opens for it (which
+    // takes no permission of its own), and the containers' names, to read
     // a site signed in to in a container tab (`stores.ts`). Firefox takes
     // `contextualIdentities` only as a required permission; it adds no line
     // to the note at install, and it turns container tabs on.

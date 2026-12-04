@@ -24,6 +24,7 @@ import { answerTone, checkTone, problemTone } from "./tones";
 import {
   answerWords,
   checkWords,
+  missingWords,
   problemWords,
   storeChoiceWords,
   storesWords,
@@ -45,6 +46,7 @@ export function MediaToolkitOptions() {
   const [typed, setTyped] = useState("");
   const [typedNote, setTypedNote] = useState("");
   const [answers, setAnswers] = useState<Record<string, settings.Answer>>({});
+  const [missed, setMissed] = useState<Record<string, settings.Missed>>({});
   const [checking, setChecking] = useState<string[]>([]);
   const [notes, setNotes] = useState<Record<string, Said>>({});
   const [unfinished, setUnfinished] = useState<settings.Begun | null>(null);
@@ -83,6 +85,12 @@ export function MediaToolkitOptions() {
   useEffect(() => {
     settings.answers.getValue().then(setAnswers, () => undefined);
     return settings.answers.watch((kept) => setAnswers(kept ?? {}));
+  }, []);
+
+  // What the last sending of each site missed of its page, kept likewise.
+  useEffect(() => {
+    settings.missed.getValue().then(setMissed, () => undefined);
+    return settings.missed.watch((kept) => setMissed(kept ?? {}));
   }, []);
 
   useEffect(() => {
@@ -154,6 +162,7 @@ export function MediaToolkitOptions() {
         setSending(false);
         listSites();
         settings.answers.getValue().then(setAnswers, () => undefined);
+        settings.missed.getValue().then(setMissed, () => undefined);
         askUnfinished();
       });
   }
@@ -293,6 +302,7 @@ export function MediaToolkitOptions() {
                 sending={sending}
                 onSend={send}
                 answers={answers}
+                missed={missed}
                 checking={checking}
                 notes={notes}
                 onCheck={check}
@@ -326,6 +336,7 @@ export function MediaToolkitOptions() {
                 sending={sending}
                 onSend={send}
                 answers={answers}
+                missed={missed}
                 checking={checking}
                 notes={notes}
                 onCheck={check}
@@ -378,6 +389,7 @@ function SiteList({
   sending,
   onSend,
   answers,
+  missed,
   checking,
   notes,
   onCheck,
@@ -388,6 +400,8 @@ function SiteList({
   onSend: (names: string[]) => void;
   /** Each site's last answer of who is signed in. */
   answers: Record<string, settings.Answer>;
+  /** What the last sending of each site missed of its page. */
+  missed: Record<string, settings.Missed>;
   /** The sites being checked now. */
   checking: string[];
   /** Why a site's check came to nothing, by site. */
@@ -402,6 +416,10 @@ function SiteList({
         const busy = checking.includes(site.site);
         const answer = answers[site.site];
         const note = notes[site.site];
+        // Said of the session it is about alone: one the app got from
+        // elsewhere since has another `saved`.
+        const lacking = missed[site.site];
+        const lacks = lacking && site.saved !== null && lacking.saved === site.saved;
         return (
           <li
             key={site.site}
@@ -421,6 +439,16 @@ function SiteList({
                   {site.leave ? "May be read." : "No leave to read it yet."}
                 </Badge>
               </div>
+              {lacks && (
+                <Standing tone="warn" className="text-[0.78rem]">
+                  {missingWords(
+                    site.site,
+                    lacking.missing,
+                    lacking.page,
+                    lacking.container,
+                  )}
+                </Standing>
+              )}
               {site.stores && (
                 <StoreOfSite
                   site={site.site}

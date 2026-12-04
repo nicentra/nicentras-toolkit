@@ -7,7 +7,7 @@
 import type { Browser } from "wxt/browser";
 import { fakeBrowser } from "wxt/testing/fake-browser";
 
-type StorageValues = Record<string, string>;
+import type { PageValues } from "../tools/media-toolkit/session";
 
 /**
  * Firefox's containers (`contextualIdentities`), which neither the types nor
@@ -38,12 +38,17 @@ export const promised = {
   },
   scripting: fakeBrowser.scripting as {
     executeScript(
-      injection: Browser.scripting.ScriptInjection<[string[]], StorageValues>,
-    ): Promise<Browser.scripting.InjectionResult<StorageValues>[]>;
+      injection: Browser.scripting.ScriptInjection<[string[]], PageValues>,
+    ): Promise<Browser.scripting.InjectionResult<PageValues>[]>;
   },
   tabs: fakeBrowser.tabs as {
     query(
       query: Browser.tabs.QueryInfo & { cookieStoreId?: string },
     ): Promise<(Browser.tabs.Tab & { cookieStoreId?: string })[]>;
+    create(
+      properties: Browser.tabs.CreateProperties & { cookieStoreId?: string },
+    ): Promise<Browser.tabs.Tab>;
+    get(tabId: number): Promise<Browser.tabs.Tab>;
+    remove(tabIds: number | number[]): Promise<void>;
   },
 };

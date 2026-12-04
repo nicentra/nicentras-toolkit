@@ -5,6 +5,7 @@ import { storage } from "#imports";
 import { DEFAULT_ADDRESS } from "./address";
 import type { Checked, Connection } from "./app";
 import type { SiteResult } from "./send";
+import type { PageRead } from "./session";
 
 /** Where the app is: an origin `takeAddress` took. */
 export const address = storage.defineItem<string>("local:mediaToolkit.address", {
@@ -43,6 +44,29 @@ export type Answer = Checked & { at: number };
  */
 export const answers = storage.defineItem<Record<string, Answer>>(
   "local:mediaToolkit.answers",
+  { fallback: {} },
+);
+
+/**
+ * What the last sending of a site missed of its page's values: their names,
+ * how the page was read for them and from which container, and which session
+ * the app got then (its `saved`, in seconds), so that it is said of that
+ * session alone. Nothing of a value.
+ */
+export type Missed = {
+  missing: string[];
+  page: PageRead;
+  container: string | null;
+  saved: number | null;
+};
+
+/**
+ * What the last sending of each site missed, by site, kept as an answer is:
+ * a new sending of the site replaces it, or takes it away where nothing is
+ * missing; a site that was not sent keeps it.
+ */
+export const missed = storage.defineItem<Record<string, Missed>>(
+  "local:mediaToolkit.missed",
   { fallback: {} },
 );
 
