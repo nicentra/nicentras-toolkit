@@ -11,7 +11,7 @@
     "zip": "wxt zip",
     "fmt": "biome check --write",
     "lint": "biome check",
-    "lint:ext": "web-ext lint --source-dir .output/firefox-mv3",
+    "lint:ext": "node scripts/lint-ext/main.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
