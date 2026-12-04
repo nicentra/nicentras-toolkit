@@ -60,24 +60,32 @@ function missingWords(site: string, missing: string[], pageRead: boolean): strin
     : `Open ${site} in a tab and send again: the app also wants ${list(missing)} from its page.`;
 }
 
-/** What the site said of who is signed in with the session the app keeps. */
+/** What came of having the app check a site's session, or why it was not checked. */
 export function checkWords(check: Outcome<Checked>, address: string): string {
   switch (check.kind) {
-    case "ok": {
-      const { signedIn, as, detail } = check.value;
-      if (signedIn === true) return as ? `Signed in as ${as}.` : "Signed in.";
-      if (signedIn === false) {
-        return detail ? `Not signed in: ${detail}` : "Not signed in with this session.";
-      }
-      return detail
-        ? `Could not tell who is signed in: ${detail}`
-        : "Could not tell who is signed in.";
-    }
+    case "ok":
+      return answerWords(check.value);
     case "refused":
       return `Not checked: ${check.detail}`;
     default:
       return `Not checked: ${problemWords(check, address)}`;
   }
+}
+
+/**
+ * What the site said of who is signed in with the session the app keeps, and,
+ * for an answer kept beside its site, when it was asked. The result of a
+ * sending and a site's row say an answer in these same words.
+ */
+export function answerWords({ signedIn, as, detail }: Checked, asked?: string): string {
+  const at = asked ? `, asked ${asked}` : "";
+  if (signedIn === true) return `${as ? `Signed in as ${as}` : "Signed in"}${at}.`;
+  if (signedIn === false) {
+    return detail
+      ? `Not signed in${at}: ${detail}`
+      : `Not signed in with this session${at}.`;
+  }
+  return `Could not tell who is signed in${at}${detail ? `: ${detail}` : "."}`;
 }
 
 /** How many sites of a sending went through, as the popup says it. */
