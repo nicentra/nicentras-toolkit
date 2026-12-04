@@ -20,6 +20,8 @@ export type StandIn = {
 export type AppStandIn = StandIn & {
   /** Every request, in the order it came. */
   arrived: Arrival[];
+  /** Who the check says is signed in, on every site, from now on. */
+  signedInAs: string;
 };
 
 export type ListedSite = {
@@ -33,15 +35,18 @@ export type ListedSite = {
 /** Media Toolkit as the extension sees it, on 127.0.0.1. */
 export async function standInApp({
   token,
-  sites,
+  sites: given,
   signedInAs,
 }: {
   token: string;
   sites: ListedSite[];
-  /** Who the check says is signed in, on every site. */
+  /** Who the check says is signed in, on every site, until it is changed. */
   signedInAs: string;
 }): Promise<AppStandIn> {
   const arrived: Arrival[] = [];
+  const checks = { signedInAs };
+  // A copy, which a session that is put marks as saved.
+  const sites = given.map((site) => ({ ...site }));
   const server = createServer(async (request, response) => {
     const body = await read(request);
     const path = new URL(request.url ?? "/", "http://stand-in").pathname;
@@ -61,22 +66,39 @@ export async function standInApp({
     if (method === "PUT" && session && !session[2]) {
       const site = decodeURIComponent(session[1] ?? "");
       const sent = body as { cookies: unknown[]; storage: Record<string, string> };
-      const wanted = sites.find((listed) => listed.site === site)?.storage ?? [];
+      const listed = sites.find((listed) => listed.site === site);
+      const wanted = listed?.storage ?? [];
       const got = Object.keys(sent.storage).filter((name) => wanted.includes(name));
+      const saved = Date.now() / 1000;
+      // The app lists when it last got a session of the site from now on.
+      if (listed) listed.saved = saved;
       return json(response, 200, {
         site,
         cookies: sent.cookies.length,
-        saved: Date.now() / 1000,
+        saved,
         storage: got,
         missing: wanted.filter((name) => !got.includes(name)),
       });
     }
     if (method === "POST" && session?.[2]) {
-      return json(response, 200, { signedIn: true, as: signedInAs, detail: null });
+      return json(response, 200, {
+        signedIn: true,
+        as: checks.signedInAs,
+        detail: null,
+      });
     }
     return json(response, 404, { detail: "Not Found" });
   });
-  return { ...(await listen(server, "127.0.0.1")), arrived };
+  return {
+    ...(await listen(server, "127.0.0.1")),
+    arrived,
+    get signedInAs() {
+      return checks.signedInAs;
+    },
+    set signedInAs(who: string) {
+      checks.signedInAs = who;
+    },
+  };
 }
 
 /**

@@ -114,6 +114,51 @@ it("sends a site's session to the app from the options page", async () => {
     },
   ]);
 
+  // The sending's check is kept beside the site.
+  const row = By.xpath("//li[.//span[text()='localhost']]");
+  await driver.wait(
+    until.elementTextContains(
+      await driver.findElement(row),
+      "Signed in as the account of the test, asked ",
+    ),
+    10_000,
+  );
+
+  // "Check" has the app ask the site again, with the token and nothing else.
+  app.signedInAs = "another account of the test";
+  const check = By.css("button[aria-label='Check localhost']");
+  await driver.wait(until.elementIsEnabled(await driver.findElement(check)), 10_000);
+  await driver.findElement(check).click();
+  await driver.wait(
+    until.elementTextContains(
+      await driver.findElement(row),
+      "Signed in as another account of the test, asked ",
+    ),
+    10_000,
+  );
+  const checks = app.arrived.filter(
+    (arrival) => arrival.path === "/api/extension/sessions/localhost/check",
+  );
+  expect(checks).toHaveLength(2);
+  expect(checks[1]).toEqual({
+    method: "POST",
+    path: "/api/extension/sessions/localhost/check",
+    authorization: `Bearer ${TOKEN}`,
+    body: undefined,
+  });
+  expect(app.arrived.filter((arrival) => arrival.method === "PUT")).toHaveLength(1);
+
+  // The answer is still there when the page is opened again.
+  await driver.navigate().refresh();
+  await driver.wait(
+    until.elementLocated(
+      By.xpath(
+        "//li[.//span[text()='localhost']]//p[contains(., 'Signed in as another account of the test, asked ')]",
+      ),
+    ),
+    10_000,
+  );
+
   // The popup says how the tool stands.
   await driver.get(toolkit.page("popup.html"));
   const said = await driver.wait(until.elementLocated(By.css("[role=status]")), 10_000);
