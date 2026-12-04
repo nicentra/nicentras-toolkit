@@ -4,6 +4,8 @@ A Firefox extension that holds my own browser tools. Each tool has a section of 
 
 It is built with [WXT](https://wxt.dev), React and TypeScript, for Firefox only (Manifest V3, Firefox 142 or newer).
 
+Its pages look like a page of Media Toolkit, and are built the same way: Tailwind 4, the app's theme, Geist, [lucide](https://lucide.dev)'s icons and the app's [shadcn/ui](https://ui.shadcn.com) primitives on [Base UI](https://base-ui.com). The theme, the primitives and the blocks every tool's part is built from are in `src/ui`; each tool is a folder of its own in `src/tools`; `src/entrypoints` has the popup, the options page and the background script, which only list the tools' parts.
+
 ## Media Toolkit
 
 The first tool sends the browser's session of a site to [Media Toolkit](https://github.com/nicentra/media-toolkit), the app on this machine that downloads with yt-dlp, so that the app can download what needs an account without a cookie file exported by hand. A session is the site's cookies, the browser's user agent and, for a site the app asks it for, values of the page's local storage.
