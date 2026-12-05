@@ -32,6 +32,29 @@ jobs:
   # A tag and a release made with GITHUB_TOKEN start no other workflow, so what
   # a release is given waits for release-please here. The run is on the commit
   # that was tagged: the merge of the release pull request.
+
+  # `latest` is the newest numbered release under a name that stays: the tag is
+  # moved to the commit release-please has just tagged. release-please reads
+  # only tags that are a version, and passes this one over.
+  latest:
+    name: Move the latest tag
+    needs: release-please
+    if: needs.release-please.outputs.release_created == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Point latest at the release
+        run: |
+          git tag --force latest "$GITHUB_SHA"
+          git push --force origin refs/tags/latest
+          echo "latest and $TAG are at $(git rev-parse --short "$GITHUB_SHA")"
+        env:
+          TAG: ${{ needs.release-please.outputs.tag_name }}
+
   assets:
     name: Attach the packed extension
     needs: release-please
