@@ -1,0 +1,18 @@
+# Changelog
+
+## 0.1.0 (2026-12-05)
+
+
+### Features
+
+* **media-toolkit:** check a site's session by a button and keep its answer ([#12](https://github.com/nicentra/nicentras-toolkit/issues/12)) ([c1bc9af](https://github.com/nicentra/nicentras-toolkit/commit/c1bc9af7482c4ee70b195eefb4c6bfa2899901a7)), closes [#6](https://github.com/nicentra/nicentras-toolkit/issues/6)
+* **media-toolkit:** read a site signed in to in a container tab ([#14](https://github.com/nicentra/nicentras-toolkit/issues/14)) ([a099c6a](https://github.com/nicentra/nicentras-toolkit/commit/a099c6a005da268c629f9e0806dc33dae63945aa)), closes [#5](https://github.com/nicentra/nicentras-toolkit/issues/5)
+* **media-toolkit:** send the browser's sessions to the app ([#3](https://github.com/nicentra/nicentras-toolkit/issues/3)) ([bdce20a](https://github.com/nicentra/nicentras-toolkit/commit/bdce20a32964382840790a06883d78fc3d452bc7)), closes [#2](https://github.com/nicentra/nicentras-toolkit/issues/2)
+* scaffold the extension with wxt, biome, web-ext and ci ([#1](https://github.com/nicentra/nicentras-toolkit/issues/1)) ([c57e850](https://github.com/nicentra/nicentras-toolkit/commit/c57e8503096473610c03cbdf606fdf53d2d6bfd8))
+* **ui:** make the extension's pages look like media toolkit's ([#11](https://github.com/nicentra/nicentras-toolkit/issues/11)) ([17bd831](https://github.com/nicentra/nicentras-toolkit/commit/17bd83110f8d9e897b9c89a0bd3eee328992d1bc)), closes [#10](https://github.com/nicentra/nicentras-toolkit/issues/10)
+
+
+### Bug Fixes
+
+* **media-toolkit:** keep a long sending from being cut off ([#9](https://github.com/nicentra/nicentras-toolkit/issues/9)) ([55a3d0b](https://github.com/nicentra/nicentras-toolkit/commit/55a3d0b0e25d11047b50aff05e2554665394f088)), closes [#7](https://github.com/nicentra/nicentras-toolkit/issues/7)
+* **media-toolkit:** read the page's values without the site loaded in a tab ([#22](https://github.com/nicentra/nicentras-toolkit/issues/22)) ([0461efa](https://github.com/nicentra/nicentras-toolkit/commit/0461efa8705f04f06f6bf05b66908266ffd8282b)), closes [#21](https://github.com/nicentra/nicentras-toolkit/issues/21)
