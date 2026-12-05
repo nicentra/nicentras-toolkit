@@ -40,6 +40,7 @@ It holds one tool so far, **Media Toolkit**: it sends the browser's session of a
 - `tests/e2e/`: the browser tests, `firefox.ts`, which starts the Firefox they run in, `stand-ins.ts`, the servers on this machine that stand in for what the extension talks to, and `pages.ts`, what the tests do on the extension's pages.
 - `scripts/`: the repository's own scripts, TypeScript that Node runs as it is. `scripts/lint-ext/` is `pnpm run lint:ext` (see "web-ext's lint" below).
 - `.github/workflows/ci.yml`: what a pull request has to pass, and the build kept when one is merged.
+- `.github/workflows/release-please.yml`, with `release-please-config.json` and `.release-please-manifest.json`: the releases (see "Releases"). `CHANGELOG.md` is written by it.
 
 ## Tools
 
@@ -98,6 +99,16 @@ The pages look like a page of Media Toolkit, and are built as the app's are: Tai
 - **Imports are written out.** WXT's auto-imports are off (`imports: false`), so that Biome and the type checker see every name: `browser` comes from `wxt/browser`, WXT's helpers from `#imports`. What is in `src/ui` is imported as `@/ui/…`: `@` is WXT's alias for `src/`, which the build, the types (`.wxt/tsconfig.json`) and Vitest (`WxtVitest`) all know. The rest is imported by relative paths.
 - **Firefox only.** No code path, manifest key or test is there for another browser. An API that only Firefox has may be missing from the types of `browser`, which follow Chrome's; add it by a declaration, never by a cast to `any`.
 - Biome formats and lints everything, as in Media Toolkit (two spaces, 88 columns, double quotes), CSS with Tailwind's directives (`css.parser.tailwindDirectives`). A commit runs it on the staged files.
+
+## Releases
+
+A release is a tag `vX.Y.Z` with a GitHub Release, and its version is worked out from the commits on `main` by release-please.
+
+- **Nobody edits the version or `CHANGELOG.md` by hand.** Every merge to `main` updates one open pull request, `chore(main): release X.Y.Z`, which bumps `version` in `package.json` and writes the changelog from the commits since the last release. The extension's own version is `package.json`'s: WXT writes it into `manifest.json`. Biome leaves `CHANGELOG.md` out (`files.includes` of `biome.json`): release-please writes it in a form of its own, which the formatter would refuse.
+- **Merging that pull request is the release.** It tags the commit and publishes the GitHub Release, and the same run attaches the packed extension to it: the two files of `pnpm run zip`, the build and the sources it was built from. They are not signed, so a release Firefox loads the build as a temporary add-on only.
+- **A pull request's title decides the bump**, since it becomes the commit on `main`: `fix` and `perf` the patch version, `feat` the minor. Any other type (`chore`, `docs`, `refactor`, `test`, `ci`) makes no release by itself and is in no changelog. Its description is the commit's body, and release-please reads that too: the words `BREAKING CHANGE:` anywhere in it, and a line that begins with `Release-As:`, are written there only where they are meant.
+- **The version stays below 1.0 until the core features are in.** Until then a breaking change (`!`, `BREAKING CHANGE:`) bumps the minor version too. 1.0.0 is asked for once the owner says so, by a pull request whose description ends with `Release-As: 1.0.0`.
+- GitHub starts no workflow for a pull request that GitHub Actions opened, so the release pull request shows no checks. It changes the version and the changelog alone, and what it releases passed the checks as it was merged.
 
 ## Tests
 
