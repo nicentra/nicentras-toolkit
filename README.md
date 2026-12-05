@@ -60,6 +60,12 @@ There is one known warning today, found twice in the chunk of code the pages sha
 
 `.github/workflows/ci.yml` runs on every pull request: lint, types, unit tests, the build, the browser tests in Firefox and web-ext's lint. When a pull request is merged, the same runs on `main`, and the build that passed is kept as an artifact of that run, named after its version and commit. The artifact is the extension's folder: unpacked, Firefox loads it as above.
 
+## Releases
+
+A release is a tag `vX.Y.Z` and a GitHub Release with the packed extension attached: `nicentras-toolkit-X.Y.Z-firefox.zip`, the build, and `nicentras-toolkit-X.Y.Z-sources.zip`, the sources it was built from. The build is not signed, so a release Firefox loads it as a temporary add-on, as above; "Load Temporary Add-on…" takes the zip file as it is.
+
+The version and `CHANGELOG.md` are never edited by hand. `.github/workflows/release-please.yml` works both out from the commits on `main`: after every merge it updates one open pull request, `chore(main): release X.Y.Z`, and merging that one makes the release. A `fix` bumps the patch version and a `feat` the minor; any other change waits for the next of those. The version stays below 1.0 until the core features are in, and until then a breaking change bumps the minor version too.
+
 ## Firefox for an agent
 
 `.mcp.json` gives Claude Code Mozilla's [Firefox MCP server](https://github.com/mozilla/firefox-mcp), installed with the project's other dependencies. It starts a headless Firefox with an empty profile, never your own, and can install the built extension there, open its pages, click, read the console and take screenshots.
