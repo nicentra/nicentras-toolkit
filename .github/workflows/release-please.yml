@@ -1,8 +1,9 @@
 # Every push to main updates one open release pull request: the version of
 # package.json, which the extension's own follows, and CHANGELOG.md, both worked
 # out from the commits since the last release. Merging that pull request tags the
-# release and publishes a GitHub Release, and the packed extension is attached to
-# it. Config: release-please-config.json and .release-please-manifest.json.
+# release and publishes a GitHub Release, and the extension is attached to it:
+# signed by Mozilla, packed, and with the update manifest that an installed one
+# asks for. Config: release-please-config.json and .release-please-manifest.json.
 name: Release
 
 on:
@@ -56,13 +57,17 @@ jobs:
           TAG: ${{ needs.release-please.outputs.tag_name }}
 
   assets:
-    name: Attach the packed extension
+    name: Sign the extension and attach it
     needs: release-please
     if: needs.release-please.outputs.release_created == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # Mozilla signs within a minute or two as a rule; the step waits up to 25.
+    timeout-minutes: 40
     permissions:
       contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.release-please.outputs.tag_name }}
     steps:
       - uses: actions/checkout@v7
 
@@ -75,13 +80,51 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
-      # The build as Firefox takes it, and the sources it was built from. It is
-      # not signed: a release Firefox loads it as a temporary add-on only.
+      # The build as Firefox takes it, and the sources it was built from.
       - name: Pack the extension
         run: pnpm run zip
 
-      - name: Attach it to the release
-        run: gh release upload "$TAG" .output/*.zip --clobber
+      # Mozilla signs a version once. A run that is started again for a release
+      # that has its signed build takes that one, and asks Mozilla nothing.
+      - name: Look for the release's signed build
+        id: had
+        run: |
+          if gh release download "$TAG" --pattern '*.xpi' --dir .output; then
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "This release has no signed build yet."
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # The build goes to Mozilla's add-on site with its sources, as an add-on
+      # that its owner hands out (unlisted): it is validated and signed, shown
+      # in no store, and the signed copy comes back into .output/signed.
+      - name: Have Mozilla sign the build
+        if: steps.had.outputs.signed != 'true'
+        run: WEB_EXT_UPLOAD_SOURCE_CODE="$(ls .output/*-sources.zip)" pnpm run sign
         env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.release-please.outputs.tag_name }}
+          WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+          WEB_EXT_APPROVAL_TIMEOUT: 1500000
+
+      # Should a step after this one fail, the signed build is not lost with
+      # the runner: it is attached to the release by hand from the run, and the
+      # run started again (see "Releases" in CLAUDE.md).
+      - name: Keep the signed build with the run
+        if: steps.had.outputs.signed != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: signed-${{ needs.release-please.outputs.tag_name }}
+          path: .output/signed/*.xpi
+          if-no-files-found: error
+
+      # The signed build under its name among the release's files, and the
+      # update manifest that offers it to an installed extension.
+      - name: Name the signed build and write the update manifest
+        run: pnpm run release:files
+
+      # The signed build first: it is the one file that cannot be made again.
+      - name: Attach it all to the release
+        run: |
+          gh release upload "$TAG" .output/*.xpi --clobber
+          gh release upload "$TAG" .output/*.zip .output/updates.json --clobber

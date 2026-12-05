@@ -34,6 +34,12 @@ export default defineConfig({
       gecko: {
         // Mozilla ties a signed add-on to its id for good.
         id: "nicentras-toolkit@nicentra.dev",
+        // It is in no store, so Firefox asks here, about once a day, whether
+        // there is a newer version: GitHub sends this address on to the file
+        // of the newest release, which names that release's signed build
+        // (`scripts/release/`). The releases have to be readable by anyone.
+        update_url:
+          "https://github.com/nicentra/nicentras-toolkit/releases/latest/download/updates.json",
         // The first version in which Firefox, on Android too, reads
         // `data_collection_permissions`.
         strict_min_version: "142.0",

@@ -31,28 +31,30 @@ pnpm install
 
 Every command is a script in `package.json`, run as `pnpm run <script>`.
 
-| Task                                                                                 | Command              |
-| ------------------------------------------------------------------------------------ | -------------------- |
-| Development: a Firefox of its own with the extension loaded, updated as files change | `pnpm run dev`       |
-| Build the extension into `.output/firefox-mv3`                                       | `pnpm run build`     |
-| Pack the build, and its sources, into zip files in `.output`                         | `pnpm run zip`       |
-| Lint and check the formatting (Biome)                                                | `pnpm run lint`      |
-| Format, and apply the safe fixes                                                     | `pnpm run fmt`       |
-| TypeScript types                                                                     | `pnpm run typecheck` |
-| Unit tests (`pnpm run test:watch` keeps them running)                                | `pnpm run test`      |
-| Build, then the browser tests in a headless Firefox                                  | `pnpm run test:e2e`  |
-| Lint the built extension as Mozilla's add-on site does (web-ext; see below)          | `pnpm run lint:ext`  |
-| Lint, types and unit tests                                                           | `pnpm run check`     |
-| All of the above                                                                     | `pnpm run test:all`  |
+| Task                                                                                   | Command                  |
+| -------------------------------------------------------------------------------------- | ------------------------ |
+| Development: a Firefox of its own with the extension loaded, updated as files change   | `pnpm run dev`           |
+| Build the extension into `.output/firefox-mv3`                                         | `pnpm run build`         |
+| Pack the build, and its sources, into zip files in `.output`                           | `pnpm run zip`           |
+| Have Mozilla sign the build (a release does it; needs the credentials, see "Releases") | `pnpm run sign`          |
+| Name the signed build and write the update manifest of a release                       | `pnpm run release:files` |
+| Lint and check the formatting (Biome)                                                  | `pnpm run lint`          |
+| Format, and apply the safe fixes                                                       | `pnpm run fmt`           |
+| TypeScript types                                                                       | `pnpm run typecheck`     |
+| Unit tests (`pnpm run test:watch` keeps them running)                                  | `pnpm run test`          |
+| Build, then the browser tests in a headless Firefox                                    | `pnpm run test:e2e`      |
+| Lint the built extension as Mozilla's add-on site does (web-ext; see below)            | `pnpm run lint:ext`      |
+| Lint, types and unit tests                                                             | `pnpm run check`         |
+| All of the above                                                                       | `pnpm run test:all`      |
 
 ## Trying it in Firefox
 
 - `pnpm run dev` opens a separate Firefox with an empty profile and the extension in it. An edit reaches an open page of the extension without a reload.
-- In your own Firefox: `pnpm run build`, then open `about:debugging`, choose "This Firefox" and "Load Temporary Add-on…", and pick `.output/firefox-mv3/manifest.json`. A temporary add-on is gone when Firefox restarts. A release Firefox keeps only add-ons that Mozilla signed, and signing is not set up yet.
+- In your own Firefox: `pnpm run build`, then open `about:debugging`, choose "This Firefox" and "Load Temporary Add-on…", and pick `.output/firefox-mv3/manifest.json`. A temporary add-on is gone when Firefox restarts. A release Firefox keeps only add-ons that Mozilla signed, which is what a release has (see "Releases").
 
 ## web-ext's lint
 
-`pnpm run lint:ext` lints the built extension with web-ext, as Mozilla's add-on site does when it signs one. It fails on any error, and on any warning that is not on the list of known ones in `scripts/lint-ext/known-warnings.ts`, each of which says whose code it is and why it is there. It prints the known warnings it let through, one line each.
+`pnpm run lint:ext` lints the built extension with web-ext, as Mozilla's add-on site does when it signs one that its owner hands out (`--self-hosted`). It fails on any error, and on any warning that is not on the list of known ones in `scripts/lint-ext/known-warnings.ts`, each of which says whose code it is and why it is there. It prints the known warnings it let through, one line each.
 
 There is one known warning today, found twice in the chunk of code the pages share: `UNSAFE_VAR_ASSIGNMENT`, "Unsafe assignment to innerHTML". Both are React DOM's own code, not the extension's: `setProp` and `setPropOnCustomElement` in `react-dom/cjs/react-dom-client.production.js`, where a component's `dangerouslySetInnerHTML` is written into its element. The extension uses neither `dangerouslySetInnerHTML` nor `innerHTML`, so no value of its own reaches that code. That is the answer to a reviewer at the add-on site who asks about them.
 
@@ -62,7 +64,18 @@ There is one known warning today, found twice in the chunk of code the pages sha
 
 ## Releases
 
-A release is a tag `vX.Y.Z` and a GitHub Release with the packed extension attached: `nicentras-toolkit-X.Y.Z-firefox.zip`, the build, and `nicentras-toolkit-X.Y.Z-sources.zip`, the sources it was built from. The build is not signed, so a release Firefox loads it as a temporary add-on, as above; "Load Temporary Add-on…" takes the zip file as it is. The tag `latest` moves with every release and is always where the newest `vX.Y.Z` is.
+A release is a tag `vX.Y.Z` and a GitHub Release with the extension attached. The tag `latest` moves with every release and is always where the newest `vX.Y.Z` is.
+
+| File of a release                     | What it is                                                                |
+| ------------------------------------- | ------------------------------------------------------------------------- |
+| `nicentras-toolkit-X.Y.Z.xpi`         | The build, signed by Mozilla: the one a release Firefox installs for good |
+| `updates.json`                        | The update manifest: what an installed extension asks to find a newer one |
+| `nicentras-toolkit-X.Y.Z-firefox.zip` | The build as it was sent to be signed                                     |
+| `nicentras-toolkit-X.Y.Z-sources.zip` | The sources it was built from, as Mozilla was sent them                   |
+
+**Installing it.** The extension is in no store. Download the `.xpi` of the newest release, open "Add-ons and themes" in Firefox (`about:addons`), and choose "Install Add-on From File…" from the cog's menu. That is done once: from then on Firefox asks about once a day whether there is a newer release and installs it by itself ("Check for Updates" in the same menu asks at once). It asks GitHub for the newest release's `updates.json`, which only answers while the repository's releases can be read by anyone.
+
+**Signing.** Mozilla signs the build as an add-on that its owner hands out ("unlisted"): it is validated by a machine, shown in no store, and may be reviewed by hand later. The release's run sends it with the credentials of the owner's account there, which are the repository's Actions secrets `AMO_JWT_ISSUER` and `AMO_JWT_SECRET` (made at <https://addons.mozilla.org/developers/addon/api/key/>). Mozilla signs a version once.
 
 The version and `CHANGELOG.md` are never edited by hand. `.github/workflows/release-please.yml` works both out from the commits on `main`: after every merge it updates one open pull request, `chore(main): release X.Y.Z`, and merging that one makes the release. A `fix` bumps the patch version and a `feat` the minor; any other change waits for the next of those. The version stays below 1.0 until the core features are in, and until then a breaking change bumps the minor version too.
 

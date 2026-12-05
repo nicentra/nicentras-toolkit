@@ -14,9 +14,12 @@ const WEB_EXT = resolve(ROOT, "node_modules/web-ext/bin/web-ext.js");
 /** What ends a line where web-ext counts lines: also U+2028 and U+2029, as in JavaScript. */
 const LINE_BREAK = new RegExp(`\r\n|[\r\n${String.fromCharCode(0x2028, 0x2029)}]`);
 
+// The extension is in no store: Mozilla signs it and its owner hands it out
+// (`--self-hosted`), which is what lets it name where its updates are
+// (`update_url`), an error for one that Mozilla hosts.
 const run = spawnSync(
   process.execPath,
-  [WEB_EXT, "lint", "--source-dir", BUILT, "--output", "json"],
+  [WEB_EXT, "lint", "--self-hosted", "--source-dir", BUILT, "--output", "json"],
   { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
 );
 

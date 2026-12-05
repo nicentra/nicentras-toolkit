@@ -9,6 +9,8 @@
     "dev": "wxt",
     "build": "wxt build",
     "zip": "wxt zip",
+    "sign": "web-ext sign --channel unlisted --source-dir .output/firefox-mv3 --artifacts-dir .output/signed",
+    "release:files": "node scripts/release/main.ts",
     "fmt": "biome check --write",
     "lint": "biome check",
     "lint:ext": "node scripts/lint-ext/main.ts",
