@@ -12,18 +12,20 @@ It holds one tool so far, **Media Toolkit**: it sends the browser's session of a
 
 **Every command is a script in `package.json`, run as `pnpm run <script>`** from the repository root. A task that has no script yet gets one first, there and in the table of `README.md`. Only version control (`git`, `gh`) is outside this. Write `pnpm run <script>` in full, never `pnpm <script>`.
 
-| Task                                                                          | Command                                                                          |
-| ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Development: a Firefox of its own with the extension, updated as files change | `pnpm run dev`                                                                   |
-| Build into `.output/firefox-mv3`                                              | `pnpm run build`                                                                 |
-| Lint and formatting (Biome), and writing the fixes                            | `pnpm run lint`, `pnpm run fmt`                                                  |
-| TypeScript types                                                              | `pnpm run typecheck`                                                             |
-| Unit tests, or one file, or one test                                          | `pnpm run test`, `pnpm run test src/entrypoints/popup/App.test.tsx`, `-t "name"` |
-| Build, then the browser tests in a headless Firefox (`E2E_HEADED=1` shows it) | `pnpm run test:e2e`                                                              |
-| Lint the built extension as Mozilla's add-on site does, known warnings aside  | `pnpm run lint:ext`                                                              |
-| Lint, types and unit tests                                                    | `pnpm run check`                                                                 |
-| The same plus the browser tests and the built extension's lint                | `pnpm run test:all`                                                              |
-| Pack the build and its sources into zip files                                 | `pnpm run zip`                                                                   |
+| Task                                                                                                 | Command                                                                          |
+| ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Development: a Firefox of its own with the extension, updated as files change                        | `pnpm run dev`                                                                   |
+| Build into `.output/firefox-mv3`                                                                     | `pnpm run build`                                                                 |
+| Lint and formatting (Biome), and writing the fixes                                                   | `pnpm run lint`, `pnpm run fmt`                                                  |
+| TypeScript types                                                                                     | `pnpm run typecheck`                                                             |
+| Unit tests, or one file, or one test                                                                 | `pnpm run test`, `pnpm run test src/entrypoints/popup/App.test.tsx`, `-t "name"` |
+| Build, then the browser tests in a headless Firefox (`E2E_HEADED=1` shows it)                        | `pnpm run test:e2e`                                                              |
+| Lint the built extension as Mozilla's add-on site does one its owner hands out, known warnings aside | `pnpm run lint:ext`                                                              |
+| Lint, types and unit tests                                                                           | `pnpm run check`                                                                 |
+| The same plus the browser tests and the built extension's lint                                       | `pnpm run test:all`                                                              |
+| Pack the build and its sources into zip files                                                        | `pnpm run zip`                                                                   |
+| Have Mozilla sign the build, which a release's run does (see "Releases")                             | `pnpm run sign`                                                                  |
+| Name the signed build and write the update manifest of a release                                     | `pnpm run release:files`                                                         |
 
 - `package.json` names the pnpm and the Node the project runs on; the install downloads that Node, and it runs every script.
 - pnpm runs a dependency's install script only when `allowBuilds` in `pnpm-workspace.yaml` allows it.
@@ -38,7 +40,7 @@ It holds one tool so far, **Media Toolkit**: it sends the browser's session of a
 - `src/test/`: what the unit tests share (see "Tests").
 - `public/`: files copied into the extension as they are (the icon). It is at the root, not in `src/`.
 - `tests/e2e/`: the browser tests, `firefox.ts`, which starts the Firefox they run in, `stand-ins.ts`, the servers on this machine that stand in for what the extension talks to, and `pages.ts`, what the tests do on the extension's pages.
-- `scripts/`: the repository's own scripts, TypeScript that Node runs as it is. `scripts/lint-ext/` is `pnpm run lint:ext` (see "web-ext's lint" below).
+- `scripts/`: the repository's own scripts, TypeScript that Node runs as it is. `scripts/lint-ext/` is `pnpm run lint:ext` (see "web-ext's lint" below), `scripts/release/` is `pnpm run release:files` (see "Releases").
 - `.github/workflows/ci.yml`: what a pull request has to pass, and the build kept when one is merged.
 - `.github/workflows/release-please.yml`, with `release-please-config.json` and `.release-please-manifest.json`: the releases (see "Releases"). `CHANGELOG.md` is written by it.
 
@@ -105,7 +107,14 @@ The pages look like a page of Media Toolkit, and are built as the app's are: Tai
 A release is a tag `vX.Y.Z` with a GitHub Release, and its version is worked out from the commits on `main` by release-please.
 
 - **Nobody edits the version or `CHANGELOG.md` by hand.** Every merge to `main` updates one open pull request, `chore(main): release X.Y.Z`, which bumps `version` in `package.json` and writes the changelog from the commits since the last release. The extension's own version is `package.json`'s: WXT writes it into `manifest.json`. Biome leaves `CHANGELOG.md` out (`files.includes` of `biome.json`): release-please writes it in a form of its own, which the formatter would refuse. The manifest it writes the version into, `.release-please-manifest.json`, is linted: release-please keeps the indentation it finds there, so the file stays an object on lines of its own, indented by two spaces.
-- **Merging that pull request is the release.** It tags the commit and publishes the GitHub Release, and the same run attaches the packed extension to it: the two files of `pnpm run zip`, the build and the sources it was built from. They are not signed, so a release Firefox loads the build as a temporary add-on only.
+- **Merging that pull request is the release.** It tags the commit and publishes the GitHub Release, and the same run (the job "Sign the extension and attach it") has Mozilla sign the build and attaches four files: the signed build (`nicentras-toolkit-X.Y.Z.xpi`), the update manifest (`updates.json`), and the two files of `pnpm run zip`, the build as it was sent and the sources it was built from.
+- **The extension is in no store: Mozilla signs it, and its owner hands it out.** A release or beta Firefox installs only what Mozilla signed. `pnpm run sign` (`web-ext sign --channel unlisted`) sends the build and its sources to Mozilla's add-on site, where a machine validates and signs it; it is shown in no store, and may be reviewed by hand later. The signed copy comes back into `.output/signed`, under a name of Mozilla's.
+  - The credentials are the owner's, of his account there, and are the repository's Actions secrets `AMO_JWT_ISSUER` and `AMO_JWT_SECRET`, which the run hands to web-ext as `WEB_EXT_API_KEY` and `WEB_EXT_API_SECRET`. They are in no file, and nothing signs outside a release's run.
+  - **Mozilla signs a version once.** So the run first looks whether the release has an `.xpi` already and takes that one, asking Mozilla nothing: a run that failed after the signed build was attached is simply started again. The signed build is also kept with the run as an artifact (`signed-vX.Y.Z`) before anything else is done with it. Should the run fail between the two, the artifact is attached to the release by hand, under the name `nicentras-toolkit-X.Y.Z.xpi`, and the run started again. A build that Mozilla refused is released again as the next version, with what it refused put right.
+- **An installed extension updates by itself.** Its manifest names where it asks (`update_url` in `wxt.config.ts`): the file `updates.json` of the repository's newest release, which GitHub sends on to (`releases/latest/download/`). `pnpm run release:files` (`scripts/release/`) gives the signed build its name and writes that update manifest for it: the add-on's id, the version, where the signed build is among the release's files, its SHA-256, and the oldest Firefox it takes, all from the built `manifest.json`. Where the signed build is, is worked out from the `update_url`, so that an extension is never sent to other releases than the ones it looks in.
+  - Firefox asks without signing in, so the releases have to be readable by anyone: the repository is public. While it is not, the answer is 404 and nothing updates.
+  - An installed copy goes by the `update_url` of the version that is installed. One that changes it reaches only those who update to a version that still found the old one.
+  - `pnpm run lint:ext` lints as for an add-on that is handed out by its owner (`--self-hosted`): an `update_url` is an error for one that Mozilla hosts.
 - **`latest` is a tag that moves**: the same run points it at the commit it has just tagged, so it is always where the newest `vX.Y.Z` is. Nobody moves it by hand, and release-please, which reads only tags that are a version, passes it over. A checkout that has it fetches it anew with `git fetch --tags --force`.
 - **A pull request's title decides the bump**, since it becomes the commit on `main`: `fix` and `perf` the patch version, `feat` the minor. Any other type (`chore`, `docs`, `refactor`, `test`, `ci`) makes no release by itself and is in no changelog. Its description is the commit's body, and release-please reads that too: the words `BREAKING CHANGE:` anywhere in it, and a line that begins with `Release-As:`, are written there only where they are meant.
 - **The version stays below 1.0 until the core features are in.** Until then a breaking change (`!`, `BREAKING CHANGE:`) bumps the minor version too. 1.0.0 is asked for once the owner says so, by a pull request whose description ends with `Release-As: 1.0.0`.
@@ -139,7 +148,7 @@ Every change to code comes with tests in the same pull request, and a test is th
 
 ## web-ext's lint
 
-`pnpm run lint:ext` (`scripts/lint-ext/main.ts`) runs `web-ext lint` on `.output/firefox-mv3` and reads its report. Every error fails it, and so does every warning that is not on the list in `scripts/lint-ext/known-warnings.ts`. Notices are printed and fail nothing. `judge.ts` decides, and its tests say the rule.
+`pnpm run lint:ext` (`scripts/lint-ext/main.ts`) runs `web-ext lint --self-hosted` on `.output/firefox-mv3` and reads its report. Every error fails it, and so does every warning that is not on the list in `scripts/lint-ext/known-warnings.ts`. Notices are printed and fail nothing. `judge.ts` decides, and its tests say the rule.
 
 - A known warning is told by its code, by its file as a pattern (`chunks/*.js`: a chunk's name and hash change from build to build, and with the libraries in it), and by the code it points at: `flagged` has to start at the warning's line and column, with `before` right before it. Both are copied from the built chunk with the minifier's names written as `{}`, or as `{name}` where the same name has to stand again, so that another build of the same code matches and other code does not. `most` is how many one file may have.
 - Today's one is React DOM's handling of `dangerouslySetInnerHTML`, twice in the chunk the pages share. README.md says why it is safe.
