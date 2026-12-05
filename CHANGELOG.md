@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/nicentra/nicentras-toolkit/compare/v0.1.0...v0.2.0) (2026-12-05)
+
+
+### Features
+
+* sign each release and have the extension update by itself ([#31](https://github.com/nicentra/nicentras-toolkit/issues/31)) ([02175cf](https://github.com/nicentra/nicentras-toolkit/commit/02175cf8e4edb0e61c984ae116836f25048cbd34)), closes [#28](https://github.com/nicentra/nicentras-toolkit/issues/28)
+
 ## 0.1.0 (2026-12-05)
 
 
