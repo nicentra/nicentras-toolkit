@@ -62,7 +62,7 @@ There is one known warning today, found twice in the chunk of code the pages sha
 
 ## Releases
 
-A release is a tag `vX.Y.Z` and a GitHub Release with the packed extension attached: `nicentras-toolkit-X.Y.Z-firefox.zip`, the build, and `nicentras-toolkit-X.Y.Z-sources.zip`, the sources it was built from. The build is not signed, so a release Firefox loads it as a temporary add-on, as above; "Load Temporary Add-on…" takes the zip file as it is.
+A release is a tag `vX.Y.Z` and a GitHub Release with the packed extension attached: `nicentras-toolkit-X.Y.Z-firefox.zip`, the build, and `nicentras-toolkit-X.Y.Z-sources.zip`, the sources it was built from. The build is not signed, so a release Firefox loads it as a temporary add-on, as above; "Load Temporary Add-on…" takes the zip file as it is. The tag `latest` moves with every release and is always where the newest `vX.Y.Z` is.
 
 The version and `CHANGELOG.md` are never edited by hand. `.github/workflows/release-please.yml` works both out from the commits on `main`: after every merge it updates one open pull request, `chore(main): release X.Y.Z`, and merging that one makes the release. A `fix` bumps the patch version and a `feat` the minor; any other change waits for the next of those. The version stays below 1.0 until the core features are in, and until then a breaking change bumps the minor version too.
 
