@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/nicentra/nicentras-toolkit/compare/v0.2.0...v0.2.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* keep Base UI's "▼" out of a select's trigger ([#34](https://github.com/nicentra/nicentras-toolkit/issues/34)) ([f9fe620](https://github.com/nicentra/nicentras-toolkit/commit/f9fe620d5275f77126f822f99c98b9b5afc4c760)), closes [#33](https://github.com/nicentra/nicentras-toolkit/issues/33)
+
 ## [0.2.0](https://github.com/nicentra/nicentras-toolkit/compare/v0.1.0...v0.2.0) (2026-12-05)
 
 
