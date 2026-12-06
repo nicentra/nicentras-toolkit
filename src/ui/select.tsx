@@ -46,11 +46,16 @@ function SelectTrigger({
       {...props}
     >
       {children}
+      {/* Base UI gives the icon a "▼" as its own child where it has none,
+          and with `render` that goes into the chevron's <svg>: nothing
+          draws it there, but it is read as the trigger's text. */}
       <SelectPrimitive.Icon
         render={
           <ChevronDownIcon className="pointer-events-none size-4 text-muted-foreground" />
         }
-      />
+      >
+        {null}
+      </SelectPrimitive.Icon>
     </SelectPrimitive.Trigger>
   );
 }
