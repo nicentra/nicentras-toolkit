@@ -1,16 +1,30 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { judge, type Message, type Report } from "./judge.ts";
-import { KNOWN_WARNINGS } from "./known-warnings.ts";
+import { judge, type KnownWarning, type Message, type Report } from "./judge.ts";
 
-// React DOM's two assignments to innerHTML as the build of `main` minified them
-// (`setProp`, then `setPropOnCustomElement`), cut short around them.
+// React DOM's two assignments to innerHTML as a build minified them
+// (`setProp`, then `setPropOnCustomElement`), cut short around them, and the
+// entry that let them through, until `patches/react-dom.patch` took them out of
+// React DOM. They stay the example of a known warning.
 const SET_PROP =
   "case`dangerouslySetInnerHTML`:if(r!=null){if(typeof r!=`object`||!(`__html`in r))throw Error(s(61));if(n=r.__html,n!=null){if(i.children!=null)throw Error(s(60));a?.__html!==n&&(e.innerHTML=n)}}break;case`multiple`:e.multiple=r;";
 const ON_CUSTOM_ELEMENT =
   "function tp(e,t,n,r,i,a){switch(n){case`style`:Tn(e,r,a);return;case`dangerouslySetInnerHTML`:if(r!=null){if(typeof r!=`object`||!(`__html`in r))throw Error(s(61));if(n=r.__html,n!=null){if(i.children!=null)throw Error(s(60));a?.__html!==n&&(e.innerHTML=n)}}break;case`children`:";
 // The extension's own assignment, which no list may let through.
 const OWN = "function show(t){document.body.innerHTML=t}";
+
+const KNOWN: KnownWarning[] = [
+  {
+    code: "UNSAFE_VAR_ASSIGNMENT",
+    file: "chunks/*.js",
+    before:
+      "case`dangerouslySetInnerHTML`:if({v}!=null){if(typeof {v}!=`object`||!(`__html`in {v}))throw Error({}(61));if({h}={v}.__html,{h}!=null){if({}.children!=null)throw Error({}(60));{}?.__html!=={h}&&(",
+    flagged: "{}.innerHTML={h}",
+    most: 2,
+    what: "React DOM sets innerHTML for dangerouslySetInnerHTML",
+    reason: "React DOM's own code, which no value of the extension's reaches.",
+  },
+];
 
 const CHUNK = "chunks/popup-CSElYuNM.js";
 
@@ -45,7 +59,7 @@ const BOTH = [innerHtmlAt(REACT, 0), innerHtmlAt(REACT, 1)];
 
 describe("judge", () => {
   it("lets React DOM's two assignments through, and nothing fails", () => {
-    const verdict = judge(report(BOTH), build(REACT), KNOWN_WARNINGS);
+    const verdict = judge(report(BOTH), build(REACT), KNOWN);
     expect(verdict.passes).toBe(true);
     expect(verdict.known).toHaveLength(2);
     expect(verdict.unseen).toEqual([]);
@@ -56,7 +70,7 @@ describe("judge", () => {
     const renamed = REACT.replaceAll("a?.__html", "o?.__html").replaceAll("s(6", "i(6");
     const file = "chunks/theme-CrGt2oZY.js";
     const warnings = [innerHtmlAt(renamed, 0, file), innerHtmlAt(renamed, 1, file)];
-    const verdict = judge(report(warnings), build(renamed, file), KNOWN_WARNINGS);
+    const verdict = judge(report(warnings), build(renamed, file), KNOWN);
     expect(verdict.passes).toBe(true);
   });
 
@@ -82,7 +96,7 @@ describe("judge", () => {
       BOTH,
     ],
   ])("fails on %s", (_, line9, warnings) => {
-    const verdict = judge(report(warnings), build(line9), KNOWN_WARNINGS);
+    const verdict = judge(report(warnings), build(line9), KNOWN);
     expect(verdict.passes).toBe(false);
     expect(verdict.failing).toHaveLength(1);
   });
@@ -90,17 +104,13 @@ describe("judge", () => {
   it("fails on React's code where it is not in a chunk of the build", () => {
     const file = "popup.js";
     const warnings = [innerHtmlAt(REACT, 0, file), innerHtmlAt(REACT, 1, file)];
-    const verdict = judge(report(warnings), build(REACT, file), KNOWN_WARNINGS);
+    const verdict = judge(report(warnings), build(REACT, file), KNOWN);
     expect(verdict.failing).toHaveLength(2);
   });
 
   it("fails on another warning at a known place", () => {
     const other = { ...innerHtmlAt(REACT, 0), code: "UNSAFE_VAR_ASSIGNMENT_OUTERHTML" };
-    const verdict = judge(
-      report([other, BOTH[1] as Message]),
-      build(REACT),
-      KNOWN_WARNINGS,
-    );
+    const verdict = judge(report([other, BOTH[1] as Message]), build(REACT), KNOWN);
     expect(verdict.failing.map((j) => j.message)).toEqual([other]);
   });
 
@@ -110,7 +120,7 @@ describe("judge", () => {
     const verdict = judge(
       report(BOTH, { errors: [error], notices: [notice] }),
       build(REACT),
-      KNOWN_WARNINGS,
+      KNOWN,
     );
     expect(verdict.passes).toBe(false);
     expect(verdict.failing.map((j) => j.message)).toEqual([error]);
@@ -118,8 +128,8 @@ describe("judge", () => {
   });
 
   it("says a known warning the report no longer has, and passes", () => {
-    const verdict = judge(report([]), build(REACT), KNOWN_WARNINGS);
+    const verdict = judge(report([]), build(REACT), KNOWN);
     expect(verdict.passes).toBe(true);
-    expect(verdict.unseen).toEqual(KNOWN_WARNINGS);
+    expect(verdict.unseen).toEqual(KNOWN);
   });
 });

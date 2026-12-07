@@ -8,22 +8,10 @@
 // minifier's names written as `{}` or `{name}` (see `KnownWarning` in
 // `judge.ts`), so that the next build, which names things otherwise, still
 // matches, and other code does not.
+//
+// There is none today. React DOM's two assignments to innerHTML, the one entry
+// there was, are taken out of it by `patches/react-dom.patch`: Mozilla's add-on
+// site shows every warning to whoever looks at a version there.
 import type { KnownWarning } from "./judge.ts";
 
-export const KNOWN_WARNINGS: KnownWarning[] = [
-  {
-    code: "UNSAFE_VAR_ASSIGNMENT",
-    file: "chunks/*.js",
-    before:
-      "case`dangerouslySetInnerHTML`:if({v}!=null){if(typeof {v}!=`object`||!(`__html`in {v}))throw Error({}(61));if({h}={v}.__html,{h}!=null){if({}.children!=null)throw Error({}(60));{}?.__html!=={h}&&(",
-    flagged: "{}.innerHTML={h}",
-    most: 2,
-    what: "React DOM sets innerHTML for dangerouslySetInnerHTML",
-    reason:
-      "React DOM's own code: `setProp` and `setPropOnCustomElement` of " +
-      "react-dom/cjs/react-dom-client.production.js (19.3.1), the case " +
-      "`dangerouslySetInnerHTML`, which writes a component's `__html` into the " +
-      "element. It runs only for a component given that prop, and nothing in " +
-      "src/ uses it or innerHTML: no value of the extension's reaches it.",
-  },
-];
+export const KNOWN_WARNINGS: KnownWarning[] = [];
