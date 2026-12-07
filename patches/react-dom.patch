@@ -1,0 +1,56 @@
+diff --git a/cjs/react-dom-client.development.js b/cjs/react-dom-client.development.js
+index 90a9293eb9d445819cfd7cdecc909a68e68973d2..1e975a6fdde82308ce5823f397151f694d2ee750 100644
+--- a/cjs/react-dom-client.development.js
++++ b/cjs/react-dom-client.development.js
+@@ -21847,8 +21847,9 @@
+                 throw Error(
+                   "Can only set one of `children` or `props.dangerouslySetInnerHTML`."
+                 );
+-              (null != prevValue ? prevValue.__html : void 0) !== key &&
+-                (domElement.innerHTML = key);
++              throw Error(
++                "dangerouslySetInnerHTML is left out of React DOM in Nicentra's Toolkit, which sets no innerHTML (patches/react-dom.patch)."
++              );
+             }
+           }
+           break;
+@@ -22106,8 +22107,9 @@
+                 throw Error(
+                   "Can only set one of `children` or `props.dangerouslySetInnerHTML`."
+                 );
+-              (null != prevValue ? prevValue.__html : void 0) !== key &&
+-                (domElement.innerHTML = key);
++              throw Error(
++                "dangerouslySetInnerHTML is left out of React DOM in Nicentra's Toolkit, which sets no innerHTML (patches/react-dom.patch)."
++              );
+             }
+           }
+           break;
+diff --git a/cjs/react-dom-client.production.js b/cjs/react-dom-client.production.js
+index 9c66e78ba70a6ce5270bbbfc2e7e25f86dd2d64b..5330bb87074884d8beb3dd16801d9374538a7f0e 100644
+--- a/cjs/react-dom-client.production.js
++++ b/cjs/react-dom-client.production.js
+@@ -14520,8 +14520,9 @@ function setProp(domElement, tag, key, value, props, prevValue) {
+         key = value.__html;
+         if (null != key) {
+           if (null != props.children) throw Error(formatProdErrorMessage(60));
+-          (null != prevValue ? prevValue.__html : void 0) !== key &&
+-            (domElement.innerHTML = key);
++          throw Error(
++            "dangerouslySetInnerHTML is left out of React DOM in Nicentra's Toolkit, which sets no innerHTML (patches/react-dom.patch)."
++          );
+         }
+       }
+       break;
+@@ -14738,8 +14739,9 @@ function setPropOnCustomElement(domElement, tag, key, value, props, prevValue) {
+         key = value.__html;
+         if (null != key) {
+           if (null != props.children) throw Error(formatProdErrorMessage(60));
+-          (null != prevValue ? prevValue.__html : void 0) !== key &&
+-            (domElement.innerHTML = key);
++          throw Error(
++            "dangerouslySetInnerHTML is left out of React DOM in Nicentra's Toolkit, which sets no innerHTML (patches/react-dom.patch)."
++          );
+         }
+       }
+       break;

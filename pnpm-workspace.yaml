@@ -8,3 +8,12 @@ minimumReleaseAge: 1440
 allowBuilds:
   # Fetches the geckodriver that the Firefox MCP server drives Firefox with.
   geckodriver: true
+
+# Changes to a dependency's own code, applied as it is installed. Should one no
+# longer fit a new version, the install fails.
+patchedDependencies:
+  # React DOM throws where it would write a component's dangerouslySetInnerHTML
+  # into innerHTML: the extension writes no HTML from a string, and Mozilla's
+  # lint warns of every assignment to innerHTML (see "web-ext's lint" in
+  # README.md).
+  react-dom: patches/react-dom.patch
