@@ -56,7 +56,7 @@ Every command is a script in `package.json`, run as `pnpm run <script>`.
 
 `pnpm run lint:ext` lints the built extension with web-ext, as Mozilla's add-on site does when it signs one that its owner hands out (`--self-hosted`). It fails on any error, and on any warning that is not on the list of known ones in `scripts/lint-ext/known-warnings.ts`, each of which says whose code it is and why it is there. It prints the known warnings it let through, one line each.
 
-There is one known warning today, found twice in the chunk of code the pages share: `UNSAFE_VAR_ASSIGNMENT`, "Unsafe assignment to innerHTML". Both are React DOM's own code, not the extension's: `setProp` and `setPropOnCustomElement` in `react-dom/cjs/react-dom-client.production.js`, where a component's `dangerouslySetInnerHTML` is written into its element. The extension uses neither `dangerouslySetInnerHTML` nor `innerHTML`, so no value of its own reaches that code. That is the answer to a reviewer at the add-on site who asks about them.
+There is no known warning today. Up to 0.2.1 there was one, found twice in the chunk of code the pages share: `UNSAFE_VAR_ASSIGNMENT`, "Unsafe assignment to innerHTML", in React DOM's own code (`setProp` and `setPropOnCustomElement` in `react-dom/cjs/react-dom-client.production.js`), where a component's `dangerouslySetInnerHTML` is written into its element. The extension writes no HTML from a string, so `patches/react-dom.patch`, which pnpm applies as it installs React DOM (`patchedDependencies` of `pnpm-workspace.yaml`), has React DOM throw there instead, and the build holds no assignment to innerHTML. The sources sent to Mozilla with a build carry the patch, so the build made from them is the same.
 
 ## Continuous integration
 

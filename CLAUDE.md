@@ -41,6 +41,7 @@ It holds one tool so far, **Media Toolkit**: it sends the browser's session of a
 - `public/`: files copied into the extension as they are (the icon). It is at the root, not in `src/`.
 - `tests/e2e/`: the browser tests, `firefox.ts`, which starts the Firefox they run in, `stand-ins.ts`, the servers on this machine that stand in for what the extension talks to, and `pages.ts`, what the tests do on the extension's pages.
 - `scripts/`: the repository's own scripts, TypeScript that Node runs as it is. `scripts/lint-ext/` is `pnpm run lint:ext` (see "web-ext's lint" below), `scripts/release/` is `pnpm run release:files` (see "Releases").
+- `patches/`: changes to a dependency's own code, which pnpm applies as it installs it (`patchedDependencies` of `pnpm-workspace.yaml`). `react-dom.patch` is the one (see "Conventions").
 - `.github/workflows/ci.yml`: what a pull request has to pass, and the build kept when one is merged.
 - `.github/workflows/release-please.yml`, with `release-please-config.json` and `.release-please-manifest.json`: the releases (see "Releases"). `CHANGELOG.md` is written by it.
 
@@ -100,6 +101,7 @@ The pages look like a page of Media Toolkit, and are built as the app's are: Tai
 
 - **Imports are written out.** WXT's auto-imports are off (`imports: false`), so that Biome and the type checker see every name: `browser` comes from `wxt/browser`, WXT's helpers from `#imports`. What is in `src/ui` is imported as `@/ui/…`: `@` is WXT's alias for `src/`, which the build, the types (`.wxt/tsconfig.json`) and Vitest (`WxtVitest`) all know. The rest is imported by relative paths.
 - **Firefox only.** No code path, manifest key or test is there for another browser. An API that only Firefox has may be missing from the types of `browser`, which follow Chrome's; add it by a declaration, never by a cast to `any`.
+- **No HTML from a string.** Nothing sets `innerHTML`, and `dangerouslySetInnerHTML` throws: `patches/react-dom.patch` has React DOM throw where it would write one into its element (`setProp` and `setPropOnCustomElement`, in the production and the development build alike), so that the build holds no assignment to innerHTML for Mozilla's lint to warn of. Base UI's one use, the script of `PrehydrationScript`, renders only while a page hydrates, which the extension's pages never do. The patch names no version of react-dom: an update that it no longer fits fails the install, and it is made again with `pnpm patch react-dom` and `pnpm patch-commit`.
 - Biome formats and lints everything, as in Media Toolkit (two spaces, 88 columns, double quotes), CSS with Tailwind's directives (`css.parser.tailwindDirectives`). A commit runs it on the staged files.
 
 ## Releases
@@ -151,8 +153,8 @@ Every change to code comes with tests in the same pull request, and a test is th
 `pnpm run lint:ext` (`scripts/lint-ext/main.ts`) runs `web-ext lint --self-hosted` on `.output/firefox-mv3` and reads its report. Every error fails it, and so does every warning that is not on the list in `scripts/lint-ext/known-warnings.ts`. Notices are printed and fail nothing. `judge.ts` decides, and its tests say the rule.
 
 - A known warning is told by its code, by its file as a pattern (`chunks/*.js`: a chunk's name and hash change from build to build, and with the libraries in it), and by the code it points at: `flagged` has to start at the warning's line and column, with `before` right before it. Both are copied from the built chunk with the minifier's names written as `{}`, or as `{name}` where the same name has to stand again, so that another build of the same code matches and other code does not. `most` is how many one file may have.
-- Today's one is React DOM's handling of `dangerouslySetInnerHTML`, twice in the chunk the pages share. README.md says why it is safe.
-- **Adding one** is one entry in that list, and only after reading the flagged code: build, run `pnpm run lint:ext` to see the file, line and column, read the code there, find the file of the dependency it comes from in `node_modules` and what that code is for, and check that nothing in `src/` reaches it. That goes into its `reason`. A warning in the extension's own code is fixed, never listed. The pull request that adds one says what was found, and README.md names it beside React DOM's.
+- There is none today. The one there was, React DOM's two assignments to innerHTML for `dangerouslySetInnerHTML`, is taken out of React DOM (see "Conventions"): Mozilla's add-on site shows every warning with the version, whatever the list says. The judge's tests keep it as their example.
+- **Adding one** is one entry in that list, and only after reading the flagged code: build, run `pnpm run lint:ext` to see the file, line and column, read the code there, find the file of the dependency it comes from in `node_modules` and what that code is for, and check that nothing in `src/` reaches it. That goes into its `reason`. A warning in the extension's own code is fixed, never listed, and one in a dependency's code that the extension never runs is better taken out of it, as React DOM's was. The pull request that adds one says what was found, and README.md names it.
 - A known warning that the report no longer has is printed as such, and its entry can go.
 
 ## Firefox MCP
