@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.2](https://github.com/nicentra/nicentras-toolkit/compare/v0.2.1...v0.2.2) (2026-12-11)
+
+
+### Bug Fixes
+
+* take React DOM's innerHTML out of the build ([#38](https://github.com/nicentra/nicentras-toolkit/issues/38)) ([d45b0cc](https://github.com/nicentra/nicentras-toolkit/commit/d45b0ccea322166fca1ddf5656f7171b269b831e))
+
 ## [0.2.1](https://github.com/nicentra/nicentras-toolkit/compare/v0.2.0...v0.2.1) (2026-12-06)
 
 
