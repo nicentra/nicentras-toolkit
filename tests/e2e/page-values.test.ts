@@ -101,7 +101,7 @@ it("says that the page could not be read where the site has no tab, and leaves n
 
   // The site's row says it, also once the page is opened again.
   const row = By.xpath(
-    `//li[.//span[text()='localhost']]//p[normalize-space()="${UNREAD}"]`,
+    `//li[.//label[text()='localhost']]//p[normalize-space()="${UNREAD}"]`,
   );
   await driver.wait(until.elementLocated(row), 10_000);
   await driver.navigate().refresh();

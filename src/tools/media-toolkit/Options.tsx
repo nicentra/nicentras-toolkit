@@ -1,9 +1,11 @@
 import { ArrowDownToLine, Plug, Send, UserCheck } from "lucide-react";
-import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useId, useState } from "react";
 import { browser } from "wxt/browser";
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
-import { Field } from "@/ui/field";
+import { FieldReason } from "@/ui/field-reason";
+import { Input } from "@/ui/input";
+import { SettingsGroup, SettingsRow } from "@/ui/section-card";
 import {
   Select,
   SelectContent,
@@ -12,7 +14,8 @@ import {
   SelectValue,
 } from "@/ui/select";
 import { Problem, Standing, type Tone } from "@/ui/standing";
-import { PartHeading, ToolPart, ToolSection } from "@/ui/tool-section";
+import { ToolPart, ToolSection } from "@/ui/tool-section";
+import { cn, tw } from "@/ui/utils";
 import { takeAddress } from "./address";
 import { ask } from "./messages";
 import { Results } from "./Results";
@@ -35,8 +38,12 @@ import {
 /** How the connection stands, as the page says it. */
 type Said = { tone: Tone; words: string };
 
+/** The face of what is typed as code, an address, a token or a host: the app's `MONO`. */
+const MONO = tw`font-mono text-xs-plus`;
+
 /** The tool's section of the options page: where the app is, and its sites. */
 export function MediaToolkitOptions() {
+  const ids = useId();
   const [address, setAddress] = useState("");
   const [token, setToken] = useState("");
   const [standing, setStanding] = useState<Said>({ tone: "quiet", words: "" });
@@ -245,45 +252,65 @@ export function MediaToolkitOptions() {
   const listed = sites?.kind === "done" ? sites.value : [];
   const wanted = listed.filter((site) => site.wanted);
   const others = listed.filter((site) => !site.wanted);
+  const siteList = {
+    sending,
+    onSend: send,
+    answers,
+    missed,
+    checking,
+    notes,
+    onCheck: check,
+    onChoose: choose,
+  };
 
   return (
-    <ToolSection id="media-toolkit" icon={ArrowDownToLine} title="Media Toolkit">
-      <ToolPart>
-        <p className="max-w-prose text-[0.8rem] leading-relaxed text-muted-foreground">
-          Sends the browser's sessions of sites to Media Toolkit, the app on this
-          machine that downloads with yt-dlp, so that it can download what needs an
-          account. Only a click sends, and only to this machine.
-        </p>
-
-        <form
-          className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end"
-          onSubmit={connect}
-        >
-          <Field
+    <ToolSection
+      id="media-toolkit"
+      icon={ArrowDownToLine}
+      title="Media Toolkit"
+      blurb="Sends the browser's sessions of sites to Media Toolkit, the app on this machine that downloads with yt-dlp, so that it can download what needs an account. Only a click sends, and only to this machine."
+    >
+      <form onSubmit={connect}>
+        <SettingsGroup>
+          <SettingsRow
+            labelId={`${ids}-address-label`}
+            htmlFor={`${ids}-address`}
             label="Address of the app"
-            type="text"
-            value={address}
-            onChange={(event) => setAddress(event.target.value)}
-            spellCheck={false}
-            className="font-mono text-[0.8rem]"
-          />
-          <Field
+          >
+            <Input
+              id={`${ids}-address`}
+              type="text"
+              value={address}
+              onChange={(event) => setAddress(event.target.value)}
+              spellCheck={false}
+              className={MONO}
+            />
+          </SettingsRow>
+          <SettingsRow
+            labelId={`${ids}-token-label`}
+            htmlFor={`${ids}-token`}
             label="Token"
-            type="password"
-            value={token}
-            onChange={(event) => setToken(event.target.value)}
-            autoComplete="off"
-            className="font-mono text-[0.8rem]"
-          />
-          <Button type="submit" variant="primary">
-            <Plug />
-            Connect
-          </Button>
-          <Standing as="output" tone={standing.tone} className="sm:col-span-3">
-            {standing.words}
-          </Standing>
-        </form>
-      </ToolPart>
+          >
+            <Input
+              id={`${ids}-token`}
+              type="password"
+              value={token}
+              onChange={(event) => setToken(event.target.value)}
+              autoComplete="off"
+              className={MONO}
+            />
+          </SettingsRow>
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-4">
+            <Standing as="output" tone={standing.tone} className="min-w-0 flex-1">
+              {standing.words}
+            </Standing>
+            <Button type="submit">
+              <Plug />
+              Connect
+            </Button>
+          </div>
+        </SettingsGroup>
+      </form>
 
       {sites?.kind === "problem" && (
         <ToolPart>
@@ -293,84 +320,60 @@ export function MediaToolkitOptions() {
         </ToolPart>
       )}
       {sites?.kind === "done" && (
-        <>
-          <ToolPart className="px-0 pb-3">
-            <PartHeading className="px-(--part-x)">Sent by "Send sessions"</PartHeading>
-            {wanted.length ? (
-              <SiteList
-                sites={wanted}
-                sending={sending}
-                onSend={send}
-                answers={answers}
-                missed={missed}
-                checking={checking}
-                notes={notes}
-                onCheck={check}
-                onChoose={choose}
-              />
-            ) : (
-              <p className="px-(--part-x) text-[0.8rem] text-muted-foreground">
-                None yet: a site is sent with the others once it was sent by itself.
-              </p>
-            )}
-            <div className="flex justify-end px-(--part-x)">
-              <Button
-                type="button"
-                variant="primary"
-                disabled={sending || !wanted.length}
-                onClick={() => send()}
-              >
-                <Send />
-                Send sessions
-              </Button>
-            </div>
-          </ToolPart>
-
-          {others.length > 0 && (
-            <ToolPart className="px-0 pb-1">
-              <PartHeading className="px-(--part-x)">
-                Other sites the app can use
-              </PartHeading>
-              <SiteList
-                sites={others}
-                sending={sending}
-                onSend={send}
-                answers={answers}
-                missed={missed}
-                checking={checking}
-                notes={notes}
-                onCheck={check}
-                onChoose={choose}
-              />
-            </ToolPart>
+        <SettingsGroup title='Sent by "Send sessions"'>
+          {wanted.length ? (
+            <SiteList sites={wanted} {...siteList} />
+          ) : (
+            <p className="px-5 py-4 text-xs-plus text-muted-foreground">
+              None yet: a site is sent with the others once it was sent by itself.
+            </p>
           )}
-
-          <ToolPart>
-            <form
-              className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end"
-              onSubmit={sendTyped}
+          <div className="flex justify-end px-5 py-4">
+            <Button
+              type="button"
+              disabled={sending || !wanted.length}
+              onClick={() => send()}
             >
-              <Field
-                label="Another site"
+              <Send />
+              Send sessions
+            </Button>
+          </div>
+        </SettingsGroup>
+      )}
+      {sites?.kind === "done" && others.length > 0 && (
+        <SettingsGroup title="Other sites the app can use">
+          <SiteList sites={others} {...siteList} />
+        </SettingsGroup>
+      )}
+      {sites?.kind === "done" && (
+        <SettingsGroup>
+          <SettingsRow
+            labelId={`${ids}-another-label`}
+            htmlFor={`${ids}-another`}
+            label="Another site"
+            controlClassName="space-y-2"
+          >
+            <form className="flex flex-wrap items-center gap-2" onSubmit={sendTyped}>
+              <Input
+                id={`${ids}-another`}
                 type="text"
                 value={typed}
                 placeholder="example.com"
                 onChange={(event) => setTyped(event.target.value)}
                 spellCheck={false}
-                className="font-mono text-[0.8rem]"
+                aria-describedby={typedNote ? `${ids}-another-reason` : undefined}
+                className={cn("min-w-0 flex-1 basis-40", MONO)}
               />
               <Button type="submit" variant="subtle" disabled={sending}>
                 <Send />
                 Send this site
               </Button>
-              {typedNote && (
-                <Standing role="alert" tone="danger" className="sm:col-span-2">
-                  {typedNote}
-                </Standing>
-              )}
             </form>
-          </ToolPart>
-        </>
+            <FieldReason id={`${ids}-another-reason`} size="sm">
+              {typedNote}
+            </FieldReason>
+          </SettingsRow>
+        </SettingsGroup>
       )}
 
       <ToolPart aria-live="polite">
@@ -410,8 +413,9 @@ function SiteList({
   /** Read a site from another of the stores that have its cookies. */
   onChoose: (site: string, store: string) => void;
 }) {
+  const ids = useId();
   return (
-    <ul className="divide-y divide-white/4">
+    <ul className="divide-y divide-line-soft">
       {sites.map((site) => {
         const busy = checking.includes(site.site);
         const answer = answers[site.site];
@@ -421,63 +425,60 @@ function SiteList({
         const lacking = missed[site.site];
         const lacks = lacking && site.saved !== null && lacking.saved === site.saved;
         return (
-          <li
-            key={site.site}
-            className="flex flex-wrap items-center gap-x-4 gap-y-2 px-(--part-x) py-2.5"
-          >
-            <div className="min-w-0 flex-1 space-y-1">
-              <span className="block truncate font-mono text-[0.8rem] text-foreground">
-                {site.site}
-              </span>
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.78rem] text-muted-foreground">
-                <span>
-                  {site.saved === null
-                    ? "No session yet."
-                    : `Last session ${when(site.saved)}.`}
-                </span>
+          <li key={site.site}>
+            {/* A row named by its site, which has several controls. */}
+            <SettingsRow
+              labelId={`${ids}-${site.site}`}
+              label={site.site}
+              beside={
                 <Badge variant={site.leave ? "ok" : "muted"}>
                   {site.leave ? "May be read." : "No leave to read it yet."}
                 </Badge>
-              </div>
-              {lacks && (
-                <Standing tone="warn" className="text-[0.78rem]">
-                  {missingWords(
-                    site.site,
-                    lacking.missing,
-                    lacking.page,
-                    lacking.container,
+              }
+              help={
+                site.saved === null
+                  ? "No session yet."
+                  : `Last session ${when(site.saved)}.`
+              }
+              under={
+                <div className="mt-1.5 space-y-1.5">
+                  {lacks && (
+                    <Standing tone="warn">
+                      {missingWords(
+                        site.site,
+                        lacking.missing,
+                        lacking.page,
+                        lacking.container,
+                      )}
+                    </Standing>
                   )}
-                </Standing>
-              )}
-              {site.stores && (
-                <StoreOfSite
-                  site={site.site}
-                  stores={site.stores}
-                  onChoose={onChoose}
-                />
-              )}
-              <div aria-live="polite" className="space-y-1">
-                {busy ? (
-                  <Standing tone="busy" className="text-[0.78rem]">
-                    Asking {site.site} who is signed in…
-                  </Standing>
-                ) : (
-                  <>
-                    {note && (
-                      <Standing tone={note.tone} className="text-[0.78rem]">
-                        {note.words}
+                  {site.stores && (
+                    <StoreOfSite
+                      site={site.site}
+                      stores={site.stores}
+                      onChoose={onChoose}
+                    />
+                  )}
+                  <div aria-live="polite" className="space-y-1.5">
+                    {busy ? (
+                      <Standing tone="busy">
+                        Asking {site.site} who is signed in…
                       </Standing>
+                    ) : (
+                      <>
+                        {note && <Standing tone={note.tone}>{note.words}</Standing>}
+                        {answer && (
+                          <Standing tone={answerTone(answer)}>
+                            {answerWords(answer, when(answer.at / 1000))}
+                          </Standing>
+                        )}
+                      </>
                     )}
-                    {answer && (
-                      <Standing tone={answerTone(answer)} className="text-[0.78rem]">
-                        {answerWords(answer, when(answer.at / 1000))}
-                      </Standing>
-                    )}
-                  </>
-                )}
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
+                  </div>
+                </div>
+              }
+              controlClassName="flex flex-wrap items-start gap-2"
+            >
               {/* Only a site the app can ask, and has a session of, is checked. */}
               {site.checks && site.saved !== null && (
                 <Button
@@ -503,7 +504,7 @@ function SiteList({
                 <Send />
                 Send
               </Button>
-            </div>
+            </SettingsRow>
           </li>
         );
       })}
@@ -537,7 +538,7 @@ function StoreOfSite({
   return (
     <>
       {stores.having.length > 1 && stores.read && (
-        <div className="flex flex-wrap items-center gap-2 text-[0.78rem] text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-2 text-xs-plus text-muted-foreground">
           <span>Read from</span>
           <Select
             items={choices}
@@ -567,7 +568,6 @@ function StoreOfSite({
         <Standing
           key={words}
           tone={index === said.length - 1 && stores.passedOver ? "warn" : "quiet"}
-          className="text-[0.78rem]"
         >
           {words}
         </Standing>

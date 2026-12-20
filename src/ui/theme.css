@@ -1,26 +1,112 @@
 /* The theme of every page of the extension: Media Toolkit's, as its
    `src/frontend/src/index.css` has it (nicentra/media-toolkit), as far as the
-   extension's pages use it. A change to the app's theme is carried over here.
+   extension's pages and the primitives in `src/ui` use it. A change to the
+   app's theme is carried over here; a number in a comment (#1045) is the
+   app's.
 
-   What is the app's and left out: the `dark` variant (both are dark only),
-   the colours of its charts and sidebar, the shadow of its glow, its
-   animations but `rise` (a select's list opens without its fade), its WebKit
-   scrollbars (Firefox reads only `scrollbar-color`), its view transitions,
-   and the utilities no page of the extension uses yet. Its ambient light, on
-   the body of every page of the app, is the `ambient` utility here, which the
-   options page puts on its body. */
+   What is the app's and left out:
+   - its `dark` variant (both are dark only) and its `short` one (for its
+     sidebar);
+   - of shadcn's `tailwind.css`, which it imports, all but its variants
+     (below): the accordion's keyframes, `no-scrollbar`, the scroll fades
+     and the shimmer;
+   - the colours of its charts, its sidebar and its viewer;
+   - the shadows, images, masks and animations of what the extension has
+     none of (`glow`, `lit-edge`, `lit-tile`, `stage`, `dim-around`,
+     `on-picture`, `sheen`, `vignette`, `fade-ends`, `slide`, `pulse-ring`);
+   - the utilities no page of the extension uses yet (`surface-glass`,
+     `lift`, `text-gradient`, `bg-brand-gradient`, `caption-scrim`,
+     `foot-scrim`, `no-scrollbar`);
+   - its WebKit scrollbars (Firefox reads only `scrollbar-color`) and its
+     view transitions.
+   Its ambient light and the height of a whole window, on the body of every
+   page of the app, are the `ambient` utility here, which the options page
+   puts on its body: the popup is as tall as what it holds. */
 
 @import "tailwindcss";
+@import "tw-animate-css";
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/geist-mono";
 
+/* The variants of shadcn's `tailwind.css` (shadcn 4.23.0), which the app's
+   `index.css` imports where the imports above are, word for word: all nine,
+   those no class uses yet too. Oxfmt sorts a class by its variant, so a copy
+   of the app's keeps the app's order only where every variant it uses is the
+   app's. */
+@custom-variant data-open {
+  &:where([data-state="open"]),
+  &:where([data-open]:not([data-open="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-closed {
+  &:where([data-state="closed"]),
+  &:where([data-closed]:not([data-closed="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-checked {
+  &:where([data-state="checked"]),
+  &:where([data-checked]:not([data-checked="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-unchecked {
+  &:where([data-state="unchecked"]),
+  &:where([data-unchecked]:not([data-unchecked="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-selected {
+  &:where([data-selected="true"]) {
+    @slot;
+  }
+}
+
+@custom-variant data-disabled {
+  &:where([data-disabled="true"]),
+  &:where([data-disabled]:not([data-disabled="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-active {
+  &:where([data-state="active"]),
+  &:where([data-active]:not([data-active="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-horizontal {
+  &:where([data-orientation="horizontal"]) {
+    @slot;
+  }
+}
+
+@custom-variant data-vertical {
+  &:where([data-orientation="vertical"]) {
+    @slot;
+  }
+}
+
 @theme {
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, "Cascadia Code", monospace;
 
+  /* The type scale (#1045). A size is a step of it, never a literal: these
+     three below text-sm, with Tailwind's own text-xs (0.75rem) and text-sm
+     (0.875rem) among them, and Tailwind's own above. They bring no line
+     height of their own, so text keeps the one it stands in. `cn` knows
+     them as sizes (`src/ui/utils.ts`). */
+  --text-3xs: 0.62rem;
+  --text-2xs: 0.7rem;
+  --text-xs-plus: 0.8rem;
+
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
 
   /* Elevation for the floating surfaces: a lit top edge plus a soft, deep drop. */
   --shadow-float:
@@ -29,7 +115,8 @@
   --shadow-float-lg:
     inset 0 1px 0 0 oklch(1 0 0 / 0.09), 0 2px 4px oklch(0 0 0 / 0.3),
     0 30px 70px -24px oklch(0 0 0 / 0.9);
-  /* A lit top edge, as of a pane of glass: faint, on a subtle button. */
+  /* A faint lit top edge, as of a pane of glass, on a subtle button. The
+     app's `lit-edge`, a little stronger, is its sidebar's. */
   --shadow-lit-edge-faint: inset 0 1px 0 0 oklch(1 0 0 / 0.05);
 
   --animate-rise: rise 0.5s var(--ease-out-expo) both;
@@ -65,12 +152,21 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  /* The scale of hairlines and tints of white (#1045): a hairline or a
+     tint is a step of it, never a strength written by hand. */
+  --color-line-soft: var(--line-soft);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-tint-1: var(--tint-1);
+  --color-tint-2: var(--tint-2);
+  --color-tint-3: var(--tint-3);
+  --color-tint-4: var(--tint-4);
   /* App tokens: accent text, the gradient partner, and status tones. */
   --color-brand: var(--brand);
   --color-brand-2: var(--brand-2);
   --color-success: var(--success);
   --color-warning: var(--warning);
-  --color-surface: var(--surface);
+  --color-scrim: var(--scrim);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -87,11 +183,13 @@
 
   --background: oklch(0.135 0.012 280);
   --foreground: oklch(0.965 0.004 280);
-  --surface: oklch(0.175 0.014 280);
   --card: oklch(0.185 0.015 280);
   --card-foreground: oklch(0.965 0.004 280);
   --popover: oklch(0.2 0.017 280);
   --popover-foreground: oklch(0.965 0.004 280);
+  /* The dark glass under a mark over a picture (#1029): a count, a length,
+     "On Drive", what the app has of a site's video. One strength for all. */
+  --scrim: oklch(0 0 0 / 55%);
 
   --primary: oklch(0.575 0.215 281);
   --primary-foreground: oklch(0.99 0.004 281);
@@ -109,8 +207,21 @@
   --success: oklch(0.79 0.155 160);
   --warning: oklch(0.83 0.145 82);
 
-  --border: oklch(1 0 0 / 9%);
-  --input: oklch(1 0 0 / 13%);
+  /* The hairlines of white (#1045): a divider or a panel's edge, a
+     control's edge at rest, and a control's edge under the pointer. The
+     theme's own border and a field's are the one at rest. */
+  --line-soft: oklch(1 0 0 / 6%);
+  --line: oklch(1 0 0 / 10%);
+  --line-strong: oklch(1 0 0 / 20%);
+  /* The tints of white (#1045), from a panel's or a track's ground to what
+     is pressed, or under the pointer over the viewer's dark. */
+  --tint-1: oklch(1 0 0 / 3%);
+  --tint-2: oklch(1 0 0 / 6%);
+  --tint-3: oklch(1 0 0 / 10%);
+  --tint-4: oklch(1 0 0 / 15%);
+
+  --border: var(--line);
+  --input: var(--line);
   --ring: oklch(0.7 0.17 282);
 }
 
@@ -139,8 +250,8 @@
 
 /* Ambient light behind a whole page: two soft auroras and a dot grid that
    fades out below the fold. Fixed so it never scrolls or repaints. The app
-   has it on every page; here it is the options page's, which is a tab of its
-   own. */
+   has it on the body of every page, with the height of the window; here it
+   is the options page's, which is a tab of its own. */
 @utility ambient {
   min-height: 100vh;
 
@@ -181,12 +292,20 @@
   }
 }
 
-/* A raised, softly lit panel. The base for every tool's section and block. */
+/* The shadow a surface casts in place of its own, set on the surface itself:
+   not inherited, so that a surface inside it keeps its own. */
+@property --surface-shadow {
+  syntax: "*";
+  inherits: false;
+}
+
+/* A raised, softly lit panel. The base for every card, toolbar and dock. Its
+   shadow is `--surface-shadow` where something sets that, as `lift` does. */
 @utility surface {
   background-color: color-mix(in oklab, var(--card) 82%, transparent);
   background-image: linear-gradient(180deg, oklch(1 0 0 / 0.045), oklch(1 0 0 / 0) 42%);
-  border: 1px solid oklch(1 0 0 / 0.075);
-  box-shadow: var(--shadow-float);
+  border: 1px solid var(--line-soft);
+  box-shadow: var(--surface-shadow, var(--shadow-float));
 }
 
 /* Staggered entrance: set `--i` to the item's index. */
