@@ -2,11 +2,14 @@
 //
 // It is a Firefox of the tests' own: a new, empty profile that is thrown away
 // when the browser quits, headless unless `E2E_HEADED=1`. `FIREFOX_BINARY`
-// names another Firefox than the installed one.
+// names another Firefox than the installed one. It goes through the tests'
+// proxy (`proxy.ts`), which reaches the stand-ins at real sites' addresses
+// that a test names, and nothing of the internet.
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { Builder, type WebDriver } from "selenium-webdriver";
 import { Context, Options, ServiceBuilder } from "selenium-webdriver/firefox";
+import { proxyPreferences, type Sites, startProxy } from "./proxy";
 
 /** Where `pnpm run build` puts the extension. */
 const BUILT = resolve(import.meta.dirname, "../../.output/firefox-mv3");
@@ -52,6 +55,8 @@ export type Toolkit = {
    * when it quits or crashes in the middle of something.
    */
   stopBackground(): Promise<void>;
+  /** What the proxy refused, as `host:port` or an address. */
+  refused: string[];
   quit(): Promise<void>;
 };
 
@@ -66,16 +71,26 @@ export function builtManifest(): Manifest {
 
 /**
  * Start Firefox and install the built extension into it, as a temporary add-on.
- * `preferences` are set in its profile, over the tests' own.
+ * `preferences` are set in its profile, over the tests' own. `sites` are the
+ * stand-ins at real addresses, by host, which the proxy hands that host's
+ * requests to.
  */
 export async function startFirefox({
   preferences = {},
+  sites = {},
 }: {
   preferences?: Record<string, string | number | boolean>;
+  sites?: Sites;
 } = {}): Promise<Toolkit> {
   const id = builtManifest().browser_specific_settings.gecko.id;
+  const proxy = await startProxy(sites);
 
   const options = new Options();
+  // The proxy's certificate is the tests' own, which no authority signed.
+  options.setAcceptInsecureCerts(true);
+  for (const [name, value] of Object.entries(proxyPreferences(proxy.port))) {
+    options.setPreference(name, value);
+  }
   if (process.env.E2E_HEADED !== "1") options.addArguments("-headless");
   if (process.env.FIREFOX_BINARY) options.setBinary(process.env.FIREFOX_BINARY);
   options.setPreference(
@@ -93,16 +108,23 @@ export async function startFirefox({
   // was started with access to the browser's own, privileged side.
   const service = new ServiceBuilder().addArguments("--allow-system-access");
 
-  const driver = (await new Builder()
-    .forBrowser("firefox")
-    .setFirefoxOptions(options)
-    .setFirefoxService(service)
-    .build()) as FirefoxDriver;
+  let driver: FirefoxDriver;
+  try {
+    driver = (await new Builder()
+      .forBrowser("firefox")
+      .setFirefoxOptions(options)
+      .setFirefoxService(service)
+      .build()) as FirefoxDriver;
+  } catch (error) {
+    await proxy.close();
+    throw error;
+  }
   try {
     await driver.installWebExtension(BUILT, { permanent: false });
     await privileged(driver, WATCH_BACKGROUND, id);
   } catch (error) {
     await driver.quit();
+    await proxy.close();
     throw error;
   }
 
@@ -111,7 +133,14 @@ export async function startFirefox({
     page: (name) => `moz-extension://${HOST}/${name}`,
     backgroundChanges: () => privileged(driver, READ_BACKGROUND, id),
     stopBackground: () => privileged(driver, STOP_BACKGROUND, id),
-    quit: () => driver.quit(),
+    refused: proxy.refused,
+    quit: async () => {
+      try {
+        await driver.quit();
+      } finally {
+        await proxy.close();
+      }
+    },
   };
 }
 
