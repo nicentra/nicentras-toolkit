@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeBrowser } from "wxt/testing/fake-browser";
 import { promised } from "../../test/browser";
@@ -188,6 +188,140 @@ describe("the saved searches", () => {
       expect((await kept()).savedSearches).toEqual(SEARCHES.slice(1)),
     );
     expect(await screen.findByText('Deleted "Scarves".')).toBeInTheDocument();
+  });
+
+  it("are added at the end, the new row's query taking the focus, and kept once it has one", async () => {
+    await shown();
+    const add = screen.getByRole("button", { name: "Add a saved search" });
+
+    fireEvent.click(add);
+    fireEvent.click(add);
+
+    expect(screen.getAllByRole("listitem", { name: "New saved search" })).toHaveLength(
+      1,
+    );
+    const row = search("New saved search");
+    const name = within(row).getByRole("textbox", { name: "Name" });
+    const query = within(row).getByRole("textbox", { name: "Query" });
+    expect(query).toHaveFocus();
+
+    // The name first, then the query: the row stays while the focus goes between them.
+    act(() => name.focus());
+    fireEvent.change(name, { target: { value: " Cats " } });
+    act(() => query.focus());
+    expect(search("New saved search")).toBe(row);
+    expect((await kept()).savedSearches).toEqual(SEARCHES);
+
+    fireEvent.change(query, { target: { value: "two_cats" } });
+    fireEvent.blur(query);
+
+    await vi.waitFor(async () =>
+      expect((await kept()).savedSearches).toEqual([
+        ...SEARCHES,
+        { name: "Cats", query: "two_cats" },
+      ]),
+    );
+    expect(search("Cats")).toBe(row);
+  });
+
+  it("keep their rules for a new row: a query, and a name once", async () => {
+    await shown();
+    fireEvent.click(screen.getByRole("button", { name: "Add a saved search" }));
+    const row = search("New saved search");
+    const name = within(row).getByRole("textbox", { name: "Name" });
+    const query = within(row).getByRole("textbox", { name: "Query" });
+
+    fireEvent.keyDown(query, { key: "Enter" });
+    expect(within(row).getByRole("alert")).toHaveTextContent(
+      "The query can't be empty.",
+    );
+
+    fireEvent.change(name, { target: { value: "Scarves" } });
+    fireEvent.change(query, { target: { value: "two_cats" } });
+    fireEvent.blur(query);
+
+    expect(within(row).getByRole("alert")).toHaveTextContent(
+      "Another saved search has this name.",
+    );
+    expect(search("New saved search")).toBe(row);
+    expect((await kept()).savedSearches).toEqual(SEARCHES);
+  });
+
+  it("let a new row go that is left without a query, or on Escape, keeping nothing of it", async () => {
+    await shown();
+    const add = screen.getByRole("button", { name: "Add a saved search" });
+
+    fireEvent.click(add);
+    fireEvent.change(
+      within(search("New saved search")).getByRole("textbox", { name: "Name" }),
+      { target: { value: "Cats" } },
+    );
+    act(() => screen.getByRole("button", { name: "Export" }).focus());
+    expect(
+      screen.queryByRole("listitem", { name: "New saved search" }),
+    ).not.toBeInTheDocument();
+
+    // Escape lets it go with what is typed: nothing of it was kept.
+    fireEvent.click(add);
+    const query = within(search("New saved search")).getByRole("textbox", {
+      name: "Query",
+    });
+    fireEvent.change(query, { target: { value: "two_cats" } });
+    fireEvent.keyDown(query, { key: "Escape" });
+    expect(
+      screen.queryByRole("listitem", { name: "New saved search" }),
+    ).not.toBeInTheDocument();
+    expect(add).toHaveFocus();
+    expect((await kept()).savedSearches).toEqual(SEARCHES);
+  });
+
+  it("are duplicated right below themselves, under the next name that is free, and kept", async () => {
+    await shown();
+
+    fireEvent.click(screen.getByRole("button", { name: "Duplicate Scarves" }));
+
+    await vi.waitFor(async () =>
+      expect((await kept()).savedSearches).toEqual([
+        SEARCHES[0],
+        { name: "Scarves - COPY", query: "red_scarf" },
+        SEARCHES[1],
+        SEARCHES[2],
+      ]),
+    );
+    expect(
+      within(search("Scarves - COPY")).getByRole("textbox", { name: "Name" }),
+    ).toHaveFocus();
+    expect(
+      await screen.findByText('Duplicated "Scarves" as "Scarves - COPY".'),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Duplicate Scarves" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Duplicate lighthouse rating:g" }),
+    );
+
+    await vi.waitFor(async () =>
+      expect((await kept()).savedSearches).toEqual([
+        SEARCHES[0],
+        { name: "Scarves - COPY 2", query: "red_scarf" },
+        { name: "Scarves - COPY", query: "red_scarf" },
+        SEARCHES[1],
+        { name: "lighthouse rating:g - COPY", query: "lighthouse rating:g" },
+        SEARCHES[2],
+      ]),
+    );
+    expect(
+      within(screen.getByRole("list", { name: "Saved searches" }))
+        .getAllByRole("listitem")
+        .map((item) => item.getAttribute("aria-label")),
+    ).toEqual([
+      "Scarves",
+      "Scarves - COPY 2",
+      "Scarves - COPY",
+      "lighthouse rating:g",
+      "lighthouse rating:g - COPY",
+      "Harbour",
+    ]);
   });
 
   it("show a search saved on Danbooru as it is saved", async () => {
