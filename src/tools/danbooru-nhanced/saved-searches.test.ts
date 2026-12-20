@@ -5,7 +5,6 @@ import {
   nameSuggestions,
   readSearchFile,
   refusalOf,
-  removed,
   saveSearch,
   savedAs,
   searchFile,
@@ -87,10 +86,6 @@ describe("managing the saved searches", () => {
       { name: "Lighthouses", query: "lighthouse" },
       LIST[2],
     ]);
-  });
-
-  it("takes one out", () => {
-    expect(removed(LIST, 1)).toEqual([LIST[0], LIST[2]]);
   });
 });
 

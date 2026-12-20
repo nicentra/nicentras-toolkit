@@ -53,6 +53,70 @@ it("searches with what the bar and a tag's button wrote", async () => {
   expect(await input.getAttribute("value")).toBe("rating:g red_scarf two_cats");
 });
 
+it("lists a search saved in the page, and changes the open page from the options", async () => {
+  const { driver } = toolkit;
+  await openDanbooru(driver, "/posts?tags=red_scarf");
+  const danbooruTab = await driver.getWindowHandle();
+
+  await driver.findElement(By.xpath("//button[contains(., 'Saved searches')]")).click();
+  await driver.findElement(By.xpath("//button[contains(., 'Save current')]")).click();
+  const name = await driver.wait(
+    until.elementLocated(By.xpath("//dialog//label[contains(., 'Name')]//input")),
+    10_000,
+  );
+  await name.sendKeys("Scarves");
+  await driver.findElement(By.xpath("//dialog//button[text()='Save']")).click();
+  await driver.wait(
+    until.elementLocated(
+      By.xpath("//*[@role='status' and text()='Saved \"Scarves\".']"),
+    ),
+    10_000,
+  );
+  const pages = danbooru.visited.length;
+
+  await driver.switchTo().newWindow("tab");
+  await driver.get(toolkit.page("options.html"));
+  await driver.wait(
+    until.elementLocated(
+      By.xpath("//ul[@aria-label='Saved searches']/li[@aria-label='Scarves']"),
+    ),
+    10_000,
+    "The saved search is not listed on the options page.",
+  );
+  // Firefox gave the extension its content script's site when it installed it.
+  expect(
+    await driver.findElements(By.xpath("//button[text()='Allow it on Danbooru']")),
+  ).toEqual([]);
+  await driver
+    .findElement(
+      By.xpath(
+        "//div[@role='group'][.//label[normalize-space()='+ and − beside the tags']]//*[@role='switch']",
+      ),
+    )
+    .click();
+  await driver.findElement(By.css('[aria-label="Show Date"]')).click();
+
+  await driver.switchTo().window(danbooruTab);
+  await driver.wait(
+    async () =>
+      (await driver.executeScript(
+        `return document.documentElement.classList.contains("dbx-no-tag-buttons") &&
+          ![...document.querySelectorAll(".dbx-field-label")].some((label) => label.textContent === "Date")`,
+      )) === true,
+    10_000,
+    "The open Danbooru page did not take the change.",
+  );
+  expect(danbooru.visited).toHaveLength(pages);
+
+  // The next test opens the options page itself.
+  const [, optionsTab] = await driver.getAllWindowHandles();
+  if (optionsTab) {
+    await driver.switchTo().window(optionsTab);
+    await driver.close();
+    await driver.switchTo().window(danbooruTab);
+  }
+});
+
 it("opens the tool's section of the options page from the gear, in one tab", async () => {
   const { driver } = toolkit;
   await openDanbooru(driver, "/posts");
@@ -67,14 +131,28 @@ it("opens the tool's section of the options page from the gear, in one tab", asy
     return undefined;
   };
 
+  const tabs = (await driver.getAllWindowHandles()).length;
+
   await driver.findElement(By.id("dbx-settings-button")).click();
   await driver.wait(
-    async () => (await driver.getAllWindowHandles()).length === 2,
+    async () => (await driver.getAllWindowHandles()).length === tabs + 1,
     10_000,
     "The options page was not opened.",
   );
   const opened = await optionsTab();
   expect(opened).toBeDefined();
+  // At the section: its heading is in the window, once the page has drawn it.
+  await driver.wait(
+    async () =>
+      (await driver.executeScript(
+        `const heading = document.getElementById("danbooru-nhanced");
+         if (!heading) return false;
+         const { top } = heading.getBoundingClientRect();
+         return Math.abs(top) < 1;`,
+      )) === true,
+    10_000,
+    "The options page is not at the tool's section.",
+  );
 
   await driver.switchTo().window(danbooruTab);
   await driver.findElement(By.id("dbx-settings-button")).click();
@@ -83,5 +161,5 @@ it("opens the tool's section of the options page from the gear, in one tab", asy
     10_000,
     "The options page was not shown again.",
   );
-  expect(await driver.getAllWindowHandles()).toHaveLength(2);
+  expect(await driver.getAllWindowHandles()).toHaveLength(tabs + 1);
 });

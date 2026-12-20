@@ -73,10 +73,6 @@ export function edited(
   );
 }
 
-/** The list without the search at `at`. */
-export const removed = (list: readonly SavedSearch[], at: number): SavedSearch[] =>
-  list.filter((_, place) => place !== at);
-
 /**
  * The list with the searches of an import merged into it: a search whose
  * name the list has gives it its query, and any other is added at the end.

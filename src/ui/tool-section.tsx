@@ -1,5 +1,10 @@
 import type { LucideIcon } from "lucide-react";
-import type { ComponentProps, CSSProperties, ReactNode } from "react";
+import {
+  type ComponentProps,
+  type CSSProperties,
+  type ReactNode,
+  useEffect,
+} from "react";
 import { SECTION_CARD } from "@/ui/section-card";
 import { cn } from "@/ui/utils";
 
@@ -10,6 +15,11 @@ import { cn } from "@/ui/utils";
  * section of that page is drawn on (`SECTION_CARD`). On the options page the
  * card holds the tool's groups and rows (`SettingsGroup`, `SettingsRow`); in
  * the popup, which the app has nothing like, its parts (`ToolPart`), smaller.
+ *
+ * A section the page's address names by its id (`options.html#danbooru-nhanced`)
+ * is gone to once it is `ready`, its rows drawn: the browser looks for it
+ * before the page has drawn it, and the page is too short to go there before
+ * the rows are in.
  */
 export function ToolSection({
   id,
@@ -18,6 +28,7 @@ export function ToolSection({
   blurb,
   compact = false,
   index = 0,
+  ready = true,
   children,
 }: {
   /** The heading's id, which the section is labelled by. */
@@ -29,8 +40,14 @@ export function ToolSection({
   compact?: boolean;
   /** Its place among the page's sections, for their staggered entrance. */
   index?: number;
+  /** Whether its rows are drawn, which may wait for what the tool reads. */
+  ready?: boolean;
   children: ReactNode;
 }) {
+  useEffect(() => {
+    if (ready && location.hash === `#${id}`)
+      document.getElementById(id)?.scrollIntoView();
+  }, [id, ready]);
   return (
     <section
       aria-labelledby={id}
