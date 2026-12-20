@@ -50,7 +50,7 @@ describe("an entry of a list", () => {
     ["content", "stockings", "a content tag without its namespace"],
     ["content", "a:someone", "a namespace that is no content"],
     ["content", "uploader:me", "a qualifier that is none of the script's"],
-  ] as const)("in %s, %s is refused: %s", (list, raw) => {
+  ] as const)("in %s, %s is refused: %s", (list, raw, _why) => {
     expect(normalizeEntry(list, raw)).toBeNull();
   });
 });
