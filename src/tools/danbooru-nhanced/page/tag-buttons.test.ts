@@ -1,5 +1,5 @@
 import { fireEvent, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import {
   POST_TAGS,
   postPage,
@@ -12,6 +12,14 @@ import { DEFAULTS } from "../settings";
 import { initFilterBar } from "./filter-bar";
 import { initTagButtons, showTagButtons } from "./tag-buttons";
 
+// Each test's buttons stop with it, so that none of them hears the next
+// test's page.
+let stop = new AbortController();
+afterEach(() => {
+  stop.abort();
+  stop = new AbortController();
+});
+
 /** Danbooru's `page` with the bar and the tags' buttons, and what it searched. */
 function withButtons(page: string) {
   showDanbooru(page);
@@ -21,7 +29,7 @@ function withButtons(page: string) {
     onManage: () => undefined,
   });
   if (!bar) throw new Error("The bar was not made.");
-  const observer = initTagButtons(bar);
+  const observer = initTagButtons(bar, stop.signal);
   const input = document.getElementById("tags") as HTMLInputElement;
   const submitted: string[] = [];
   input.form?.addEventListener("submit", (event) => {
@@ -90,6 +98,23 @@ describe("the tags' buttons", () => {
     await expect.poll(() => added.firstElementChild?.className).toBe("dbx-tag-actions");
     expect(include("new_tag")).toBeInTheDocument();
     observer.disconnect();
+  });
+
+  it("come to no tag once they are stopped, not even one added just before", async () => {
+    withButtons(postsPage());
+    const added = document.createElement("li");
+    added.dataset.tagName = "late_tag";
+    const link = document.createElement("a");
+    link.className = "wiki-link";
+    added.append(link);
+
+    document.querySelector("#tag-box ul")?.append(added);
+    // The change is heard at once, and drawn only a moment later.
+    await Promise.resolve();
+    stop.abort();
+    await new Promise((resolve) => setTimeout(resolve, 250));
+
+    expect(added.querySelector(".dbx-tag-actions")).toBeNull();
   });
 
   it("are hidden together, and shown again", () => {

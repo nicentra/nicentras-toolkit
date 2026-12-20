@@ -68,7 +68,7 @@ export async function start({
     onManage: openOptions,
     toggles,
   });
-  if (bar) initTagButtons(bar);
+  if (bar) initTagButtons(bar, signal);
   showTagButtons(kept.tagButtons);
   const preview = startPreview({ user, kept, keep, navigate, signal });
   document.body.append(
