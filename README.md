@@ -28,7 +28,7 @@ My user script "Danbooru nHanced", brought over in parts. This part is what it d
 - **+ and −** beside the sidebar's tags search with the tag added or left out; a shift-click only edits the search.
 - **The gear** at the top right of the page opens the tool's settings, in the tab where the options page is open already, if it is.
 
-Its settings are the extension's options page, in the tool's section, and a change there shows in an open Danbooru tab at once: which controls the filter bar shows and in which order, the tags' buttons on or off, and the saved searches, renamed, edited, deleted, put in order, and exported or imported as the script's file of saved searches. The preview of the script comes next, as a part of its own.
+Its settings are the extension's options page, in the tool's section, and a change there shows in an open Danbooru tab at once: which controls the filter bar shows and in which order, the tags' buttons on or off, and the saved searches, added, renamed, edited, duplicated, deleted, put in order, and exported or imported as the script's file of saved searches. The preview of the script comes next, as a part of its own.
 
 Firefox asks for leave to run on danbooru.donmai.us when it installs the extension, or the update that brings this tool. Where that leave is taken back (in `about:addons`), the tool's section says so, and asks for it again from a button.
 

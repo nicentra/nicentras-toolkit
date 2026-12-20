@@ -1,8 +1,14 @@
 // The rules of the saved searches, as the user script has them: saving one
-// from the bar, changing one where they are managed, and bringing in the
-// script's own file of them. Each gives back a new list; what keeps it is the
+// from the bar, changing, adding and copying one where they are managed, and
+// bringing in the script's own file of them. Each gives back a new list; what keeps it is the
 // caller's (`settings.ts`).
 import { readSavedSearches, type SavedSearch } from "./settings";
+
+/** A search as it is kept: its name and its query trimmed. */
+export const trimmed = ({ name, query }: SavedSearch): SavedSearch => ({
+  name: name.trim(),
+  query: query.trim(),
+});
 
 /** Of a search about to be saved: the name it is kept by, and the search of that name. */
 export function savedAs(
@@ -68,9 +74,28 @@ export function edited(
   at: number,
   search: SavedSearch,
 ): SavedSearch[] {
-  return list.map((other, place) =>
-    place === at ? { name: search.name.trim(), query: search.query.trim() } : other,
-  );
+  return list.map((other, place) => (place === at ? trimmed(search) : other));
+}
+
+/**
+ * The name the script gives a copy of `search`: what the search is called,
+ * then " - COPY", or " - COPY 2", " - COPY 3" and so on where a search of the
+ * list has that name already.
+ */
+export function copyName(list: readonly SavedSearch[], search: SavedSearch): string {
+  const base = search.name.trim() || search.query.trim();
+  const names = new Set(list.map((other) => other.name.trim()).filter(Boolean));
+  let name = `${base} - COPY`;
+  for (let n = 2; names.has(name); n += 1) name = `${base} - COPY ${n}`;
+  return name;
+}
+
+/** The list with a copy of the search at `at` right below it, named by `copyName`. */
+export function duplicated(list: readonly SavedSearch[], at: number): SavedSearch[] {
+  const search = list[at];
+  if (!search) return [...list];
+  const copy = { name: copyName(list, search), query: search.query };
+  return [...list.slice(0, at + 1), copy, ...list.slice(at + 1)];
 }
 
 /**
