@@ -13,6 +13,7 @@
 // asked as the site's own page does.
 import { randomBytes } from "node:crypto";
 import type { IncomingMessage, RequestListener, ServerResponse } from "node:http";
+import { By, until, type WebDriver } from "selenium-webdriver";
 import {
   DANBOORU_USER,
   type DanbooruUser,
@@ -200,6 +201,25 @@ export function standInDanbooru({
     response.end(html);
   };
   return { answer, visited, requests, api, carried };
+}
+
+/** Open Danbooru's `path` and wait for the tool's bar, which the content script draws. */
+export async function openDanbooru(driver: WebDriver, path: string): Promise<void> {
+  await driver.get(`https://${DANBOORU}${path}`);
+  try {
+    await driver.wait(
+      until.elementLocated(By.css("#dbx-toolbar #search-box-form")),
+      10_000,
+    );
+  } catch (error) {
+    const root = await driver.executeScript(
+      "return document.documentElement.outerHTML",
+    );
+    throw new Error(
+      `The filter bar was not drawn at ${await driver.getCurrentUrl()}:\n${String(root).slice(0, 2000)}`,
+      { cause: error },
+    );
+  }
 }
 
 export type CdnStandIn = {
