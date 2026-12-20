@@ -4,7 +4,7 @@ import { cn } from "@/ui/utils";
 
 function Label({ className, ...props }: React.ComponentProps<"label">) {
   return (
-    // biome-ignore lint/a11y/noLabelWithoutControl: generic wrapper; callers pass htmlFor or nest the control
+    // oxlint-disable-next-line jsx-a11y/label-has-associated-control -- generic wrapper; callers pass htmlFor or nest the control
     <label
       data-slot="label"
       className={cn(

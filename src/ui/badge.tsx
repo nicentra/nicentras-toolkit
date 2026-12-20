@@ -16,7 +16,7 @@ const badgeVariants = cva(
         ghost: "hover:bg-muted hover:text-muted-foreground",
         link: "text-brand underline-offset-4 hover:underline",
         // App tones.
-        muted: "border-white/10 bg-white/[0.04] text-muted-foreground",
+        muted: "border-white/10 bg-white/4 text-muted-foreground",
         accent: "border-brand/30 bg-brand/12 text-brand",
         warn: "border-warning/30 bg-warning/12 text-warning",
         ok: "border-success/30 bg-success/12 text-success",

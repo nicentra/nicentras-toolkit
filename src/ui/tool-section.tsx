@@ -42,7 +42,7 @@ export function ToolSection({
       >
         <span
           className={cn(
-            "grid shrink-0 place-items-center border border-white/10 bg-white/[0.04] text-brand shadow-float",
+            "grid shrink-0 place-items-center border border-white/10 bg-white/4 text-brand shadow-float",
             compact ? "size-7 rounded-lg" : "size-10 rounded-xl",
           )}
         >
@@ -58,7 +58,7 @@ export function ToolSection({
           {title}
         </h2>
       </header>
-      <div className="surface overflow-hidden rounded-2xl">{children}</div>
+      <div className="overflow-hidden rounded-2xl surface">{children}</div>
     </section>
   );
 }
@@ -81,7 +81,7 @@ export function ToolPart({ className, ...props }: ComponentProps<"div">) {
 }
 
 /** The heading of a list within a part, as the app's Settings page heads one. */
-export function PartHeading({ className, ...props }: ComponentProps<"h3">) {
+export function PartHeading({ className, children, ...props }: ComponentProps<"h3">) {
   return (
     <h3
       className={cn(
@@ -89,6 +89,8 @@ export function PartHeading({ className, ...props }: ComponentProps<"h3">) {
         className,
       )}
       {...props}
-    />
+    >
+      {children}
+    </h3>
   );
 }

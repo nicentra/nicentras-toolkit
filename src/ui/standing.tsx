@@ -5,7 +5,7 @@ import {
   type LucideIcon,
   TriangleAlert,
 } from "lucide-react";
-import type { ComponentProps, ReactNode } from "react";
+import type { HTMLAttributes, ReactNode } from "react";
 import { Spinner } from "@/ui/spinner";
 import { cn } from "@/ui/utils";
 
@@ -38,16 +38,24 @@ export function ToneIcon({ tone, className }: { tone: Tone; className?: string }
 /**
  * A line that says how something stands, with the icon of its tone: how the
  * connection stands, that a sending is under way, a note about what was
- * typed. Its role is the caller's, so that a page keeps the roles it has.
+ * typed. The line in which a page says how it stands, and which a screen
+ * reader reads out as it changes, is an `<output>` (`as="output"`), which is
+ * the role `status`. Any other role is the caller's, so that a page keeps the
+ * roles it has.
  */
 export function Standing({
   tone,
+  as: Line = "p",
   className,
   children,
   ...props
-}: { tone: Tone; children: ReactNode } & ComponentProps<"p">) {
+}: {
+  tone: Tone;
+  as?: "p" | "output";
+  children: ReactNode;
+} & HTMLAttributes<HTMLElement>) {
   return (
-    <p
+    <Line
       className={cn(
         "flex items-start gap-2 text-[0.8rem] leading-relaxed",
         tone === "quiet" || tone === "busy"
@@ -60,7 +68,7 @@ export function Standing({
       {/* A line that says nothing yet shows no icon either. */}
       {children !== "" && <ToneIcon tone={tone} />}
       <span className="min-w-0">{children}</span>
-    </p>
+    </Line>
   );
 }
 
@@ -84,7 +92,7 @@ export function Problem({
       role="alert"
       className={cn(
         "flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-[0.8rem] leading-relaxed",
-        shown === "danger" && "border-destructive/30 bg-destructive/[0.08]",
+        shown === "danger" && "border-destructive/30 bg-destructive/8",
         shown === "warn" && "border-warning/25 bg-warning/[0.07]",
         shown === "quiet" && "border-brand/25 bg-brand/[0.07]",
         className,

@@ -29,6 +29,8 @@
   --shadow-float-lg:
     inset 0 1px 0 0 oklch(1 0 0 / 0.09), 0 2px 4px oklch(0 0 0 / 0.3),
     0 30px 70px -24px oklch(0 0 0 / 0.9);
+  /* A lit top edge, as of a pane of glass: faint, on a subtle button. */
+  --shadow-lit-edge-faint: inset 0 1px 0 0 oklch(1 0 0 / 0.05);
 
   --animate-rise: rise 0.5s var(--ease-out-expo) both;
 
@@ -203,10 +205,8 @@
   *,
   *::before,
   *::after {
-    /* biome-ignore-start lint/complexity/noImportantStyles: see above */
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
-    /* biome-ignore-end lint/complexity/noImportantStyles: see above */
   }
 }

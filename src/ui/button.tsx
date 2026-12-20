@@ -4,13 +4,13 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/ui/utils";
 
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-[0.65rem] border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all duration-200 outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40 active:not-aria-[haspopup]:scale-[0.97] disabled:pointer-events-none disabled:opacity-45 aria-disabled:pointer-events-none aria-disabled:opacity-45 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/30 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-[0.65rem] border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap transition-all duration-200 outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/40 not-aria-[haspopup]:active:scale-[0.97] disabled:pointer-events-none disabled:opacity-45 aria-disabled:pointer-events-none aria-disabled:opacity-45 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/30 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
         default: "bg-primary text-primary-foreground hover:bg-primary/85",
         outline:
-          "border-white/10 bg-white/[0.03] text-foreground hover:border-white/20 hover:bg-white/[0.08] aria-expanded:border-white/20 aria-expanded:bg-white/[0.08] data-pressed:border-brand/40 data-pressed:bg-brand/15 data-pressed:text-brand",
+          "border-white/10 bg-white/3 text-foreground hover:border-white/20 hover:bg-white/8 aria-expanded:border-white/20 aria-expanded:bg-white/8 data-pressed:border-brand/40 data-pressed:bg-brand/15 data-pressed:text-brand",
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-accent aria-expanded:bg-accent",
         ghost:
@@ -22,7 +22,7 @@ const buttonVariants = cva(
         primary:
           "bg-linear-to-b from-[color-mix(in_oklab,var(--primary),white_16%)] to-primary text-primary-foreground shadow-[inset_0_1px_0_0_oklch(1_0_0/0.3),0_10px_28px_-10px_var(--primary)] hover:shadow-[inset_0_1px_0_0_oklch(1_0_0/0.35),0_14px_36px_-8px_var(--primary)] hover:brightness-110",
         subtle:
-          "border-white/10 bg-white/[0.05] text-foreground shadow-[inset_0_1px_0_0_oklch(1_0_0/0.05)] hover:border-white/20 hover:bg-white/[0.1]",
+          "border-white/10 bg-white/5 text-foreground shadow-lit-edge-faint hover:border-white/20 hover:bg-white/10",
         danger: "text-destructive/85 hover:bg-destructive/12 hover:text-destructive",
       },
       size: {
