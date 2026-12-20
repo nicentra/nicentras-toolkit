@@ -17,12 +17,18 @@ export default defineConfig({
     name: "Nicentra's Toolkit",
     icons: { 48: "icon.svg", 96: "icon.svg" },
     action: { default_icon: "icon.svg" },
-    // Media Toolkit: what it keeps, a site's cookies, the page's storage it
-    // reads from an open tab of the site or from one it opens for it (which
-    // takes no permission of its own), and the containers' names, to read
-    // a site signed in to in a container tab (`stores.ts`). Firefox takes
-    // `contextualIdentities` only as a required permission; it adds no line
-    // to the note at install, and it turns container tabs on.
+    // Every tool: what it keeps (`storage`). Media Toolkit: a site's cookies,
+    // the page's storage it reads from an open tab of the site or from one it
+    // opens for it (which takes no permission of its own), and the
+    // containers' names, to read a site signed in to in a container tab
+    // (`stores.ts`). Firefox takes `contextualIdentities` only as a required
+    // permission; it adds no line to the note at install, and it turns
+    // container tabs on.
+    //
+    // Danbooru nHanced asks for nothing here: its content script names its
+    // site in its own `matches` (`entrypoints/danbooru-nhanced.content.ts`),
+    // which Firefox asks the owner for when the extension is installed or
+    // updated to a version that first has it.
     permissions: ["storage", "cookies", "scripting", "contextualIdentities"],
     // Media Toolkit: the app is called on this machine only (`address.ts`).
     // With these, the browser hands its answers over without CORS.

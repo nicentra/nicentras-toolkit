@@ -1,10 +1,10 @@
 # Nicentra's Toolkit
 
-A Firefox extension that holds my own browser tools. Each tool has a section of its own on the options page and a block of its own in the popup that the toolbar button opens.
+A Firefox extension that holds my own browser tools, among them what used to be my user scripts. Each tool has a section of its own on the options page, and a block of its own in the popup that the toolbar button opens where it has something to say there.
 
 It is built with [WXT](https://wxt.dev), React and TypeScript, for Firefox only (Manifest V3, Firefox 142 or newer).
 
-Its pages look like a page of Media Toolkit, and are built the same way: Tailwind 4, the app's theme, Geist, [lucide](https://lucide.dev)'s icons and the app's [shadcn/ui](https://ui.shadcn.com) primitives on [Base UI](https://base-ui.com). The theme, the primitives and the blocks every tool's part is built from are in `src/ui`; each tool is a folder of its own in `src/tools`; `src/entrypoints` has the popup, the options page and the background script, which only list the tools' parts.
+Its pages look like a page of Media Toolkit, and are built the same way: Tailwind 4, the app's theme, Geist, [lucide](https://lucide.dev)'s icons and the app's [shadcn/ui](https://ui.shadcn.com) primitives on [Base UI](https://base-ui.com). The theme, the primitives and the blocks every tool's part is built from are in `src/ui`; each tool is a folder of its own in `src/tools`; `src/entrypoints` has the popup, the options page, the background script and a content script for each site a tool runs on, which only list the tools' parts. What a tool draws in a site's page is built for that page, with the tool's own style sheet, and none of this.
 
 ## Media Toolkit
 
@@ -18,6 +18,32 @@ The first tool sends the browser's session of a site to [Media Toolkit](https://
 - **Containers.** A site signed in to in a container tab is read from that container. Where it has cookies in more than one (no container and a container, or two containers), its row on the options page says which it is read from and lets you choose another; until you do, it is read from no container where that has cookies, else from the first container. A private window is never read. To name the containers, the extension needs the permission for them, which Firefox does not show at install and which keeps container tabs turned on.
 - Nothing is sent or checked by itself: only a click sends, and only to this machine. A check is a request to the site with your session, which some sites count. The extension keeps the token and never a session.
 - A sending goes on when the popup closes, however long the app takes to check a session. Where Firefox was closed in the middle of one, the popup and the options page say that the last sending did not finish.
+
+## Danbooru nHanced
+
+My user script "Danbooru nHanced", brought over in parts. This part is what it does on [Danbooru](https://danbooru.donmai.us)'s front page, its lists of posts and a post's page:
+
+- **The filter bar** over the search: the order, the rating, the date, your favourites (when you are signed in), and the menu of saved searches, in the order you choose. A search is sent in one written form, and a parenthesis typed is closed for you.
+- **Saved searches**: the menu filters them as you type and marks the one you are on. "Save current…" saves the search under a name; "Manage…" opens the tool's settings.
+- **+ and −** beside the sidebar's tags search with the tag added or left out; a shift-click only edits the search.
+- **The gear** at the top right of the page opens the tool's settings, in the tab where the options page is open already, if it is.
+
+Its settings are the extension's options page, in the tool's section, and a change there shows in an open Danbooru tab at once: which controls the filter bar shows and in which order, the tags' buttons on or off, and the saved searches, renamed, edited, deleted, put in order, and exported or imported as the script's file of saved searches. The preview of the script comes next, as a part of its own.
+
+Firefox asks for leave to run on danbooru.donmai.us when it installs the extension, or the update that brings this tool. Where that leave is taken back (in `about:addons`), the tool's section says so, and asks for it again from a button.
+
+The extension sends nothing of Danbooru anywhere.
+
+### Bringing over what the user script kept
+
+What the script kept in Tampermonkey (its saved searches and its settings) is brought over once, on the options page, in the tool's section, under "From the user script":
+
+1. In Tampermonkey's dashboard, open the script "Danbooru nHanced", then its **Storage** tab. Tampermonkey may show that tab only in its advanced config mode. These steps are not yet tried on a real Tampermonkey.
+2. Copy all of what the tab shows, and paste it into "Tampermonkey's values"; or save it in a file and pick that. Then click "Read".
+3. The section says what it found: how many saved searches, and which settings. Choose whether the saved searches are merged into the list (a search whose name is there already takes the query brought over) or replace it, and click "Import". The settings found take the place of the extension's.
+4. Turn the script off in Tampermonkey's dashboard, or Danbooru's pages get the script's bar and the extension's both.
+
+The script's own export of its saved searches (`danbooru_saved_searches.json`) is taken too, there or under "Saved searches".
 
 ## Set-up
 

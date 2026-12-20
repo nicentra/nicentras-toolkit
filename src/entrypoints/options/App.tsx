@@ -1,5 +1,6 @@
 import { browser } from "wxt/browser";
 import { PageHeader } from "@/ui/page-header";
+import { DanbooruNhancedOptions } from "../../tools/danbooru-nhanced/Options";
 import { MediaToolkitOptions } from "../../tools/media-toolkit/Options";
 
 /** The extension's options: a section for each tool. */
@@ -10,6 +11,7 @@ export function App() {
       <PageHeader name={name} version={version} />
       <div className="space-y-9">
         <MediaToolkitOptions />
+        <DanbooruNhancedOptions index={1} />
       </div>
     </main>
   );

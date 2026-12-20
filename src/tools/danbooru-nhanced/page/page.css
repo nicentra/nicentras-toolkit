@@ -1,0 +1,517 @@
+/*
+ * The tool's look in Danbooru's page: the user script's own styles, of the
+ * parts brought over, which take the site's colours (its CSS variables) and
+ * its buttons (`button-primary`, `button-outline-primary`), so that what the
+ * tool adds looks like the site in either of its themes. The content script
+ * imports it, and Firefox puts it into the page with the script.
+ *
+ * Everything is under `html.dbx-ui`, which the content script sets, so that
+ * these rules outrank Danbooru's own `button:not(:disabled):hover` without
+ * `!important`. It is no Tailwind: Danbooru's page has its own styles.
+ */
+html.dbx-ui {
+  .dbx-hidden,
+  [class*="dbx-"][hidden] {
+    display: none !important;
+  }
+
+  .dbx-icon {
+    width: 1em;
+    height: 1em;
+    flex-shrink: 0;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* ---- The filter bar ------------------------------------------------- */
+  #dbx-toolbar {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin: 0.25rem 0 1rem;
+  }
+  #dbx-toolbar #search-box-form {
+    width: 100%;
+  }
+  #dbx-toolbar #tags {
+    min-height: 2rem;
+    font-size: 1rem;
+  }
+
+  .dbx-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+  }
+  .dbx-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .dbx-field-label {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted-text-color);
+  }
+  .dbx-spacer {
+    flex: 1;
+  }
+
+  .dbx-pill,
+  .dbx-segmented > button {
+    all: unset;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    height: 1.75rem;
+    padding: 0 0.7rem;
+    font-size: 0.8125rem;
+    line-height: 1;
+    white-space: nowrap;
+    color: var(--text-color);
+    cursor: pointer;
+    user-select: none;
+    transition:
+      border-color 0.12s,
+      background-color 0.12s,
+      color 0.12s;
+  }
+  .dbx-pill {
+    border: 1px solid var(--form-input-border-color);
+    border-radius: 999px;
+    background: var(--form-input-background);
+  }
+  .dbx-pill:hover {
+    border-color: var(--link-color);
+  }
+  .dbx-pill.dbx-active {
+    border-color: var(--link-color);
+    color: var(--link-color);
+  }
+  .dbx-pill[aria-expanded="true"] {
+    border-color: var(--link-color);
+  }
+  .dbx-pill-value {
+    font-weight: 600;
+    max-width: 16rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .dbx-pill .dbx-icon {
+    opacity: 0.7;
+  }
+
+  .dbx-segmented {
+    display: inline-flex;
+    overflow: hidden;
+    border: 1px solid var(--form-input-border-color);
+    border-radius: 999px;
+    background: var(--form-input-background);
+  }
+  .dbx-segmented > button {
+    height: calc(1.75rem - 2px);
+  }
+  .dbx-segmented > button + button {
+    border-left: 1px solid var(--form-input-border-color);
+  }
+  .dbx-segmented > button:hover {
+    color: var(--link-color);
+  }
+  .dbx-segmented > button[aria-pressed="true"] {
+    background: var(--button-primary-background-color);
+    color: var(--button-text-color, #fff);
+  }
+  .dbx-segmented > .dbx-rating {
+    justify-content: center;
+    min-width: 2rem;
+    padding: 0 0.55rem;
+    font-weight: 600;
+  }
+  /* Danbooru's chip colours are pastel in the light theme, too light for white text. */
+  .dbx-segmented > .dbx-rating.dbx-include {
+    background: #15822a;
+    color: #fff;
+  }
+  .dbx-segmented > .dbx-rating.dbx-exclude {
+    background: #c00004;
+    color: #fff;
+  }
+
+  .dbx-pill:focus-visible,
+  .dbx-segmented > button:focus-visible,
+  .dbx-icon-btn:focus-visible,
+  .dbx-menu-item:focus-visible,
+  .dbx-tag-btn:focus-visible {
+    outline: 2px solid var(--focus-ring-color, var(--link-color));
+    outline-offset: 1px;
+  }
+
+  .dbx-icon-btn {
+    all: unset;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 4px;
+    color: var(--muted-text-color);
+    cursor: pointer;
+  }
+  .dbx-icon-btn:hover:not(:disabled) {
+    color: var(--text-color);
+    background: color-mix(in srgb, var(--text-color) 10%, transparent);
+  }
+  .dbx-icon-btn:disabled {
+    opacity: 0.3;
+    cursor: default;
+  }
+  .dbx-icon-btn-sm {
+    width: 1.4rem;
+    height: 1.4rem;
+  }
+
+  /* ---- Menus under the bar's controls ---------------------------------- */
+  .dbx-popover {
+    position: absolute;
+    z-index: 10050;
+    box-sizing: border-box;
+    min-width: 12rem;
+    max-width: min(30rem, calc(100vw - 16px));
+    padding: 0.25rem;
+    background: var(--post-tooltip-background-color, var(--body-background-color));
+    border: 1px solid var(--post-tooltip-border-color, var(--default-border-color));
+    border-radius: 6px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+    color: var(--text-color);
+    font-size: 0.875rem;
+  }
+  .dbx-menu-list {
+    max-height: 55vh;
+    overflow-y: auto;
+  }
+  .dbx-menu-item {
+    all: unset;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.4rem 0.6rem;
+    border-radius: 4px;
+    color: var(--text-color);
+    cursor: pointer;
+  }
+  .dbx-menu-item:hover,
+  .dbx-menu-item:focus-visible {
+    background: var(
+      --autocomplete-selected-background-color,
+      var(--subnav-menu-background-color)
+    );
+    color: var(--text-color);
+  }
+  .dbx-menu-check {
+    visibility: hidden;
+    color: var(--link-color);
+  }
+  .dbx-menu-item[aria-checked="true"] .dbx-menu-check {
+    visibility: visible;
+  }
+  .dbx-menu-item[aria-checked="true"] .dbx-menu-name {
+    font-weight: 600;
+  }
+  .dbx-menu-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    gap: 0.1rem;
+  }
+  .dbx-menu-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .dbx-menu-sub {
+    font-size: 0.75rem;
+    color: var(--muted-text-color);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .dbx-popover-filter {
+    width: 100%;
+    box-sizing: border-box;
+    margin: 0.15rem 0 0.3rem;
+  }
+  .dbx-popover-empty {
+    padding: 0.5rem 0.6rem;
+    color: var(--muted-text-color);
+  }
+  .dbx-popover-footer {
+    display: flex;
+    gap: 0.25rem;
+    margin-top: 0.25rem;
+    padding-top: 0.25rem;
+    border-top: 1px solid var(--divider-border-color, var(--default-border-color));
+  }
+  .dbx-popover-footer .dbx-menu-item {
+    width: auto;
+    flex: 1;
+    justify-content: center;
+  }
+
+  .dbx-date-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.35rem 0.35rem 0;
+  }
+  .dbx-date-panel .dbx-segmented {
+    align-self: flex-start;
+  }
+  .dbx-date-inputs {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+  }
+  .dbx-date-input {
+    width: 9.5rem;
+    box-sizing: border-box;
+  }
+  body[data-current-user-theme="dark"] .dbx-date-input {
+    color-scheme: dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    body:not([data-current-user-theme="light"]) .dbx-date-input {
+      color-scheme: dark;
+    }
+  }
+  .dbx-date-hint {
+    font-size: 0.75rem;
+    color: var(--muted-text-color);
+  }
+
+  /* ---- Dialogs ---------------------------------------------------------- */
+  dialog.dbx-dialog {
+    box-sizing: border-box;
+    width: min(40rem, 94vw);
+    max-height: 86vh;
+    padding: 0;
+    border: 1px solid var(--dialog-border-color, var(--default-border-color));
+    border-radius: 6px;
+    background: var(
+      --jquery-ui-widget-content-background,
+      var(--body-background-color)
+    );
+    color: var(--text-color);
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.35);
+  }
+  dialog.dbx-dialog[open] {
+    display: flex;
+    flex-direction: column;
+  }
+  dialog.dbx-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.55);
+  }
+  .dbx-dialog-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.5rem 0.5rem 0.5rem 1rem;
+    font-weight: 700;
+    background: var(
+      --dialog-titlebar-background-color,
+      var(--subnav-menu-background-color)
+    );
+    color: var(--dialog-titlebar-color, var(--text-color));
+  }
+  .dbx-dialog-title .dbx-icon-btn {
+    color: inherit;
+  }
+  .dbx-dialog-body {
+    padding: 1rem;
+    overflow-y: auto;
+    min-height: 0;
+  }
+  .dbx-dialog-body > * + * {
+    margin-top: 0.75rem;
+  }
+  .dbx-dialog-body p {
+    margin: 0;
+  }
+  .dbx-dialog-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem;
+    border-top: 1px solid var(--divider-border-color, var(--default-border-color));
+  }
+  .dbx-dialog-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .dbx-dialog input[type="text"],
+  .dbx-dialog input[type="search"] {
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .dbx-label {
+    display: block;
+    font-weight: 600;
+    font-size: 0.875rem;
+  }
+  .dbx-label input {
+    margin-top: 0.25rem;
+    font-weight: normal;
+  }
+
+  .dbx-notice {
+    padding: 0.5rem 0.75rem;
+    border-radius: 4px;
+    border: 1px solid;
+    font-size: 0.875rem;
+  }
+  .dbx-notice-warning {
+    background: var(--chip-yellow-background-color);
+    border-color: var(--chip-yellow-border-color);
+  }
+
+  .dbx-suggestions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-top: 0.5rem;
+  }
+  .dbx-suggestions .dbx-pill {
+    height: 1.5rem;
+    font-size: 0.75rem;
+  }
+
+  /* ---- The gear --------------------------------------------------------- */
+  #dbx-settings-button {
+    all: unset;
+    box-sizing: border-box;
+    position: fixed;
+    top: 0.6rem;
+    right: 0.8rem;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: 50%;
+    font-size: 1.15rem;
+    cursor: pointer;
+    background: var(--body-background-color);
+    border: 1px solid var(--form-input-border-color);
+    color: var(--muted-text-color);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+    transition:
+      color 0.12s,
+      border-color 0.12s;
+  }
+  #dbx-settings-button:hover {
+    color: var(--link-color);
+    border-color: var(--link-color);
+  }
+  #dbx-settings-button .dbx-icon {
+    transition: transform 0.3s;
+  }
+  #dbx-settings-button:hover .dbx-icon {
+    transform: rotate(45deg);
+  }
+  #dbx-settings-button:focus-visible {
+    outline: 2px solid var(--focus-ring-color, var(--link-color));
+    outline-offset: 2px;
+  }
+
+  &.dbx-no-tag-buttons .dbx-tag-actions {
+    display: none;
+  }
+
+  /* ---- Toasts ----------------------------------------------------------- */
+  .dbx-toast {
+    position: fixed;
+    left: 50%;
+    bottom: 1.5rem;
+    z-index: 2147483647;
+    transform: translate(-50%, 0.75rem);
+    opacity: 0;
+    pointer-events: none;
+    padding: 0.5rem 1rem;
+    border-radius: 6px;
+    border: 1px solid var(--notice-info-border-color);
+    background: var(--notice-info-background, var(--body-background-color));
+    color: var(--text-color);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+    font-size: 0.875rem;
+    transition:
+      opacity 0.2s,
+      transform 0.2s;
+  }
+  .dbx-toast.dbx-show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  .dbx-toast-error {
+    border-color: var(--notice-error-border-color);
+    background: var(--notice-error-background);
+  }
+
+  /* ---- + and − beside the tags ------------------------------------------ */
+  .dbx-tag-actions {
+    display: inline-flex;
+    margin-right: 0.3rem;
+  }
+  .dbx-tag-btn {
+    all: unset;
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.05em;
+    border-radius: 3px;
+    cursor: pointer;
+    color: var(--muted-text-color);
+    opacity: 0.55;
+    font-weight: 700;
+  }
+  li:hover > .dbx-tag-actions .dbx-tag-btn {
+    opacity: 1;
+  }
+  .dbx-tag-btn:hover {
+    background: color-mix(in srgb, currentColor 15%, transparent);
+  }
+  .dbx-tag-btn.dbx-tag-include:hover {
+    color: var(--success-color);
+  }
+  .dbx-tag-btn.dbx-tag-exclude:hover {
+    color: var(--error-color);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.dbx-ui {
+    .dbx-toast,
+    #dbx-settings-button,
+    #dbx-settings-button .dbx-icon,
+    .dbx-pill,
+    .dbx-segmented > button {
+      transition: none;
+    }
+    #dbx-settings-button:hover .dbx-icon {
+      transform: none;
+    }
+  }
+}

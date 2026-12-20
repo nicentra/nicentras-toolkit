@@ -125,6 +125,9 @@ it("sends a site's session to the app from the options page", async () => {
   // "Check" has the app ask the site again, with the token and nothing else.
   app.signedInAs = "another account of the test";
   const check = By.css("button[aria-label='Check localhost']");
+  // The row may say the sending's check before the page has heard from the
+  // app that it keeps the session, which is when "Check" is drawn.
+  await driver.wait(until.elementLocated(check), 10_000);
   await driver.wait(until.elementIsEnabled(await driver.findElement(check)), 10_000);
   await driver.findElement(check).click();
   await driver.wait(
