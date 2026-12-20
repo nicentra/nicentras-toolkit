@@ -14,7 +14,7 @@ export type Arrival = {
 export type StandIn = {
   /** Where it answers, such as `http://127.0.0.1:50123`. */
   url: string;
-  close(): Promise<void>;
+  close: () => Promise<void>;
 };
 
 /**
