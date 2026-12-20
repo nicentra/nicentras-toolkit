@@ -14,3 +14,6 @@ web-ext-artifacts/
 
 *.log
 .DS_Store
+
+# Working notes, briefs and screenshots of the work on the repository
+tmp/
