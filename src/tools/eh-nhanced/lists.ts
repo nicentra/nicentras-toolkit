@@ -197,3 +197,11 @@ export function mergedScores(kept: Scores, imported: Scores): Scores {
     next[key] = Math.max(scoreOf(next, key), count);
   return next;
 }
+
+/** The order a list is shown in: by namespace, then by value, as the script's settings show it. */
+export const byNsThenValue = (a: Entry, b: Entry) =>
+  a.ns.localeCompare(b.ns) || a.value.localeCompare(b.value);
+
+/** Whether an entry is one a filter typed finds: in its tag, whatever the case. */
+export const matches = (entry: Entry, filter: string) =>
+  `${entry.ns}:${entry.value}`.toLowerCase().includes(filter.trim().toLowerCase());
