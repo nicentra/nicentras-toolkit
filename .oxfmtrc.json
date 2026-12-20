@@ -1,0 +1,35 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  // How every file is formatted (#43): as Biome formatted it, which
+  // `oxfmt --migrate=biome` wrote here, as Media Toolkit's frontend is.
+  "useTabs": false,
+  "tabWidth": 2,
+  "printWidth": 88,
+  "singleQuote": false,
+  "jsxSingleQuote": false,
+  "quoteProps": "as-needed",
+  "trailingComma": "all",
+  "semi": true,
+  "arrowParens": "always",
+  "bracketSameLine": false,
+  "bracketSpacing": true,
+  // The imports in the order Biome kept them in, which the app's file leaves
+  // out: Node's, then the packages', then `@/` and `#imports`, then the relative
+  // ones, with no line between them. A blank line begins a group sorted by
+  // itself, as Biome's did: the primitives keep the app's.
+  "sortImports": { "newlinesBetween": false, "partitionByNewline": true },
+  // The keys of `package.json` in the order they are written in, as Biome left
+  // them: Oxfmt's own order would move `packageManager` to the end.
+  "sortPackageJson": false,
+  // Tailwind's classes in Tailwind's order, read with the design system of the
+  // extension's stylesheet: those of a `class` or `className`, of the functions
+  // named, and of a `tw` template. These are the app's names. Oxlint leaves the
+  // order to this.
+  "sortTailwindcss": {
+    "stylesheet": "src/ui/theme.css",
+    "functions": ["cn", "cva", "clsx", "twMerge", "tw"]
+  },
+  // release-please writes the changelog in a form of its own (`*` for a list,
+  // two blank lines under a version's heading), which the formatter would rewrite.
+  "ignorePatterns": ["CHANGELOG.md"]
+}
