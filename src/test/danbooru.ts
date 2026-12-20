@@ -212,11 +212,18 @@ export function postPage({
 
 /**
  * Put a page of `postsPage` or `postPage` into the document of a unit test,
- * in place of what it held: its head, and its body with its attributes.
+ * in place of what it held: its head, and its body with its attributes. The
+ * body stays the same element, which Testing Library's `screen` looks in.
  */
 export function showDanbooru(html: string): void {
   const parsed = new DOMParser().parseFromString(html, "text/html");
-  document.head.replaceWith(document.importNode(parsed.head, true));
-  document.body.replaceWith(document.importNode(parsed.body, true));
+  const imported = (parent: Node) =>
+    [...parent.childNodes].map((node) => document.importNode(node, true));
+  document.head.replaceChildren(...imported(parsed.head));
+  for (const name of document.body.getAttributeNames())
+    document.body.removeAttribute(name);
+  for (const { name, value } of parsed.body.attributes)
+    document.body.setAttribute(name, value);
+  document.body.replaceChildren(...imported(parsed.body));
   document.documentElement.className = "";
 }
