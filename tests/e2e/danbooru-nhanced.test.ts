@@ -141,18 +141,26 @@ it("opens the tool's section of the options page from the gear, in one tab", asy
   );
   const opened = await optionsTab();
   expect(opened).toBeDefined();
-  // At the section: its heading is in the window, once the page has drawn it.
-  await driver.wait(
-    async () =>
-      (await driver.executeScript(
+  // At the section: its heading is at the top of the window, once the page
+  // has drawn it and the section has risen into place.
+  let place = "";
+  await driver
+    .wait(async () => {
+      place = await driver.executeScript<string>(
         `const heading = document.getElementById("danbooru-nhanced");
-         if (!heading) return false;
-         const { top } = heading.getBoundingClientRect();
-         return Math.abs(top) < 1;`,
-      )) === true,
-    10_000,
-    "The options page is not at the tool's section.",
-  );
+         return JSON.stringify({
+           top: heading?.getBoundingClientRect().top,
+           scrollY,
+           innerHeight,
+           scrollHeight: document.documentElement.scrollHeight,
+         });`,
+      );
+      const { top } = JSON.parse(place) as { top?: number };
+      return top !== undefined && Math.abs(top) < 1;
+    }, 10_000)
+    .catch(() => {
+      throw new Error(`The options page is not at the tool's section: ${place}`);
+    });
 
   await driver.switchTo().window(danbooruTab);
   await driver.findElement(By.id("dbx-settings-button")).click();
