@@ -29,7 +29,7 @@ My user script "Danbooru nHanced", brought over in parts. This part is what it d
 - **The gear** at the top right of the page opens the tool's settings, in the tab where the options page is open already, if it is.
 - **The preview**: rest the pointer on a thumbnail (a second, by default) and the post is shown over the page; or choose "Gallery" in the sidebar's Mode and click one. ← and → go from post to post, and on to the next or the previous page at the end of one; Esc or ↓ closes it, T shows the tags, Enter opens the post, F favourites it, W and S vote, M turns a video's sound on or off and Space plays or pauses it. Its source has a button that copies the link. The two toggles in the filter bar turn the hover and the sound on and off.
 
-Its settings are the extension's options page, in the tool's section, and a change there shows in an open Danbooru tab at once: which controls the filter bar shows and in which order, the tags' buttons on or off, the preview's and its videos' settings, and the saved searches, renamed, edited, deleted, put in order, and exported or imported as the script's file of saved searches.
+Its settings are the extension's options page, in the tool's section, and a change there shows in an open Danbooru tab at once: which controls the filter bar shows and in which order, the tags' buttons on or off, the preview's and its videos' settings, and the saved searches, added, renamed, edited, duplicated, deleted, put in order, and exported or imported as the script's file of saved searches.
 
 Firefox asks for leave to run on danbooru.donmai.us when it installs the extension, or the update that brings this tool. Where that leave is taken back (in `about:addons`), the tool's section says so, and asks for it again from a button.
 

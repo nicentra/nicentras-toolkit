@@ -31,6 +31,12 @@ export type Keyed<T> = { key: string; item: T };
 
 let made = 0;
 
+/** A key that no item has had yet. */
+export function newKey(): string {
+  made += 1;
+  return `item-${made}`;
+}
+
 /**
  * `list` with keys that stay an item's while it is moved or changed here:
  * each item takes the key of the row of `before` at its place where that row
@@ -52,7 +58,6 @@ export function keyed<T>(before: readonly Keyed<T>[], list: readonly T[]): Keyed
       free.delete(row);
       return { key: row.key, item };
     }
-    made += 1;
-    return { key: `item-${made}`, item };
+    return { key: newKey(), item };
   });
 }
