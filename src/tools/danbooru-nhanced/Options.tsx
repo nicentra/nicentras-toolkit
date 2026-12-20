@@ -7,7 +7,11 @@ import { SettingsGroup } from "@/ui/section-card";
 import { Problem, Standing, type Tone } from "@/ui/standing";
 import { ToolPart, ToolSection } from "@/ui/tool-section";
 import { BarControls } from "./BarControls";
+import type { How } from "./ImportFound";
+import { merged } from "./saved-searches";
 import { SavedSearches, type Say } from "./SavedSearches";
+import { type Found, foundWords } from "./script-values";
+import { ScriptImport } from "./ScriptImport";
 import type { Settings } from "./settings";
 import { SECTION, SITE_ORIGINS } from "./site";
 import { useSettings } from "./use-settings";
@@ -27,6 +31,22 @@ export function DanbooruNhancedOptions({ index = 0 }: { index?: number }) {
     setSaid(null);
     change(values).catch(() => say("danger", "The change could not be kept."));
   };
+
+  async function importFound(found: Found, how: How) {
+    const values: Partial<Settings> = { ...found.settings };
+    if (found.searches)
+      values.savedSearches =
+        how === "replace"
+          ? found.searches
+          : merged(kept?.savedSearches ?? [], found.searches);
+    try {
+      await change(values);
+      say("ok", `Imported ${foundWords(found)}.`);
+    } catch (error) {
+      say("danger", "The user script's values could not be kept.");
+      throw error;
+    }
+  }
 
   return (
     <ToolSection
@@ -67,6 +87,7 @@ export function DanbooruNhancedOptions({ index = 0 }: { index?: number }) {
             onChange={(savedSearches) => keep({ savedSearches })}
             say={say}
           />
+          <ScriptImport onImport={importFound} />
         </>
       ) : (
         <ToolPart>

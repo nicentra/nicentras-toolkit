@@ -268,6 +268,77 @@ describe("the saved searches", () => {
   });
 });
 
+describe("the import from the user script", () => {
+  const VALUES = {
+    ts: 1_766_000_000_000,
+    data: {
+      savedSearches: [{ name: "From the script", query: "rating:g lighthouse" }],
+      tagButtons: false,
+      hoverDelay: 250,
+    },
+  };
+
+  it("says what it found, and keeps it only on Import", async () => {
+    await settings.set("savedSearches", SEARCHES);
+    await shown();
+
+    fireEvent.change(screen.getByRole("textbox", { name: "Tampermonkey's values" }), {
+      target: { value: JSON.stringify(VALUES) },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Read" }));
+
+    expect(
+      screen.getByText(
+        /Found 1 saved search and the settings of the buttons beside the tags and the delay before the preview\./,
+      ),
+    ).toBeInTheDocument();
+    expect((await kept()).tagButtons).toBe(true);
+
+    const how = screen.getByRole("combobox", { name: "Its saved searches" });
+    fireEvent.click(how);
+    const replace = await screen.findByRole("option", {
+      name: "Replace the list with them",
+    });
+    fireEvent.pointerDown(replace, { pointerType: "mouse" });
+    fireEvent.pointerUp(replace, { pointerType: "mouse" });
+    fireEvent.click(replace);
+    await vi.waitFor(() => expect(how).toHaveTextContent("Replace the list with them"));
+    fireEvent.click(screen.getByRole("button", { name: "Import" }));
+
+    await vi.waitFor(async () =>
+      expect(await kept()).toEqual({
+        ...DEFAULTS,
+        savedSearches: VALUES.data.savedSearches,
+        tagButtons: false,
+        hoverDelay: 250,
+      }),
+    );
+    expect(await screen.findByText(/^Imported 1 saved search/)).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Tampermonkey's values" })).toHaveValue(
+      "",
+    );
+  });
+
+  it("reads a file of them", async () => {
+    await shown();
+
+    pickFile("A file of Tampermonkey's values", JSON.stringify(VALUES), "values.json");
+
+    expect(await screen.findByText(/^Found 1 saved search/)).toBeInTheDocument();
+  });
+
+  it("says why it found nothing", async () => {
+    await shown();
+    const field = screen.getByRole("textbox", { name: "Tampermonkey's values" });
+
+    fireEvent.change(field, { target: { value: "savedSearches = []" } });
+    fireEvent.click(screen.getByRole("button", { name: "Read" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent("This is not JSON.");
+    expect(field).toHaveAttribute("aria-invalid", "true");
+  });
+});
+
 describe("the leave to run on Danbooru", () => {
   it("says nothing where Firefox gives it", async () => {
     await shown();
