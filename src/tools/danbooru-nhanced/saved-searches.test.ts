@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  copyName,
+  duplicated,
   edited,
   merged,
   nameSuggestions,
@@ -86,6 +88,40 @@ describe("managing the saved searches", () => {
       { name: "Lighthouses", query: "lighthouse" },
       LIST[2],
     ]);
+  });
+
+  it("names a copy after the search, numbered from 2 while the name is taken", () => {
+    expect(copyName(LIST, { name: "Cats", query: "two_cats" })).toBe("Cats - COPY");
+    const copied = [
+      ...LIST,
+      { name: "Cats - COPY", query: "two_cats" },
+      // A name is taken as it is kept, trimmed.
+      { name: " Cats - COPY 2 ", query: "two_cats" },
+      { name: "Cats - COPY 4", query: "two_cats" },
+    ];
+    expect(copyName(copied, { name: "Cats", query: "two_cats" })).toBe("Cats - COPY 3");
+  });
+
+  it("names the copy of a search without a name after its query", () => {
+    expect(copyName(LIST, { name: "", query: "lighthouse rating:g" })).toBe(
+      "lighthouse rating:g - COPY",
+    );
+  });
+
+  it("puts the copy right below the search, with its query", () => {
+    const copied = duplicated(LIST, 0);
+    expect(copied).toEqual([
+      LIST[0],
+      { name: "Cats - COPY", query: "two_cats" },
+      LIST[1],
+      LIST[2],
+    ]);
+    expect(duplicated(copied, 0)[1]).toEqual({
+      name: "Cats - COPY 2",
+      query: "two_cats",
+    });
+    // The copy keeps the rules of the list: its name is used once.
+    expect(refusalOf(copied, 1, { name: "Cats - COPY", query: "two_cats" })).toBeNull();
   });
 });
 

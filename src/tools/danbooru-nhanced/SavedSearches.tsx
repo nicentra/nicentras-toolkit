@@ -1,5 +1,13 @@
-import { Download, Trash2, Upload } from "lucide-react";
-import { type KeyboardEvent, useId, useState } from "react";
+import { Copy, Download, Plus, Trash2, Upload } from "lucide-react";
+import {
+  type FocusEvent,
+  type KeyboardEvent,
+  type RefObject,
+  useId,
+  useRef,
+  useState,
+} from "react";
+import { flushSync } from "react-dom";
 import {
   type Arranging,
   ArrangeHandle,
@@ -15,16 +23,19 @@ import { FieldReason } from "@/ui/field-reason";
 import { FilePick } from "@/ui/file-pick";
 import { Input } from "@/ui/input";
 import { SettingsGroup, SettingsRow } from "@/ui/section-card";
+import { Tip } from "@/ui/tip";
 import { cn } from "@/ui/utils";
-import { type Keyed, keyed, movedAmong } from "./arranged";
+import { type Keyed, keyed, movedAmong, newKey } from "./arranged";
 import { type How, ImportFound } from "./ImportFound";
 import {
+  duplicated,
   edited,
   merged,
   readSearchFile,
   refusalOf,
   SEARCH_FILE_NAME,
   searchFile,
+  trimmed,
 } from "./saved-searches";
 import { type SavedSearch, shownName } from "./settings";
 
@@ -33,10 +44,17 @@ export type Say = (tone: "ok" | "warn" | "danger", words: string) => void;
 
 type Row = Keyed<SavedSearch>;
 
+/** What a row just added holds before anything is typed in it. */
+const EMPTY: SavedSearch = { name: "", query: "" };
+
+/** What the row of a search that is new, and not kept yet, is called. */
+const NEW_SEARCH = "New saved search";
+
 /**
  * The saved searches, in the order of the bar's menu: each renamed and
- * edited where it stands, deleted after a question, and moved by its handle.
- * Below them, the user script's own file of them, imported and exported.
+ * edited where it stands, copied right below itself, deleted after a
+ * question, and moved by its handle; and a new one added at the end. Below
+ * them, the user script's own file of them, imported and exported.
  */
 export function SavedSearches({
   searches,
@@ -56,6 +74,12 @@ export function SavedSearches({
     setHad(searches);
     setRows(keyed(rows, searches));
   }
+  // The key of the row just added, which is kept once its query is given,
+  // and of the copy just made, whose name takes the focus.
+  const [fresh, setFresh] = useState<string | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+  const freshQuery = useRef<HTMLInputElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
   const [removing, setRemoving] = useState<Row | null>(null);
   const [file, setFile] = useState<{ name: string; searches: SavedSearch[] } | null>(
     null,
@@ -80,6 +104,33 @@ export function SavedSearches({
     onMove: (key, to) => write(movedAmong(rows, () => true, keys.indexOf(key), to)),
   });
   const handle = useHandleHelp();
+
+  // A row is added once: while one is there, its query takes the focus again.
+  function add() {
+    if (fresh) freshQuery.current?.focus();
+    else setFresh(newKey());
+  }
+
+  // The row just added goes, and nothing of it is kept. Where the owner let
+  // it go, the button that adds one takes the focus, once the row is gone:
+  // its field, left while it is still there, would keep what it holds.
+  function drop(refocus: boolean) {
+    if (!refocus) {
+      setFresh(null);
+      return;
+    }
+    flushSync(() => setFresh(null));
+    addButton.current?.focus();
+  }
+
+  function duplicate(row: Row, at: number) {
+    const next = keyed(rows, duplicated(list, at));
+    const copy = next[at + 1];
+    if (!copy) return;
+    write(next);
+    setCopied(copy.key);
+    say("ok", `Duplicated "${shownName(row.item)}" as "${copy.item.name}".`);
+  }
 
   function pick(picked: File) {
     picked.text().then(
@@ -123,15 +174,19 @@ export function SavedSearches({
     setTimeout(() => URL.revokeObjectURL(url), 60_000);
   }
 
+  // The row just added stands last, in the same list as the others, so that
+  // it stays the same row, with the focus where it is, once it is kept.
+  const shown = fresh ? [...rows, { key: fresh, item: EMPTY }] : rows;
+
   return (
     <SettingsGroup
       title="Saved searches"
       blurb="Those of the filter bar's menu, in its order. A name is given once; a search without one is called by its query."
     >
       <div>
-        {rows.length ? (
+        {shown.length ? (
           <ul aria-label="Saved searches" className="divide-y divide-line-soft">
-            {rows.map((row, at) => (
+            {shown.map((row, at) => (
               <SearchRow
                 key={row.key}
                 row={row}
@@ -139,28 +194,51 @@ export function SavedSearches({
                 list={list}
                 arranging={arranging}
                 handleHelp={handle.id}
-                onEdit={(search) => {
-                  const next = edited(list, at, search);
-                  write(
-                    rows.map((other, place) => ({
-                      ...other,
-                      item: next[place] ?? other.item,
-                    })),
-                  );
-                }}
-                onRemove={() => setRemoving(row)}
+                is={
+                  row.key === fresh
+                    ? {
+                        fresh: true,
+                        queryRef: freshQuery,
+                        onKeep: (search) => {
+                          write([...rows, { key: row.key, item: trimmed(search) }]);
+                          setFresh(null);
+                        },
+                        onDrop: drop,
+                      }
+                    : {
+                        fresh: false,
+                        copy: row.key === copied,
+                        onEdit: (search) => {
+                          const next = edited(list, at, search);
+                          write(
+                            rows.map((other, place) => ({
+                              ...other,
+                              item: next[place] ?? other.item,
+                            })),
+                          );
+                        },
+                        onDuplicate: () => duplicate(row, at),
+                        onRemove: () => setRemoving(row),
+                      }
+                }
               />
             ))}
           </ul>
         ) : (
           <p className="px-5 py-4 text-sm text-muted-foreground">
             No search is saved yet. Searches are saved on Danbooru, from the filter
-            bar's menu of saved searches ("Save current…").
+            bar's menu of saved searches ("Save current…"), or added here.
           </p>
         )}
         {handle.help}
         <LandingLine at={arranging.line} />
         <ArrangeSaid said={arranging.said} />
+        <div className="px-5 pt-1.5 pb-4">
+          <Button ref={addButton} variant="subtle" size="sm" onClick={add}>
+            <Plus />
+            Add a saved search
+          </Button>
+        </div>
       </div>
 
       <SettingsRow
@@ -227,10 +305,32 @@ export function SavedSearches({
   );
 }
 
+/** What a row is: a search that is kept, or one just added that is not yet. */
+type RowIs =
+  | {
+      fresh: false;
+      /** Whether it is the copy just made, whose name takes the focus. */
+      copy: boolean;
+      onEdit: (search: SavedSearch) => void;
+      onDuplicate: () => void;
+      onRemove: () => void;
+    }
+  | {
+      fresh: true;
+      /** Its query, which takes the focus as the row is added, and again. */
+      queryRef: RefObject<HTMLInputElement | null>;
+      onKeep: (search: SavedSearch) => void;
+      /** It goes; `refocus` where the owner let it go, by Escape or its button. */
+      onDrop: (refocus: boolean) => void;
+    };
+
 /**
  * A saved search: its handle, its name and its query, each changed where it
  * stands and kept as it is left (or on Enter) where the rules take it, and
- * its button that deletes it. Escape puts back what is kept.
+ * its buttons that copy it and delete it. Escape puts back what is kept.
+ *
+ * A row just added is kept the same way once its query is given, and goes
+ * again where it is left without one, or on Escape: nothing of it is kept.
  */
 function SearchRow({
   row,
@@ -238,16 +338,14 @@ function SearchRow({
   list,
   arranging,
   handleHelp,
-  onEdit,
-  onRemove,
+  is,
 }: {
   row: Row;
   at: number;
   list: readonly SavedSearch[];
   arranging: Arranging<string>;
   handleHelp: string;
-  onEdit: (search: SavedSearch) => void;
-  onRemove: () => void;
+  is: RowIs;
 }) {
   const reasonId = useId();
   const { key, item: search } = row;
@@ -262,69 +360,137 @@ function SearchRow({
     setQuery(search.query);
   }
 
-  const commit = () => {
-    if (name === search.name && query === search.query) {
+  // `asked` on Enter: a row just added says nothing of its query, while that
+  // is still to be typed, as the focus goes from one of its fields to another.
+  const commit = (asked: boolean) => {
+    const waiting = is.fresh
+      ? !asked && !query.trim()
+      : name === search.name && query === search.query;
+    if (waiting) {
       setRefusal(null);
       return;
     }
     const refused = refusalOf(list, at, { name, query });
     setRefusal(refused);
-    if (!refused) onEdit({ name, query });
+    if (refused) return;
+    if (is.fresh) is.onKeep({ name, query });
+    else is.onEdit({ name, query });
   };
   const keys = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Enter") {
       event.preventDefault();
-      commit();
+      commit(true);
     } else if (event.key === "Escape") {
       event.preventDefault();
+      if (is.fresh) {
+        is.onDrop(true);
+        return;
+      }
       setName(search.name);
       setQuery(search.query);
       setRefusal(null);
     }
   };
-  const shown = shownName(search);
+  // A row just added that the focus leaves without a query goes again. Where
+  // the focus went to nothing, the owner clicked beside the fields, or turned
+  // to another tab or window, which keeps the focus here for their return.
+  const left = (event: FocusEvent<HTMLLIElement>) => {
+    if (!is.fresh || query.trim()) return;
+    const item = event.currentTarget;
+    const to = event.relatedTarget;
+    if (to instanceof Node && item.contains(to)) return;
+    if (to) is.onDrop(false);
+    else
+      setTimeout(() => {
+        if (!item.contains(document.activeElement)) is.onDrop(false);
+      });
+  };
+  const shown = is.fresh ? NEW_SEARCH : shownName(search);
   // Of a refusal, the query is the one at fault where it is empty, and else the name.
   const queryRefused = refusal !== null && !query.trim();
   const field = {
     size: "sm" as const,
     spellCheck: false,
-    onBlur: commit,
+    onBlur: () => commit(false),
     onKeyDown: keys,
     "aria-describedby": refusal ? reasonId : undefined,
   };
 
   return (
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- it hears the focus leave its own fields and buttons, and is no control
     <li
-      ref={arranging.itemRef(key)}
+      ref={is.fresh ? undefined : arranging.itemRef(key)}
       style={arranging.itemStyle(key)}
       aria-label={shown}
+      onBlur={left}
       className={cn(
         "relative grid grid-cols-[auto_minmax(0,1fr)_minmax(0,2fr)_auto] items-center gap-x-2 gap-y-1.5 px-5 py-2.5",
         arranging.lifted === key && "rounded-xl bg-popover shadow-float-lg",
       )}
     >
-      <ArrangeHandle
-        label={shown}
-        describedBy={handleHelp}
-        {...arranging.handleProps(key)}
-      />
+      {is.fresh ? (
+        // Not kept, it is not moved yet: room for the handle it gets then.
+        <span aria-hidden className="size-6" />
+      ) : (
+        <ArrangeHandle
+          label={shown}
+          describedBy={handleHelp}
+          {...arranging.handleProps(key)}
+        />
+      )}
       <Input
         {...field}
         aria-label="Name"
-        placeholder={search.query}
+        placeholder={search.query || "Name"}
         value={name}
         onChange={(event) => setName(event.target.value)}
         aria-invalid={(refusal !== null && !queryRefused) || undefined}
+        // oxlint-disable-next-line jsx-a11y/no-autofocus -- the copy just made, which is renamed next
+        autoFocus={!is.fresh && is.copy}
       />
       <Input
         {...field}
+        ref={is.fresh ? is.queryRef : undefined}
         aria-label="Query"
+        placeholder="Query"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
         aria-invalid={queryRefused || undefined}
         className="font-mono"
+        // oxlint-disable-next-line jsx-a11y/no-autofocus -- the row just added, whose query is typed next
+        autoFocus={is.fresh}
       />
-      <RemoveButton label={`Delete ${shown}`} tip="Delete" onClick={onRemove} />
+      <div className="flex gap-1">
+        {is.fresh ? (
+          <>
+            <span aria-hidden className="size-8" />
+            <RemoveButton
+              quiet
+              label="Discard the new saved search"
+              tip="Discard"
+              onClick={() => is.onDrop(true)}
+            />
+          </>
+        ) : (
+          <>
+            <Tip label="Duplicate">
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={`Duplicate ${shown}`}
+                onClick={is.onDuplicate}
+              >
+                <Copy />
+              </Button>
+            </Tip>
+            <RemoveButton
+              label={`Delete ${shown}`}
+              tip="Delete"
+              onClick={is.onRemove}
+            />
+          </>
+        )}
+      </div>
       <FieldReason id={reasonId} size="sm" className="col-start-2 col-end-4">
         {refusal}
       </FieldReason>
