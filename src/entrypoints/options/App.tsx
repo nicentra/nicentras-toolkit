@@ -6,7 +6,7 @@ import { MediaToolkitOptions } from "../../tools/media-toolkit/Options";
 export function App() {
   const { name, version } = browser.runtime.getManifest();
   return (
-    <main className="mx-auto max-w-3xl px-6 pt-10 pb-16">
+    <main className="mx-auto max-w-5xl px-6 pt-10 pb-16">
       <PageHeader name={name} version={version} />
       <div className="space-y-9">
         <MediaToolkitOptions />

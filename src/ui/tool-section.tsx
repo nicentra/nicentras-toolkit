@@ -1,16 +1,21 @@
 import type { LucideIcon } from "lucide-react";
 import type { ComponentProps, CSSProperties, ReactNode } from "react";
+import { SECTION_CARD } from "@/ui/section-card";
 import { cn } from "@/ui/utils";
 
 /**
  * A tool's section of the options page, or its block of the popup
- * (`compact`): the tool's name as its heading, headed as a section of the
- * app's Settings page is, and a panel of its parts below it.
+ * (`compact`): headed as a section of the app's Settings page is, with the
+ * tool's icon, its name and what it is about, and below it one card, as a
+ * section of that page is drawn on (`SECTION_CARD`). On the options page the
+ * card holds the tool's groups and rows (`SettingsGroup`, `SettingsRow`); in
+ * the popup, which the app has nothing like, its parts (`ToolPart`), smaller.
  */
 export function ToolSection({
   id,
   icon: Icon,
   title,
+  blurb,
   compact = false,
   index = 0,
   children,
@@ -19,6 +24,8 @@ export function ToolSection({
   id: string;
   icon: LucideIcon;
   title: string;
+  /** What the tool is about, under its name. */
+  blurb?: ReactNode;
   compact?: boolean;
   /** Its place among the page's sections, for their staggered entrance. */
   index?: number;
@@ -42,50 +49,46 @@ export function ToolSection({
       >
         <span
           className={cn(
-            "grid shrink-0 place-items-center border border-white/10 bg-white/[0.04] text-brand shadow-float",
+            "grid shrink-0 place-items-center border border-line bg-tint-1 text-brand shadow-float",
             compact ? "size-7 rounded-lg" : "size-10 rounded-xl",
           )}
         >
           <Icon className={compact ? "size-3.5" : "size-[1.15rem]"} />
         </span>
-        <h2
-          id={id}
-          className={cn(
-            "font-semibold tracking-tight text-foreground",
-            compact ? "text-sm" : "text-lg",
-          )}
-        >
-          {title}
-        </h2>
+        <div className="min-w-0">
+          <h2
+            id={id}
+            className={cn(
+              "font-semibold tracking-tight text-foreground",
+              compact ? "text-sm" : "text-lg",
+            )}
+          >
+            {title}
+          </h2>
+          {blurb && <p className="text-sm text-muted-foreground">{blurb}</p>}
+        </div>
       </header>
-      <div className="surface overflow-hidden rounded-2xl">{children}</div>
+      <div className={SECTION_CARD}>{children}</div>
     </section>
   );
 }
 
 /**
- * One part of a tool's panel, with a hairline above it but for the first. A
- * part with nothing in it takes no room and draws no line, so that a live
- * region can be one before anything is said in it.
+ * A part of a tool's card that is no group of rows: each of the popup's
+ * parts, and on the options page a part that holds a problem, or what is
+ * said as it comes (a live region).
+ *
+ * A part with nothing in it takes no room and adds no hairline, so that a
+ * live region can be one before anything is said in it: it is pulled up over
+ * the hairline above it, and as the card's last part it takes that line past
+ * the card's edge, which hides it. (A rule on the part above, by `:has()`,
+ * was kept by Firefox after a group came between the two.)
  */
 export function ToolPart({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
       className={cn(
-        "space-y-3 border-t border-white/[0.07] px-(--part-x) py-(--part-y) first:border-t-0 empty:border-t-0 empty:p-0",
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
-/** The heading of a list within a part, as the app's Settings page heads one. */
-export function PartHeading({ className, ...props }: ComponentProps<"h3">) {
-  return (
-    <h3
-      className={cn(
-        "text-[0.7rem] font-medium tracking-wider text-muted-foreground uppercase",
+        "space-y-3 px-(--part-x) py-(--part-y) empty:-mt-px empty:p-0",
         className,
       )}
       {...props}
