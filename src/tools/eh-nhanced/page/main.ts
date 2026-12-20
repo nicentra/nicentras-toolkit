@@ -1,0 +1,109 @@
+// The tool in E-Hentai's and ExHentai's pages, which its content script
+// starts. Where the page has the site's search (`#f_search` in a form): the
+// submit hook, the "Query Builder" button and the gear that opens the tool's
+// settings. On a gallery's torrents page, the gear alone (#48 adds the
+// torrents' buttons). Anywhere else, nothing.
+import { Settings as Gear } from "lucide";
+import { h } from "@/page/h";
+import { counted } from "../lists";
+import { ask } from "../messages";
+import { buildQuery, parseQuery } from "../query";
+import { TORRENTS_PAGE } from "../site";
+import { openQueryBuilder } from "./builder";
+import { type Kept, readKept } from "./kept";
+import { icon, say, siteButton } from "./parts";
+
+export async function start(): Promise<void> {
+  if (location.pathname === TORRENTS_PAGE) {
+    document.documentElement.classList.add("nexh-ui");
+    installGear();
+    return;
+  }
+  const field = document.getElementById("f_search");
+  const form = field instanceof HTMLInputElement ? field.form : null;
+  if (!(field instanceof HTMLInputElement) || !form) return;
+
+  const kept = await readKept();
+  document.documentElement.classList.add("nexh-ui");
+  installSubmitHook(form, field, kept);
+  installBuilderButton(form, field, kept);
+  installGear();
+}
+
+/**
+ * Rewrite the search in its canonical form, in the script's order, as it is
+ * submitted, and count its tags. It runs after the site's `search_presubmit`
+ * (the onclick of its Search button), which disables an empty field so that
+ * the address has no empty search, and before the browser reads the form.
+ * Paging links are links, which submit nothing and count nothing.
+ */
+export function installSubmitHook(
+  form: HTMLFormElement,
+  field: HTMLInputElement,
+  kept: Kept,
+): void {
+  form.addEventListener("submit", () => {
+    const original = field.value;
+    if (!original.trim()) return;
+    field.removeAttribute("disabled");
+    const state = parseQuery(original);
+    // Written now, before the page is left: the storage is asked within this call.
+    kept.keep({ counts: counted(kept.now.counts, state) }).catch(() => undefined);
+    const rebuilt = buildQuery(state);
+    if (rebuilt && rebuilt !== original) field.value = rebuilt;
+  });
+}
+
+/** "Query Builder", in the site's look, left of the site's Search button. */
+function installBuilderButton(
+  form: HTMLFormElement,
+  field: HTMLInputElement,
+  kept: Kept,
+): void {
+  const search = form.querySelector('input[type="submit"]');
+  if (!search || document.getElementById("nexh_qb_btn")) return;
+  search.before(
+    siteButton(
+      "Query Builder",
+      () =>
+        openQueryBuilder({
+          field,
+          form,
+          kept,
+          suggest: (text) => ask("suggest", { text }),
+        }),
+      "nexh_qb_btn",
+    ),
+  );
+}
+
+/**
+ * The gear at the bottom right of the page, in the page's colours, which
+ * opens the tool's section of the options page through the background
+ * script: a content script cannot open it.
+ */
+function installGear(): void {
+  if (document.getElementById("nexh_gear")) return;
+  const cs = getComputedStyle(document.body);
+  const gear = h(
+    "button",
+    {
+      type: "button",
+      id: "nexh_gear",
+      title: "EH nHanced settings",
+      "aria-label": "EH nHanced settings",
+      on: {
+        click: () => {
+          ask("openOptions").catch(() =>
+            say("The extension's options could not be opened.", "error"),
+          );
+        },
+      },
+    },
+    icon(Gear),
+  );
+  gear.style.background = cs.backgroundColor;
+  gear.style.color = cs.color;
+  gear.style.borderColor = cs.color;
+  document.body.append(gear);
+}

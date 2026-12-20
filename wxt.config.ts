@@ -25,14 +25,22 @@ export default defineConfig({
     // permission; it adds no line to the note at install, and it turns
     // container tabs on.
     //
-    // Danbooru nHanced asks for nothing here: its content script names its
-    // site in its own `matches` (`entrypoints/danbooru-nhanced.content.ts`),
-    // which Firefox asks the owner for when the extension is installed or
-    // updated to a version that first has it.
+    // Danbooru nHanced and EH nHanced ask for nothing here: each content
+    // script names its sites in its own `matches`
+    // (`entrypoints/<tool>.content.ts`), which Firefox asks the owner for
+    // when the extension is installed or updated to a version that first has
+    // them.
     permissions: ["storage", "cookies", "scripting", "contextualIdentities"],
-    // Media Toolkit: the app is called on this machine only (`address.ts`).
-    // With these, the browser hands its answers over without CORS.
-    host_permissions: ["http://127.0.0.1/*", "http://localhost/*", "http://[::1]/*"],
+    host_permissions: [
+      // Media Toolkit: the app is called on this machine only (`address.ts`).
+      // With these, the browser hands its answers over without CORS.
+      "http://127.0.0.1/*",
+      "http://localhost/*",
+      "http://[::1]/*",
+      // EH nHanced: the site's API, which the background script asks for the
+      // artists it suggests as the owner types one (`eh-nhanced/messages.ts`).
+      "https://api.e-hentai.org/*",
+    ],
     // Media Toolkit: leave to read a site is asked for that site, from a click
     // on the options page, never for every site at install.
     optional_host_permissions: ["*://*/*"],
@@ -49,12 +57,20 @@ export default defineConfig({
         // The first version in which Firefox, on Android too, reads
         // `data_collection_permissions`.
         strict_min_version: "142.0",
-        // Media Toolkit sends a site's session (its cookies, the browser's
-        // user agent, values of the page's storage) to the app. The app is on
-        // this machine, but Mozilla counts as transmission whatever is
-        // "handled outside the add-on or the local browser", and a session is
-        // authentication information. Nothing else is collected.
-        data_collection_permissions: { required: ["authenticationInfo"] },
+        // Mozilla counts as transmission whatever is "handled outside the
+        // add-on or the local browser", and names no exception for the site
+        // the owner is on.
+        // - Media Toolkit sends a site's session (its cookies, the browser's
+        //   user agent, values of the page's storage) to the app. The app is
+        //   on this machine, but a session is authentication information.
+        // - EH nHanced sends what is typed into the query builder's artist
+        //   field to the site's API, for the tags it suggests: a search term,
+        //   entered to search the site's tags, sent to the site that is
+        //   searched, as its own page sends it.
+        // Nothing else is collected.
+        data_collection_permissions: {
+          required: ["authenticationInfo", "searchTerms"],
+        },
       },
     },
   },
