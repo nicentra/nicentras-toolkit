@@ -1,0 +1,76 @@
+// How a tool's parts in a site's page are built: an element from its
+// attributes, its properties and its children (`h`), which never writes HTML
+// from a string, and lucide's icons as elements. What a tool's own classes
+// are on (its icon's, its buttons') is the tool's: each passes its class.
+import { createElement, type IconNode } from "lucide";
+
+type Events = {
+  [K in keyof HTMLElementEventMap]?: (event: HTMLElementEventMap[K]) => void;
+};
+
+/** What an element is made with. */
+export type Props = {
+  class?: string;
+  /** Its text, in place of children. */
+  text?: string;
+  dataset?: Record<string, string>;
+  /** What it listens for, by the event's name. */
+  on?: Events;
+  // Set as the element's properties, not as attributes.
+  value?: string;
+  checked?: boolean;
+  disabled?: boolean;
+  hidden?: boolean;
+  // Attributes: one that is undefined is left out.
+  id?: string;
+  type?: string;
+  title?: string;
+  role?: string;
+  href?: string;
+  placeholder?: string;
+  [aria: `aria-${string}`]: string | undefined;
+};
+
+export type Child = Node | string | null | undefined | false;
+
+/** An element: `h("button", { type: "button", on: { click } }, [icon(X), "Close"])`. */
+export function h<K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  props: Props = {},
+  children: Child | readonly Child[] = [],
+): HTMLElementTagNameMap[K] {
+  const element = document.createElement(tag);
+  const { class: className, text, dataset, on, ...rest } = props;
+  const { value, checked, disabled, hidden, ...attributes } = rest;
+  if (className !== undefined) element.className = className;
+  if (text !== undefined) element.textContent = text;
+  if (dataset) Object.assign(element.dataset, dataset);
+  for (const [name, listener] of Object.entries(on ?? {}))
+    element.addEventListener(name, listener as EventListener);
+  for (const [name, property] of Object.entries({ value, checked, disabled, hidden }))
+    if (property !== undefined) Object.assign(element, { [name]: property });
+  for (const [name, attribute] of Object.entries(attributes))
+    if (attribute !== undefined) element.setAttribute(name, attribute);
+  for (const child of ([] as Child[]).concat(children)) {
+    if (child === null || child === undefined || child === false) continue;
+    element.append(child);
+  }
+  return element;
+}
+
+/**
+ * An icon of lucide's, with the tool's class for it (`dbx-icon`), which
+ * sizes it to the text it stands in. It says nothing to a screen reader.
+ */
+export function iconElement(node: IconNode, className: string): SVGElement {
+  return createElement(node, { class: className, "aria-hidden": "true" });
+}
+
+/** `fn`, called once `wait` ms have passed since it was last asked for. */
+export function debounce<A extends unknown[]>(fn: (...args: A) => void, wait: number) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return (...args: A) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => fn(...args), wait);
+  };
+}

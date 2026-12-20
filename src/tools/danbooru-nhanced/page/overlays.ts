@@ -2,6 +2,7 @@
 // panel under a control of the bar (`popover`), a dialog (`openDialog`) and a
 // toast (`toast`).
 import { X } from "lucide";
+import { openModal } from "@/page/dialog";
 import { type Child, h, iconButton } from "./h";
 
 /** The one menu or panel that is open under a control of the bar. */
@@ -104,8 +105,9 @@ export type OpenDialog = {
 };
 
 /**
- * Open a modal `<dialog>`. `onRequestClose` may answer false to keep it open.
- * Danbooru's own shortcuts hear none of the keys typed in it.
+ * Open a modal `<dialog>` (`openModal` of `src/page/dialog.ts`) in the tool's
+ * look. `onRequestClose` may answer false to keep it open. Danbooru's own
+ * shortcuts hear none of the keys typed in it.
  */
 export function openDialog({
   title,
@@ -124,31 +126,22 @@ export function openDialog({
 }): OpenDialog {
   popover.close();
   const requestClose = () => {
-    if (!onRequestClose || onRequestClose()) dialog.close();
+    if (!onRequestClose || onRequestClose()) modal.close();
   };
-  const dialog = h("dialog", { class: `dbx-dialog ${className}`.trim() }, [
-    h("div", { class: "dbx-dialog-title" }, [
-      h("span", { text: title }),
-      iconButton(X, "Close", requestClose),
-    ]),
-    h("div", { class: "dbx-dialog-body" }, body),
-    footer ? h("div", { class: "dbx-dialog-footer" }, footer) : null,
-  ]);
-  dialog.addEventListener("cancel", (event) => {
-    event.preventDefault();
-    requestClose();
+  const modal = openModal({
+    className: `dbx-dialog ${className}`.trim(),
+    children: [
+      h("div", { class: "dbx-dialog-title" }, [
+        h("span", { text: title }),
+        iconButton(X, "Close", requestClose),
+      ]),
+      h("div", { class: "dbx-dialog-body" }, body),
+      footer ? h("div", { class: "dbx-dialog-footer" }, footer) : null,
+    ],
+    onRequestClose: requestClose,
+    onClose,
   });
-  dialog.addEventListener("close", () => {
-    dialog.remove();
-    onClose?.();
-  });
-  dialog.addEventListener("mousedown", (event) => {
-    if (event.target === dialog) requestClose();
-  });
-  dialog.addEventListener("keydown", (event) => event.stopPropagation());
-  document.body.append(dialog);
-  dialog.showModal();
-  return { dialog, close: () => dialog.close(), requestClose };
+  return { dialog: modal.dialog, close: modal.close, requestClose };
 }
 
 /**
