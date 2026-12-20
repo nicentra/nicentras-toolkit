@@ -38,7 +38,7 @@ Every command is a script in `package.json`, run as `pnpm run <script>`.
 | Pack the build, and its sources, into zip files in `.output`                           | `pnpm run zip`           |
 | Have Mozilla sign the build (a release does it; needs the credentials, see "Releases") | `pnpm run sign`          |
 | Name the signed build and write the update manifest of a release                       | `pnpm run release:files` |
-| Lint and check the formatting (Biome)                                                  | `pnpm run lint`          |
+| Lint and check the formatting (Oxlint, Oxfmt)                                          | `pnpm run lint`          |
 | Format, and apply the safe fixes                                                       | `pnpm run fmt`           |
 | TypeScript types                                                                       | `pnpm run typecheck`     |
 | Unit tests (`pnpm run test:watch` keeps them running)                                  | `pnpm run test`          |

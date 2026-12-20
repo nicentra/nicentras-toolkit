@@ -16,7 +16,7 @@ export function PageHeader({
 }) {
   return (
     <header
-      className={cn("flex items-center", compact ? "mb-3 gap-3" : "rise mb-8 gap-4")}
+      className={cn("flex items-center", compact ? "mb-3 gap-3" : "mb-8 rise gap-4")}
     >
       <img
         src="/icon.svg"

@@ -19,7 +19,6 @@ function Label({
 }) {
   return (
     // oxlint-disable-next-line jsx-a11y/label-has-associated-control -- generic wrapper; callers pass htmlFor or nest the control
-    // biome-ignore lint/a11y/noLabelWithoutControl: generic wrapper; callers pass htmlFor or nest the control
     <label
       data-slot="label"
       className={cn(

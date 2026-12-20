@@ -94,7 +94,6 @@ export function SettingsRow({
   const said = (typeof help === "string" ? [help] : (help ?? [])).filter(Boolean);
   return (
     // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a fieldset would need a legend around the badges and buttons
-    // biome-ignore lint/a11y/useSemanticElements: a fieldset would need a legend around the badges and buttons
     <div role="group" aria-labelledby={labelId}>
       <div className={ROW}>
         <div className="min-w-0">

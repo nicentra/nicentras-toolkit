@@ -79,7 +79,7 @@ export function browserTabs({
     return { id: OWN_TAB, url: shown?.url, status: shown?.status } as Browser.tabs.Tab;
   });
   const remove = vi.spyOn(promised.tabs, "remove").mockImplementation(async (id) => {
-    if (id !== OWN_TAB || !ownOpen) throw new Error(`Invalid tab ID: ${id}`);
+    if (id !== OWN_TAB || !ownOpen) throw new Error(`Invalid tab ID: ${String(id)}`);
     ownOpen = false;
   });
   const executeScript = vi

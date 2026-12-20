@@ -803,8 +803,8 @@ describe("A sending that takes a while", () => {
  */
 function holdAnswers(method: string) {
   const app = globalThis.fetch;
-  const asked = Promise.withResolvers<void>();
-  const held = Promise.withResolvers<void>();
+  const asked: PromiseWithResolvers<void> = Promise.withResolvers();
+  const held: PromiseWithResolvers<void> = Promise.withResolvers();
   vi.stubGlobal("fetch", async (input: URL | string, init: RequestInit = {}) => {
     if ((init.method ?? "GET") === method) {
       asked.resolve();

@@ -40,10 +40,7 @@ export async function connect(
   address: string,
   token: string,
 ): Promise<void> {
-  const status = await driver.wait(
-    until.elementLocated(By.css("[role=status]")),
-    10_000,
-  );
+  const status = await driver.wait(until.elementLocated(By.css("output")), 10_000);
   // The page fills both fields in from what the extension keeps, and says how
   // it stands only once it has: what is typed before that is written over.
   await driver.wait(
@@ -66,10 +63,7 @@ export async function connect(
  * is opened with a token kept.
  */
 export async function connected(driver: WebDriver, address: string): Promise<void> {
-  const status = await driver.wait(
-    until.elementLocated(By.css("[role=status]")),
-    10_000,
-  );
+  const status = await driver.wait(until.elementLocated(By.css("output")), 10_000);
   await driver.wait(
     until.elementTextIs(status, `Connected to Media Toolkit at ${address}.`),
     10_000,

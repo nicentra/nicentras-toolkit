@@ -301,7 +301,7 @@ export function MediaToolkitOptions() {
             />
           </SettingsRow>
           <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-4">
-            <Standing role="status" tone={standing.tone} className="min-w-0 flex-1">
+            <Standing as="output" tone={standing.tone} className="min-w-0 flex-1">
               {standing.words}
             </Standing>
             <Button type="submit">

@@ -7,9 +7,9 @@
    What is the app's and left out:
    - its `dark` variant (both are dark only) and its `short` one (for its
      sidebar);
-   - `tw-animate-css` and shadcn's `tailwind.css`, so that a select's list
-     opens and closes without its fade and its zoom: the copies keep their
-     classes, which draw nothing here;
+   - of shadcn's `tailwind.css`, which it imports, all but its variants
+     (below): the accordion's keyframes, `no-scrollbar`, the scroll fades
+     and the shimmer;
    - the colours of its charts, its sidebar and its viewer;
    - the shadows, images, masks and animations of what the extension has
      none of (`glow`, `lit-edge`, `lit-tile`, `stage`, `dim-around`,
@@ -24,8 +24,74 @@
    puts on its body: the popup is as tall as what it holds. */
 
 @import "tailwindcss";
+@import "tw-animate-css";
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/geist-mono";
+
+/* The variants of shadcn's `tailwind.css` (shadcn 4.23.0), which the app's
+   `index.css` imports where the imports above are, word for word: all nine,
+   those no class uses yet too. Oxfmt sorts a class by its variant, so a copy
+   of the app's keeps the app's order only where every variant it uses is the
+   app's. */
+@custom-variant data-open {
+  &:where([data-state="open"]),
+  &:where([data-open]:not([data-open="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-closed {
+  &:where([data-state="closed"]),
+  &:where([data-closed]:not([data-closed="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-checked {
+  &:where([data-state="checked"]),
+  &:where([data-checked]:not([data-checked="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-unchecked {
+  &:where([data-state="unchecked"]),
+  &:where([data-unchecked]:not([data-unchecked="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-selected {
+  &:where([data-selected="true"]) {
+    @slot;
+  }
+}
+
+@custom-variant data-disabled {
+  &:where([data-disabled="true"]),
+  &:where([data-disabled]:not([data-disabled="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-active {
+  &:where([data-state="active"]),
+  &:where([data-active]:not([data-active="false"])) {
+    @slot;
+  }
+}
+
+@custom-variant data-horizontal {
+  &:where([data-orientation="horizontal"]) {
+    @slot;
+  }
+}
+
+@custom-variant data-vertical {
+  &:where([data-orientation="vertical"]) {
+    @slot;
+  }
+}
 
 @theme {
   --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
@@ -258,10 +324,8 @@
   *,
   *::before,
   *::after {
-    /* biome-ignore-start lint/complexity/noImportantStyles: see above */
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
-    /* biome-ignore-end lint/complexity/noImportantStyles: see above */
   }
 }
