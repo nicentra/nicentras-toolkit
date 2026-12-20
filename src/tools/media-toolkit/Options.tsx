@@ -3,6 +3,7 @@ import { type FormEvent, useCallback, useEffect, useId, useState } from "react";
 import { browser } from "wxt/browser";
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
+import { FieldReason } from "@/ui/field-reason";
 import { Input } from "@/ui/input";
 import { SettingsGroup, SettingsRow } from "@/ui/section-card";
 import {
@@ -360,6 +361,7 @@ export function MediaToolkitOptions() {
                 placeholder="example.com"
                 onChange={(event) => setTyped(event.target.value)}
                 spellCheck={false}
+                aria-describedby={typedNote ? `${ids}-another-reason` : undefined}
                 className={cn("min-w-0 flex-1 basis-40", MONO)}
               />
               <Button type="submit" variant="subtle" disabled={sending}>
@@ -367,11 +369,9 @@ export function MediaToolkitOptions() {
                 Send this site
               </Button>
             </form>
-            {typedNote && (
-              <Standing role="alert" tone="danger">
-                {typedNote}
-              </Standing>
-            )}
+            <FieldReason id={`${ids}-another-reason`} size="sm">
+              {typedNote}
+            </FieldReason>
           </SettingsRow>
         </SettingsGroup>
       )}

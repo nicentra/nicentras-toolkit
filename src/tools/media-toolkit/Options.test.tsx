@@ -84,6 +84,25 @@ it("takes no address that is not on this machine, and asks nothing of it", async
   expect(sendMessage).not.toHaveBeenCalled();
 });
 
+it("says under the field why what was typed is no site, and sends nothing", async () => {
+  await settings.token.setValue("the token of the test");
+  const sendMessage = background([onlyfans]);
+  render(<MediaToolkitOptions />);
+  const field = await screen.findByRole("textbox", { name: "Another site" });
+
+  fireEvent.change(field, { target: { value: "not a site" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send this site" }));
+
+  const reason = await screen.findByRole("alert");
+  expect(reason).toHaveTextContent(
+    '"not a site" is no site: type a host name, such as example.com.',
+  );
+  expect(field).toHaveAccessibleDescription(reason.textContent ?? "");
+  expect(sendMessage).not.toHaveBeenCalledWith(
+    expect.objectContaining({ ask: "send" }),
+  );
+});
+
 describe("Check", () => {
   const AT = Date.UTC(2026, 11, 4, 9, 30);
   const sent: SiteStanding = { ...onlyfans, saved: 1796378400, leave: true };
