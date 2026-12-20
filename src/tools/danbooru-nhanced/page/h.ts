@@ -27,6 +27,10 @@ export type Props = {
   title?: string;
   role?: string;
   href?: string;
+  target?: string;
+  rel?: string;
+  alt?: string;
+  tabindex?: string;
   placeholder?: string;
   [aria: `aria-${string}`]: string | undefined;
 };
