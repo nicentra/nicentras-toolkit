@@ -180,6 +180,38 @@ describe("favouriting and voting", () => {
     ]);
   });
 
+  it("keeps a vote made while a favourite's counts are read again", async () => {
+    showDanbooru(postsPage());
+    const { api: site } = stubDanbooru();
+    // The vote reaches the site only once it has answered the reading again
+    // that the favourite asked for, which knows nothing of the vote.
+    const { promise: held, resolve: send } = Promise.withResolvers<undefined>();
+    const ask = vi.fn<Ask>(async (path, options) => {
+      if (path.endsWith("/votes.json")) await held;
+      return api(path, options);
+    });
+    const store = createPostStore({ user: OWNER, ask });
+    await store.ensure([1001]);
+
+    const favourited = store.toggleFavorite(1001);
+    const voted = store.vote(1001, 1);
+    await favourited;
+    await vi.waitFor(() =>
+      expect(ask).toHaveBeenCalledWith("/posts/1001.json", expect.anything()),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    send(undefined);
+    await voted;
+
+    expect(site.votes.get(1001)).toBe(1);
+    expect(store.votes.get(1001)).toBe(1);
+    expect(store.posts.get(1001)).toMatchObject({
+      score: 4,
+      up_score: 4,
+      fav_count: 3,
+    });
+  });
+
   it("takes a vote back where the site refused it", async () => {
     const { store } = await opened();
     stubDanbooru({

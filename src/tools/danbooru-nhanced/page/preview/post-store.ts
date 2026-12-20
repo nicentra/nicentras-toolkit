@@ -113,9 +113,32 @@ export function createPostStore({
     store.onChange?.();
   }
 
+  // The writes of each post made here: how many are under way, and how
+  // many were begun or done. A post's counts read again are passed over
+  // where a write was under way as they came, or was begun or done since
+  // they were asked: the site may have answered before it took the write.
+  const writes = new Map<number, { under: number; made: number }>();
+  const writesOf = (id: number) => {
+    let of = writes.get(id);
+    if (!of) writes.set(id, (of = { under: 0, made: 0 }));
+    return of;
+  };
+  async function write(id: number, request: () => Promise<unknown>) {
+    const of = writesOf(id);
+    of.under += 1;
+    of.made += 1;
+    try {
+      await request();
+    } finally {
+      of.under -= 1;
+      of.made += 1;
+    }
+  }
+
   // A post's counts and the account's vote, which the site may change by
   // itself (an account that upvotes what it favourites).
   async function refresh(id: number) {
+    const asked = writesOf(id).made;
     const [post, votes] = await Promise.all([
       ask(`/posts/${id}.json`, { params: { only: POST_FIELDS } }),
       ask("/post_votes.json", {
@@ -127,6 +150,8 @@ export function createPostStore({
         },
       }),
     ]);
+    const now = writesOf(id);
+    if (now.under > 0 || now.made !== asked) return;
     const read = readPost(post);
     if (read) store.posts.set(id, read);
     const [vote] = listOf(votes);
@@ -144,8 +169,11 @@ export function createPostStore({
     };
     apply(!wasFavorite);
     try {
-      if (wasFavorite) await ask(`/favorites/${id}.json`, { method: "DELETE" });
-      else await ask("/favorites.json", { method: "POST", params: { post_id: id } });
+      await write(id, () =>
+        wasFavorite
+          ? ask(`/favorites/${id}.json`, { method: "DELETE" })
+          : ask("/favorites.json", { method: "POST", params: { post_id: id } }),
+      );
     } catch (error) {
       apply(wasFavorite);
       throw error;
@@ -166,12 +194,11 @@ export function createPostStore({
     };
     apply(previous, next);
     try {
-      if (next === 0) await ask(`/posts/${id}/votes.json`, { method: "DELETE" });
-      else
-        await ask(`/posts/${id}/votes.json`, {
-          method: "POST",
-          params: { score: next },
-        });
+      await write(id, () =>
+        next === 0
+          ? ask(`/posts/${id}/votes.json`, { method: "DELETE" })
+          : ask(`/posts/${id}/votes.json`, { method: "POST", params: { score: next } }),
+      );
     } catch (error) {
       apply(next, previous);
       throw error;
