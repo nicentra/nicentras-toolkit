@@ -43,7 +43,7 @@ export function MediaToolkitPopup() {
           words: "The extension's background script did not answer.",
         }),
     );
-    settings.lastSent.getValue().then(setLastSent);
+    void settings.lastSent.getValue().then(setLastSent);
     askUnfinished();
     return settings.lastSent.watch(setLastSent);
   }, [askUnfinished]);
@@ -67,7 +67,7 @@ export function MediaToolkitPopup() {
       compact
     >
       <ToolPart>
-        <Standing role="status" tone={standing.tone}>
+        <Standing as="output" tone={standing.tone}>
           {standing.words}
         </Standing>
         <p className="text-[0.78rem] text-muted-foreground">

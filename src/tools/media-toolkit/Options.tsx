@@ -279,7 +279,7 @@ export function MediaToolkitOptions() {
             <Plug />
             Connect
           </Button>
-          <Standing role="status" tone={standing.tone} className="sm:col-span-3">
+          <Standing as="output" tone={standing.tone} className="sm:col-span-3">
             {standing.words}
           </Standing>
         </form>
@@ -411,7 +411,7 @@ function SiteList({
   onChoose: (site: string, store: string) => void;
 }) {
   return (
-    <ul className="divide-y divide-white/[0.04]">
+    <ul className="divide-y divide-white/4">
       {sites.map((site) => {
         const busy = checking.includes(site.site);
         const answer = answers[site.site];

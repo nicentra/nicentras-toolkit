@@ -45,10 +45,7 @@ it("sends a site's session to the app from the options page", async () => {
 
   await driver.switchTo().newWindow("tab");
   await driver.get(toolkit.page("options.html"));
-  const status = await driver.wait(
-    until.elementLocated(By.css("[role=status]")),
-    10_000,
-  );
+  const status = await driver.wait(until.elementLocated(By.css("output")), 10_000);
   // The page fills the address in from what the extension keeps.
   const address = await field(driver, "Address of the app");
   await driver.wait(
@@ -162,7 +159,7 @@ it("sends a site's session to the app from the options page", async () => {
 
   // The popup says how the tool stands.
   await driver.get(toolkit.page("popup.html"));
-  const said = await driver.wait(until.elementLocated(By.css("[role=status]")), 10_000);
+  const said = await driver.wait(until.elementLocated(By.css("output")), 10_000);
   await driver.wait(
     until.elementTextIs(said, `Connected to Media Toolkit at ${app.url}.`),
     10_000,

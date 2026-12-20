@@ -167,6 +167,7 @@ async function call(
         Authorization: `Bearer ${connection.token}`,
         ...(body === undefined ? {} : { "Content-Type": "application/json" }),
       },
+      // oxlint-disable-next-line unicorn/no-invalid-fetch-options -- the method is the caller's, and a GET is asked without a body, so it sends none
       body: body === undefined ? undefined : JSON.stringify(body),
       // Nothing of the browser's own goes along, nothing is kept of the
       // answer, and a session is never carried on to where a redirect points.
