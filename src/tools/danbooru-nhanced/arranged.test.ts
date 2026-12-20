@@ -1,26 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { keyed, movedAmong } from "./arranged";
+import { keyed, movedTo } from "./arranged";
 import { DEFAULTS, type ToolbarItem } from "./settings";
 
 const ids = (items: readonly ToolbarItem[]) => items.map((item) => item.id).join(" ");
-const every = () => true;
 const BAR = DEFAULTS.toolbarItems;
 
 describe("moving one of the bar's controls", () => {
   it("puts it at its new place, the others keeping their order", () => {
     // The spacer, fifth, to the end.
-    expect(ids(movedAmong(BAR, every, 4, 7))).toBe(
+    expect(ids(movedTo(BAR, 4, 7))).toBe(
       "order rating date favorites preview sound saved spacer",
     );
     // The sound toggle, seventh, to the top.
-    expect(ids(movedAmong(BAR, every, 6, 0))).toBe(
+    expect(ids(movedTo(BAR, 6, 0))).toBe(
       "sound order rating date favorites spacer preview saved",
     );
   });
 
   it("moves nothing for a place that is not there, and stops at the ends", () => {
-    expect(movedAmong(BAR, every, 9, 0)).toEqual(BAR);
-    expect(ids(movedAmong(BAR, every, 0, 99))).toBe(
+    expect(movedTo(BAR, 9, 0)).toEqual(BAR);
+    expect(ids(movedTo(BAR, 0, 99))).toBe(
       "rating date favorites spacer preview sound saved order",
     );
   });

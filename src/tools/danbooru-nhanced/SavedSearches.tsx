@@ -25,7 +25,7 @@ import { Input } from "@/ui/input";
 import { SettingsGroup, SettingsRow } from "@/ui/section-card";
 import { Tip } from "@/ui/tip";
 import { cn } from "@/ui/utils";
-import { type Keyed, keyed, movedAmong, newKey } from "./arranged";
+import { type Keyed, keyed, movedTo, newKey } from "./arranged";
 import { type How, ImportFound } from "./ImportFound";
 import {
   duplicated,
@@ -101,7 +101,7 @@ export function SavedSearches({
     },
     axis: "y",
     gap: 0,
-    onMove: (key, to) => write(movedAmong(rows, () => true, keys.indexOf(key), to)),
+    onMove: (key, to) => write(movedTo(rows, keys.indexOf(key), to)),
   });
   const handle = useHandleHelp();
 

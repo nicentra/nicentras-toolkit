@@ -2,28 +2,15 @@
 // saved searches.
 
 /**
- * `items` with the listed item at `from` (its place among those listed) at
- * the place `to` among them. An item that is not listed goes along with the
- * listed item before it, so that it keeps its place beside it; one before
- * every listed item stays first.
+ * `items` with the item at `from` at the place `to`, the others keeping
+ * their order; a place past either end is that end, and an item that is not
+ * there moves nothing.
  */
-export function movedAmong<T>(
-  items: readonly T[],
-  listed: (item: T) => boolean,
-  from: number,
-  to: number,
-): T[] {
-  const first: T[] = [];
-  const groups: T[][] = [];
-  for (const item of items) {
-    if (listed(item)) groups.push([item]);
-    else (groups.at(-1) ?? first).push(item);
-  }
-  const moving = groups[from];
-  if (!moving) return [...items];
-  const rest = groups.filter((_, at) => at !== from);
-  rest.splice(Math.max(0, Math.min(rest.length, to)), 0, moving);
-  return [...first, ...rest.flat()];
+export function movedTo<T>(items: readonly T[], from: number, to: number): T[] {
+  if (from < 0 || from >= items.length) return [...items];
+  const rest = items.filter((_, at) => at !== from);
+  rest.splice(Math.max(0, Math.min(rest.length, to)), 0, items[from] as T);
+  return rest;
 }
 
 /** An item of a list with the key React and the arranging know it by. */

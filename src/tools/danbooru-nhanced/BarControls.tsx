@@ -8,7 +8,7 @@ import {
 } from "@/ui/arrange";
 import { SettingsGroup } from "@/ui/section-card";
 import { cn } from "@/ui/utils";
-import { movedAmong } from "./arranged";
+import { movedTo } from "./arranged";
 import { TOOLBAR_ITEMS, type ToolbarId, type ToolbarItem } from "./settings";
 
 const known = (id: ToolbarId) => TOOLBAR_ITEMS.find((item) => item.id === id);
@@ -31,7 +31,7 @@ export function BarControls({
     label: labelOf,
     axis: "y",
     gap: 0,
-    onMove: (id, to) => onChange(movedAmong(items, () => true, ids.indexOf(id), to)),
+    onMove: (id, to) => onChange(movedTo(items, ids.indexOf(id), to)),
   });
   const handle = useHandleHelp();
 
