@@ -70,7 +70,7 @@ export function MediaToolkitPopup() {
         <Standing role="status" tone={standing.tone}>
           {standing.words}
         </Standing>
-        <p className="text-[0.78rem] text-muted-foreground">
+        <p className="text-xs-plus text-muted-foreground">
           {lastSent
             ? `Last sent ${when(lastSent.at / 1000)}: ${summary(lastSent.results)}.`
             : "Nothing sent yet."}
@@ -79,13 +79,7 @@ export function MediaToolkitPopup() {
           <Standing tone="warn">{unfinishedWords(unfinished)}</Standing>
         )}
         <div className="flex gap-2">
-          <Button
-            type="button"
-            variant="primary"
-            className="flex-1"
-            disabled={sending}
-            onClick={send}
-          >
+          <Button type="button" className="flex-1" disabled={sending} onClick={send}>
             <Send />
             Send sessions
           </Button>

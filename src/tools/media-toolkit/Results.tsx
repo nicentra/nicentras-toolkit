@@ -24,7 +24,7 @@ export function Results({ reached }: { reached: Reached<SiteResult[]> }) {
       {reached.value.map((result) => (
         <li
           key={result.site}
-          className="flex items-start gap-2 text-[0.8rem] leading-relaxed"
+          className="flex items-start gap-2 text-xs-plus leading-relaxed"
         >
           <ToneIcon tone={resultTone(result)} />
           <div className="min-w-0 text-foreground/90">

@@ -275,7 +275,7 @@ export function MediaToolkitOptions() {
             autoComplete="off"
             className="font-mono text-[0.8rem]"
           />
-          <Button type="submit" variant="primary">
+          <Button type="submit">
             <Plug />
             Connect
           </Button>
@@ -316,7 +316,6 @@ export function MediaToolkitOptions() {
             <div className="flex justify-end px-(--part-x)">
               <Button
                 type="button"
-                variant="primary"
                 disabled={sending || !wanted.length}
                 onClick={() => send()}
               >

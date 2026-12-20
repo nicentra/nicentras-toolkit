@@ -13,16 +13,13 @@ function Field({
   className,
   id,
   ...props
-}: React.ComponentProps<"input"> & { label?: string }) {
+}: React.ComponentProps<typeof Input> & { label?: string }) {
   const generatedId = React.useId();
   const inputId = id ?? generatedId;
   return (
     <div className="flex flex-col gap-1.5">
       {label && (
-        <Label
-          htmlFor={inputId}
-          className="text-[0.7rem] font-medium tracking-wider text-muted-foreground uppercase"
-        >
+        <Label htmlFor={inputId} variant="eyebrow">
           {label}
         </Label>
       )}
