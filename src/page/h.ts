@@ -28,6 +28,7 @@ export type Props = {
   role?: string;
   href?: string;
   placeholder?: string;
+  autocomplete?: string;
   [aria: `aria-${string}`]: string | undefined;
 };
 
