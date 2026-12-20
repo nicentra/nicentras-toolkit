@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { promised } from "../../test/browser";
 import type { Outcome } from "./app";
@@ -64,11 +64,14 @@ it("asks leave to read a wanted site from the click itself, before anything is a
 it("takes no address that is not on this machine, and asks nothing of it", async () => {
   const sendMessage = background([]);
   render(<MediaToolkitOptions />);
-  const address = await screen.findByLabelText("Address of the app");
+  // A label names its field, and the row it heads as well.
+  const address = await screen.findByLabelText("Address of the app", {
+    selector: "input",
+  });
   await vi.waitFor(() => expect(address).toHaveValue(ADDRESS));
 
   fireEvent.change(address, { target: { value: "http://192.168.1.5:8000" } });
-  fireEvent.change(screen.getByLabelText("Token"), {
+  fireEvent.change(screen.getByLabelText("Token", { selector: "input" }), {
     target: { value: "the token of the test" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Connect" }));
@@ -79,6 +82,25 @@ it("takes no address that is not on this machine, and asks nothing of it", async
   expect(await settings.address.getValue()).toBe(ADDRESS);
   expect(await settings.token.getValue()).toBe("");
   expect(sendMessage).not.toHaveBeenCalled();
+});
+
+it("says under the field why what was typed is no site, and sends nothing", async () => {
+  await settings.token.setValue("the token of the test");
+  const sendMessage = background([onlyfans]);
+  render(<MediaToolkitOptions />);
+  const field = await screen.findByRole("textbox", { name: "Another site" });
+
+  fireEvent.change(field, { target: { value: "not a site" } });
+  fireEvent.click(screen.getByRole("button", { name: "Send this site" }));
+
+  const reason = await screen.findByRole("alert");
+  expect(reason).toHaveTextContent(
+    '"not a site" is no site: type a host name, such as example.com.',
+  );
+  expect(field).toHaveAccessibleDescription(reason.textContent ?? "");
+  expect(sendMessage).not.toHaveBeenCalledWith(
+    expect.objectContaining({ ask: "send" }),
+  );
 });
 
 describe("Check", () => {
@@ -104,7 +126,13 @@ describe("Check", () => {
     expect(
       await screen.findByText(`Not signed in, asked ${when(AT / 1000)}: Run out.`),
     ).toBeVisible();
-    expect(screen.getByRole("button", { name: "Check onlyfans.com" })).toBeEnabled();
+    // Each site's row is a group named by its site, with its answer and its
+    // controls in it.
+    const row = screen.getByRole("group", { name: "onlyfans.com" });
+    expect(row).toHaveTextContent("Run out.");
+    expect(
+      within(row).getByRole("button", { name: "Check onlyfans.com" }),
+    ).toBeEnabled();
     expect(screen.queryByRole("button", { name: "Check patreon.com" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Check fansly.com" })).toBeNull();
   });

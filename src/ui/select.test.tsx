@@ -42,5 +42,6 @@ describe("SelectTrigger", () => {
     const chevron = trigger.querySelector("svg");
     expect(chevron).not.toBeNull();
     expect(chevron?.textContent).toBe("");
+    expect(chevron).toHaveAttribute("aria-hidden", "true");
   });
 });

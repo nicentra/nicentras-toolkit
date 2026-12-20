@@ -76,7 +76,7 @@ it("sends a site's session to the app from the options page", async () => {
     10_000,
   );
   await driver.wait(
-    until.elementLocated(By.xpath("//li[.//span[text()='localhost']]")),
+    until.elementLocated(By.xpath("//li[.//label[text()='localhost']]")),
     10_000,
   );
 
@@ -116,7 +116,7 @@ it("sends a site's session to the app from the options page", async () => {
   ]);
 
   // The sending's check is kept beside the site.
-  const row = By.xpath("//li[.//span[text()='localhost']]");
+  const row = By.xpath("//li[.//label[text()='localhost']]");
   await driver.wait(
     until.elementTextContains(
       await driver.findElement(row),
@@ -154,7 +154,7 @@ it("sends a site's session to the app from the options page", async () => {
   await driver.wait(
     until.elementLocated(
       By.xpath(
-        "//li[.//span[text()='localhost']]//p[contains(., 'Signed in as another account of the test, asked ')]",
+        "//li[.//label[text()='localhost']]//p[contains(., 'Signed in as another account of the test, asked ')]",
       ),
     ),
     10_000,

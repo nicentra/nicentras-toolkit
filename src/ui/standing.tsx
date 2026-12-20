@@ -49,7 +49,7 @@ export function Standing({
   return (
     <p
       className={cn(
-        "flex items-start gap-2 text-[0.8rem] leading-relaxed",
+        "flex items-start gap-2 text-xs-plus leading-relaxed",
         tone === "quiet" || tone === "busy"
           ? "text-muted-foreground"
           : "text-foreground",
@@ -83,8 +83,8 @@ export function Problem({
     <p
       role="alert"
       className={cn(
-        "flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-[0.8rem] leading-relaxed",
-        shown === "danger" && "border-destructive/30 bg-destructive/[0.08]",
+        "flex items-start gap-2.5 rounded-xl border px-3.5 py-2.5 text-xs-plus leading-relaxed",
+        shown === "danger" && "border-destructive/30 bg-destructive/8",
         shown === "warn" && "border-warning/25 bg-warning/[0.07]",
         shown === "quiet" && "border-brand/25 bg-brand/[0.07]",
         className,

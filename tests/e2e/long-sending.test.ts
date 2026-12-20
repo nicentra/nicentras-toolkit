@@ -43,7 +43,7 @@ beforeAll(async () => {
   await driver.get(toolkit.page("options.html"));
   await connect(driver, app.url, TOKEN);
   await driver.wait(
-    until.elementLocated(By.xpath("//li[.//span[text()='localhost']]")),
+    until.elementLocated(By.xpath("//li[.//label[text()='localhost']]")),
     10_000,
   );
 });
@@ -104,7 +104,7 @@ it("says a sending that was cut off all the same as not finished", async () => {
   app.happened.length = 0;
   await driver.get(toolkit.page("options.html"));
   await driver.wait(
-    until.elementLocated(By.xpath("//li[.//span[text()='localhost']]")),
+    until.elementLocated(By.xpath("//li[.//label[text()='localhost']]")),
     10_000,
   );
 
