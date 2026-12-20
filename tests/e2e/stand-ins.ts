@@ -1,7 +1,12 @@
 // Stand-ins on this machine for what the extension talks to: Media Toolkit's
 // routes for the extension (media-toolkit#387, protocol 1), and a site that a
 // browser signs in to. No test reaches the real app or a real site.
-import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import {
+  createServer,
+  type IncomingMessage,
+  type RequestListener,
+  type ServerResponse,
+} from "node:http";
 import type { AddressInfo } from "node:net";
 
 export type Arrival = {
@@ -142,7 +147,7 @@ export async function standInSite({
   cookie: { name: string; value: string };
   storage: { name: string; value: string };
 }): Promise<StandIn> {
-  const server = createServer((request, response) => {
+  return listenOnLoopback((request, response) => {
     const asked = new URL(request.url ?? "/", "http://stand-in");
     // Only its page signs in: the icon Firefox asks for sets no cookie.
     if (asked.pathname !== "/") {
@@ -162,9 +167,6 @@ export async function standInSite({
 <script>localStorage.setItem(${JSON.stringify(storage.name)}, ${JSON.stringify(kept)});</script>
 <p>Signed in.</p>`);
   });
-  // Every loopback address, whichever of them Firefox takes `localhost` for.
-  const { url, close } = await listen(server, "::");
-  return { url: url.replace("[::]", "localhost"), close };
 }
 
 /** A value of the stand-in site as `?as=<mark>` sets it. */
@@ -175,18 +177,52 @@ export function marked(value: string, mark: string): string {
 async function listen(
   server: ReturnType<typeof createServer>,
   host: string,
+  port = 0,
 ): Promise<StandIn> {
-  await new Promise<void>((resolve) => server.listen({ port: 0, host }, resolve));
-  const { port } = server.address() as AddressInfo;
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen({ port, host }, () => {
+      server.off("error", reject);
+      resolve();
+    });
+  });
+  const { port: taken } = server.address() as AddressInfo;
   const shown = host.includes(":") ? `[${host}]` : host;
   return {
-    url: `http://${shown}:${port}`,
+    url: `http://${shown}:${taken}`,
     close: () =>
       new Promise((resolve) => {
         server.closeAllConnections();
         server.close(() => resolve());
       }),
   };
+}
+
+/**
+ * A stand-in at `localhost`: on both loopback addresses, at one port,
+ * whichever of them Firefox takes `localhost` for, and on no other address.
+ * Listening beyond this machine (`::`) has Windows' firewall ask about Node,
+ * once for each checkout, as each has its own `node.exe`.
+ */
+async function listenOnLoopback(answer: RequestListener): Promise<StandIn> {
+  for (let tries = 1; ; tries++) {
+    const four = await listen(createServer(answer), "127.0.0.1");
+    const port = Number(new URL(four.url).port);
+    try {
+      const six = await listen(createServer(answer), "::1", port);
+      return {
+        url: `http://localhost:${port}`,
+        close: async () => {
+          await Promise.all([four.close(), six.close()]);
+        },
+      };
+    } catch (error) {
+      await four.close();
+      // The port is free on the one address and taken on the other: another.
+      if ((error as NodeJS.ErrnoException).code !== "EADDRINUSE" || tries === 5)
+        throw error;
+    }
+  }
 }
 
 async function read(request: IncomingMessage): Promise<unknown> {
