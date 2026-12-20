@@ -1,4 +1,4 @@
-# Keep text files LF in the working tree on every platform. Biome writes LF;
+# Keep text files LF in the working tree on every platform. Oxfmt writes LF;
 # without this, Git on Windows checks files out as CRLF and every formatter
 # run shows up as a change.
 * text=auto eol=lf

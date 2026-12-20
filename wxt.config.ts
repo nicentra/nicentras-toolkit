@@ -7,7 +7,7 @@ export default defineConfig({
   // Firefox is the only browser this is built for.
   browser: "firefox",
   manifestVersion: 3,
-  // Nothing is imported behind the code's back: Biome and the type checker
+  // Nothing is imported behind the code's back: Oxlint and the type checker
   // see every import, and so does whoever reads a file.
   imports: false,
   modules: ["@wxt-dev/module-react"],
