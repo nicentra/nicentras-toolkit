@@ -1,50 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { isListed, keyed, movedAmong } from "./arranged";
+import { keyed, movedAmong } from "./arranged";
 import { DEFAULTS, type ToolbarItem } from "./settings";
 
 const ids = (items: readonly ToolbarItem[]) => items.map((item) => item.id).join(" ");
-const listed = (item: ToolbarItem) => isListed(item.id);
+const every = () => true;
 const BAR = DEFAULTS.toolbarItems;
 
-describe("moving one of the bar's controls the options page lists", () => {
-  it("does not list the preview's toggles, which the preview brings", () => {
-    expect(BAR.filter(listed).map((item) => item.id)).toEqual([
-      "order",
-      "rating",
-      "date",
-      "favorites",
-      "spacer",
-      "saved",
-    ]);
-  });
-
-  it("takes along the controls it does not list that follow the one moved", () => {
-    // The spacer, fifth of those listed, to the end.
-    expect(ids(movedAmong(BAR, listed, 4, 5))).toBe(
-      "order rating date favorites saved spacer preview sound",
+describe("moving one of the bar's controls", () => {
+  it("puts it at its new place, the others keeping their order", () => {
+    // The spacer, fifth, to the end.
+    expect(ids(movedAmong(BAR, every, 4, 7))).toBe(
+      "order rating date favorites preview sound saved spacer",
     );
-    // The saved searches, last, to the top.
-    expect(ids(movedAmong(BAR, listed, 5, 0))).toBe(
-      "saved order rating date favorites spacer preview sound",
+    // The sound toggle, seventh, to the top.
+    expect(ids(movedAmong(BAR, every, 6, 0))).toBe(
+      "sound order rating date favorites spacer preview saved",
     );
-  });
-
-  it("keeps first a control it does not list that is before every one it lists", () => {
-    const items: ToolbarItem[] = [
-      { id: "sound", visible: false },
-      { id: "order", visible: true },
-      { id: "date", visible: true },
-    ];
-    expect(movedAmong(items, listed, 1, 0)).toEqual([
-      { id: "sound", visible: false },
-      { id: "date", visible: true },
-      { id: "order", visible: true },
-    ]);
   });
 
   it("moves nothing for a place that is not there, and stops at the ends", () => {
-    expect(movedAmong(BAR, listed, 9, 0)).toEqual(BAR);
-    expect(ids(movedAmong(BAR, listed, 0, 99))).toBe(
+    expect(movedAmong(BAR, every, 9, 0)).toEqual(BAR);
+    expect(ids(movedAmong(BAR, every, 0, 99))).toBe(
       "rating date favorites spacer preview sound saved order",
     );
   });

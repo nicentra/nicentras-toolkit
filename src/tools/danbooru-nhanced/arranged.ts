@@ -1,20 +1,5 @@
-// What the options page arranges by hand: the filter bar's controls, of
-// which it lists only those the page in Danbooru draws so far, and the saved
-// searches, which it lists all of.
-import { TOOLBAR_ITEMS, type ToolbarId } from "./settings";
-
-/**
- * The bar's controls the options page lists, in their default order: the
- * preview's two toggles are kept in the bar's order, but are the preview's to
- * list, as the bar draws them only with it.
- */
-export const LISTED_ITEMS = TOOLBAR_ITEMS.filter(
-  (item) => item.id !== "preview" && item.id !== "sound",
-);
-
-/** Whether the options page lists the bar's control `id`. */
-export const isListed = (id: ToolbarId): boolean =>
-  LISTED_ITEMS.some((item) => item.id === id);
+// What the options page arranges by hand: the filter bar's controls and the
+// saved searches.
 
 /**
  * `items` with the listed item at `from` (its place among those listed) at
