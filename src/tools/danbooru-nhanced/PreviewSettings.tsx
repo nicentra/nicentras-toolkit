@@ -1,0 +1,93 @@
+import { NumberRow } from "@/ui/number-row";
+import { AmountRow, Choice, Flag } from "@/ui/rows";
+import { SettingsGroup } from "@/ui/section-card";
+import type { ImageQuality, Settings } from "./settings";
+
+const QUALITIES: Record<ImageQuality, string> = {
+  auto: "Automatic",
+  original: "Always the original file",
+};
+
+/**
+ * The preview's settings, the user script's "Preview" and "Videos", as two
+ * groups of the section. Each counts from the preview's next use in an open
+ * tab, and switching the hover off stops one under way.
+ */
+export function PreviewSettings({
+  kept,
+  keep,
+}: {
+  kept: Settings;
+  keep: (values: Partial<Settings>) => void;
+}) {
+  return (
+    <>
+      <SettingsGroup
+        title="Preview"
+        blurb="A post over the whole page, from its thumbnail in a list of posts: the arrow keys go from post to post, and Esc closes it."
+      >
+        <Flag
+          label="Open when hovering over a thumbnail"
+          help="Else it opens with a click in the Gallery mode of the sidebar's Mode. The filter bar's Preview toggle switches this too."
+          on={kept.hoverPreview}
+          onChange={(hoverPreview) => keep({ hoverPreview })}
+        />
+        <NumberRow
+          label="Hover delay"
+          help="How long the pointer rests on a thumbnail before the preview opens."
+          value={kept.hoverDelay}
+          min={0}
+          max={10_000}
+          step={50}
+          unit="ms"
+          onChange={(hoverDelay) => keep({ hoverDelay })}
+        />
+        <Flag
+          label="Continue to the next or previous page"
+          help="At the end of a page, the preview loads the next page, or the previous one at its start, and goes on there."
+          on={kept.crossPage}
+          onChange={(crossPage) => keep({ crossPage })}
+        />
+        <NumberRow
+          label="Preload"
+          help="The posts around the one shown are loaded ahead, so that they show at once; of their videos, the two nearest."
+          value={kept.preloadRange}
+          min={0}
+          max={20}
+          unit="posts in each direction"
+          onChange={(preloadRange) => keep({ preloadRange })}
+        />
+        <Choice
+          label="Image quality"
+          help="Automatic shows the sample unless the screen needs more detail than it has."
+          items={QUALITIES}
+          chosen={kept.imageQuality}
+          onChange={(imageQuality) => keep({ imageQuality })}
+        />
+      </SettingsGroup>
+      <SettingsGroup title="Videos">
+        <Flag
+          label="Play with sound"
+          help="M in the preview and the filter bar's Sound toggle switch this too. Where Firefox lets a video play only muted, it does, and this stays as it is."
+          on={kept.sound}
+          onChange={(sound) => keep({ sound })}
+        />
+        <AmountRow
+          label="Volume"
+          help="Where a video starts. A change of it in the preview's video is kept here too."
+          value={Math.round(kept.volume * 100)}
+          min={0}
+          max={100}
+          unit="%"
+          onChange={(percent) => keep({ volume: percent / 100 })}
+        />
+        <Flag
+          label="Loop videos"
+          help="A video starts again at its end."
+          on={kept.loopVideos}
+          onChange={(loopVideos) => keep({ loopVideos })}
+        />
+      </SettingsGroup>
+    </>
+  );
+}

@@ -1,44 +1,16 @@
-// What the options page arranges by hand: the filter bar's controls, of
-// which it lists only those the page in Danbooru draws so far, and the saved
-// searches, which it lists all of.
-import { TOOLBAR_ITEMS, type ToolbarId } from "./settings";
+// What the options page arranges by hand: the filter bar's controls and the
+// saved searches.
 
 /**
- * The bar's controls the options page lists, in their default order: the
- * preview's two toggles are kept in the bar's order, but are the preview's to
- * list, as the bar draws them only with it.
+ * `items` with the item at `from` at the place `to`, the others keeping
+ * their order; a place past either end is that end, and an item that is not
+ * there moves nothing.
  */
-export const LISTED_ITEMS = TOOLBAR_ITEMS.filter(
-  (item) => item.id !== "preview" && item.id !== "sound",
-);
-
-/** Whether the options page lists the bar's control `id`. */
-export const isListed = (id: ToolbarId): boolean =>
-  LISTED_ITEMS.some((item) => item.id === id);
-
-/**
- * `items` with the listed item at `from` (its place among those listed) at
- * the place `to` among them. An item that is not listed goes along with the
- * listed item before it, so that it keeps its place beside it; one before
- * every listed item stays first.
- */
-export function movedAmong<T>(
-  items: readonly T[],
-  listed: (item: T) => boolean,
-  from: number,
-  to: number,
-): T[] {
-  const first: T[] = [];
-  const groups: T[][] = [];
-  for (const item of items) {
-    if (listed(item)) groups.push([item]);
-    else (groups.at(-1) ?? first).push(item);
-  }
-  const moving = groups[from];
-  if (!moving) return [...items];
-  const rest = groups.filter((_, at) => at !== from);
-  rest.splice(Math.max(0, Math.min(rest.length, to)), 0, moving);
-  return [...first, ...rest.flat()];
+export function movedTo<T>(items: readonly T[], from: number, to: number): T[] {
+  if (from < 0 || from >= items.length) return [...items];
+  const rest = items.filter((_, at) => at !== from);
+  rest.splice(Math.max(0, Math.min(rest.length, to)), 0, items[from] as T);
+  return rest;
 }
 
 /** An item of a list with the key React and the arranging know it by. */

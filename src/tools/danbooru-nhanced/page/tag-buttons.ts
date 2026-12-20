@@ -8,8 +8,12 @@ import { debounce, h } from "./h";
 
 const TAGS = "#tag-box li[data-tag-name], #tag-list li[data-tag-name]";
 
-/** Give the sidebar's tags their buttons, now and as tags are added. */
-export function initTagButtons(bar: FilterBar): MutationObserver {
+/**
+ * Give the sidebar's tags their buttons, now and as tags are added, until
+ * `signal` stops it: then no tag gets buttons any more, not even one added
+ * just before.
+ */
+export function initTagButtons(bar: FilterBar, signal?: AbortSignal): MutationObserver {
   const tagButton = (tag: string, negated: boolean) => {
     const label = `${negated ? "Exclude" : "Include"} ${tag}`;
     return h("button", {
@@ -28,6 +32,9 @@ export function initTagButtons(bar: FilterBar): MutationObserver {
   };
 
   const enhance = () => {
+    // A change heard before the stop is drawn a moment later (`debounce`),
+    // when the page may be gone.
+    if (signal?.aborted) return;
     for (const li of document.querySelectorAll<HTMLElement>(TAGS)) {
       if (li.querySelector(".dbx-tag-actions")) continue;
       const wikiLink = li.querySelector("a.wiki-link");
@@ -51,6 +58,7 @@ export function initTagButtons(bar: FilterBar): MutationObserver {
     childList: true,
     subtree: true,
   });
+  signal?.addEventListener("abort", () => observer.disconnect(), { once: true });
   return observer;
 }
 
