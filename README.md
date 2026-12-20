@@ -27,12 +27,13 @@ My user script "Danbooru nHanced", brought over in parts. This part is what it d
 - **Saved searches**: the menu filters them as you type and marks the one you are on. "Save current…" saves the search under a name; "Manage…" opens the tool's settings.
 - **+ and −** beside the sidebar's tags search with the tag added or left out; a shift-click only edits the search.
 - **The gear** at the top right of the page opens the tool's settings, in the tab where the options page is open already, if it is.
+- **The preview**: rest the pointer on a thumbnail (a second, by default) and the post is shown over the page; or choose "Gallery" in the sidebar's Mode and click one. ← and → go from post to post, and on to the next or the previous page at the end of one; Esc or ↓ closes it, T shows the tags, Enter opens the post, F favourites it, W and S vote, M turns a video's sound on or off and Space plays or pauses it. Its source has a button that copies the link. The two toggles in the filter bar turn the hover and the sound on and off.
 
-Its settings are the extension's options page, in the tool's section, and a change there shows in an open Danbooru tab at once: which controls the filter bar shows and in which order, the tags' buttons on or off, and the saved searches, renamed, edited, deleted, put in order, and exported or imported as the script's file of saved searches. The preview of the script comes next, as a part of its own.
+Its settings are the extension's options page, in the tool's section, and a change there shows in an open Danbooru tab at once: which controls the filter bar shows and in which order, the tags' buttons on or off, the preview's and its videos' settings, and the saved searches, renamed, edited, deleted, put in order, and exported or imported as the script's file of saved searches.
 
 Firefox asks for leave to run on danbooru.donmai.us when it installs the extension, or the update that brings this tool. Where that leave is taken back (in `about:addons`), the tool's section says so, and asks for it again from a button.
 
-The extension sends nothing of Danbooru anywhere.
+The extension sends nothing of Danbooru anywhere. The preview asks Danbooru itself, as its own page does, with your session there: for the posts, your favourites and votes of them, and the favourite or the vote you give.
 
 ### Bringing over what the user script kept
 
