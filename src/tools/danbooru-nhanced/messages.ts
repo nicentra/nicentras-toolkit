@@ -8,6 +8,7 @@
 // Danbooru. Nothing it does reads or touches anything of another tool's, of a
 // session, or of the owner's other tabs.
 import { type Browser, browser } from "wxt/browser";
+import { showSection } from "@/ui/show-section";
 import { SECTION, SITE } from "./site";
 
 const TOOL = "danbooru-nhanced";
@@ -59,16 +60,5 @@ export function fromDanbooru(sender: Browser.runtime.MessageSender): boolean {
  * else in a new tab.
  */
 export async function openSection(): Promise<void> {
-  const page = browser.runtime.getURL("/options.html");
-  const address = `${page}#${SECTION}`;
-  // The extension sees the addresses of its own pages without a permission.
-  const open = (await browser.tabs.query({})).find(
-    (tab) => tab.url?.split("#")[0] === page,
-  );
-  if (open?.id === undefined) {
-    await browser.tabs.create({ url: address, active: true });
-    return;
-  }
-  await browser.tabs.update(open.id, { url: address, active: true });
-  await browser.windows.update(open.windowId, { focused: true });
+  await showSection(SECTION);
 }
