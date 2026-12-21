@@ -140,6 +140,52 @@ describe("the buttons of a gallery's torrents", () => {
     expect(buttonOf(torrent)).toBeEnabled();
   });
 
+  it("say where a link goes that the extension does not send, and ask nothing, the rest of its address left out", async () => {
+    shown();
+    const [first, second] = TORRENTS;
+    const linkOf = (torrent: (typeof TORRENTS)[number]) =>
+      [...document.querySelectorAll("#torrentinfo a")].find(
+        (a) => a.textContent === torrent.name,
+      );
+    linkOf(first)?.setAttribute(
+      "onclick",
+      `document.location='https://exhentai.org/torrent/${GALLERY.gid}/${first.hash}.torrent?p=accountkey'; return false`,
+    );
+    // Another gallery's torrent of the tracker.
+    linkOf(second)?.setAttribute(
+      "onclick",
+      `document.location='https://ehtracker.org/get/7654321/${second.key}/${second.hash}.torrent'; return false`,
+    );
+    const send = vi.fn(() => Promise.resolve("sent"));
+    installTorrentButtons(send);
+
+    fireEvent.click(buttonOf(first));
+    fireEvent.click(buttonOf(second));
+
+    expect(send).not.toHaveBeenCalled();
+    expect(lineOf(first)).toHaveTextContent(
+      "Not sent: the extension sends only a torrent of ehtracker.org/get/ of this gallery, and this link goes to exhentai.org/torrent/…?….",
+    );
+    expect(lineOf(first)).not.toHaveTextContent("accountkey");
+    expect(lineOf(first)).toHaveClass("error");
+    expect(lineOf(second)).toHaveTextContent("this link goes to ehtracker.org/get/….");
+    expect(buttonOf(first)).toBeEnabled();
+  });
+
+  it("say so where the page's address names no gallery as the site writes one", () => {
+    shown(`/gallerytorrents.php?gid=${GALLERY.gid}&t=not-a-token`);
+    const send = vi.fn(() => Promise.resolve("sent"));
+    installTorrentButtons(send);
+    const [torrent] = TORRENTS;
+
+    fireEvent.click(buttonOf(torrent));
+
+    expect(send).not.toHaveBeenCalled();
+    expect(lineOf(torrent)).toHaveTextContent(
+      "Not sent: the page's address does not name a gallery as the site writes one.",
+    );
+  });
+
   it("have the background script send the torrent, and say it in the page", async () => {
     const url = "http://localhost:9091/transmission/rpc";
     await settings.setTransmission({ url, downloadDir: "/downloads" });

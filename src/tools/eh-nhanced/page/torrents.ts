@@ -6,7 +6,13 @@
 // it or what stood in the way.
 import { h } from "@/page/h";
 import { askSendTorrent } from "../messages";
-import { MOST_HEADING, type TorrentAsk } from "../torrent";
+import {
+  isGid,
+  isToken,
+  isTorrentAddress,
+  MOST_HEADING,
+  type TorrentAsk,
+} from "../torrent";
 
 /** How a sending is asked for: `askSendTorrent` of the messages, which a test puts a stand-in in place of. */
 export type Send = (
@@ -50,6 +56,11 @@ export function installTorrentButtons(send: Send = askSendTorrent): void {
       "aria-label": `Send ${name} to Transmission`,
       on: {
         click: () => {
+          const refused = refusalOf(url, gid, token);
+          if (refused) {
+            say(refused, true);
+            return;
+          }
           button.disabled = true;
           send({ url, gid, token, heading }, (step) => say(step))
             .then(
@@ -69,4 +80,28 @@ export function installTorrentButtons(send: Send = askSendTorrent): void {
     link.before(button);
     link.after(status);
   }
+}
+
+/**
+ * Why a torrent is not asked for, where the background script would refuse
+ * it: its listener takes only a torrent of the tracker of the gallery the
+ * page names (`isTorrentAddress`), and would close the port without a word.
+ * The link a signed-in account is given has not been seen (#48): where it
+ * has another form, the line says where it goes, so that it can be told.
+ */
+export function refusalOf(url: string, gid: string, token: string): string | null {
+  if (!isGid(gid) || !isToken(token))
+    return "Not sent: the page's address does not name a gallery as the site writes one.";
+  if (isTorrentAddress(url, gid)) return null;
+  let goes: string;
+  try {
+    // Its host and the first step of its path, and nothing of the rest,
+    // which may hold the account's own key.
+    const { host, pathname, search } = new URL(url);
+    const [first = "", ...rest] = pathname.split("/").filter(Boolean);
+    goes = `${host}/${first}${rest.length ? "/…" : ""}${search ? "?…" : ""}`;
+  } catch {
+    goes = "an address that could not be read";
+  }
+  return `Not sent: the extension sends only a torrent of ehtracker.org/get/ of this gallery, and this link goes to ${goes}.`;
 }
