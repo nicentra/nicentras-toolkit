@@ -114,12 +114,42 @@ export async function send(names?: readonly string[]): Promise<Reached<SiteResul
 }
 
 /**
+ * A sending that began and was never through, and how far it got: which of
+ * its sites the app took before it was cut off, as the app's list says it.
+ */
+export type Unfinished = settings.Begun & {
+  /**
+   * Its sites the app lists with a session it got since the sending began
+   * (`saved`, in seconds, from `at` on, in ms). Null where the app could not
+   * be asked.
+   */
+  taken: string[] | null;
+};
+
+/**
  * The last sending that began and was never through, where it is not under
  * way: the browser quit or crashed in the middle. None where it went through.
+ * The app is asked how far it got: its list says when it got each site's
+ * session, which needs nothing written as each site is sent, and holds also
+ * where the writing was what was cut off.
  */
-export async function unfinished(): Promise<settings.Begun | null> {
+export async function unfinished(): Promise<Unfinished | null> {
   const begun = await settings.begun.getValue();
-  return begun && !underWay.has(begun.at) ? begun : null;
+  if (!begun || underWay.has(begun.at)) return null;
+  return { ...begun, taken: await takenOf(begun) };
+}
+
+/** The sites of a sending that the app took since it began; null where it could not be asked. */
+async function takenOf(begun: settings.Begun): Promise<string[] | null> {
+  if (!begun.sites.length) return [];
+  const reached = await reach();
+  if (reached.kind !== "done") return null;
+  const listed = await listAndForget(reached.value);
+  if (listed.kind !== "ok") return null;
+  return begun.sites.filter((name) => {
+    const saved = listed.value.find((site) => site.site === name)?.saved ?? null;
+    return saved !== null && saved * 1000 >= begun.at;
+  });
 }
 
 async function sendAll(

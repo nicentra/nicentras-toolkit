@@ -19,7 +19,7 @@ import { cn, tw } from "@/ui/utils";
 import { takeAddress } from "./address";
 import { ask } from "./messages";
 import { Results } from "./Results";
-import type { Reached, SiteResult, SiteStanding } from "./send";
+import type { Reached, SiteResult, SiteStanding, Unfinished } from "./send";
 import * as settings from "./settings";
 import { originsFor, siteOf } from "./sites";
 import type { Stores } from "./stores";
@@ -56,7 +56,7 @@ export function MediaToolkitOptions() {
   const [missed, setMissed] = useState<Record<string, settings.Missed>>({});
   const [checking, setChecking] = useState<string[]>([]);
   const [notes, setNotes] = useState<Record<string, Said>>({});
-  const [unfinished, setUnfinished] = useState<settings.Begun | null>(null);
+  const [unfinished, setUnfinished] = useState<Unfinished | null>(null);
 
   const askUnfinished = useCallback(() => {
     ask("unfinished").then(setUnfinished, () => setUnfinished(null));
