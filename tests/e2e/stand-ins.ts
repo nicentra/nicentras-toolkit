@@ -46,6 +46,25 @@ export type AppStandIn = StandIn & {
   happened: Happening[];
   /** Who the check says is signed in, on every site, from now on. */
   signedInAs: string;
+  /** How long a check takes to be answered, in ms, from now on. */
+  checkAfter: number;
+};
+
+/**
+ * How the app answers for one site where it does not keep its session and
+ * say that it is signed in as `signedInAs`, as the real app does for a site
+ * it refuses, or whose check says otherwise.
+ */
+export type SiteAnswers = {
+  /** What a session of the site is answered with, in place of being kept. */
+  put?: { status: number; detail: string };
+  /**
+   * What a check of the site answers: what the site says of who is signed
+   * in, or a status and the app's `detail` in place of an answer.
+   */
+  check?:
+    | { signedIn: boolean | null; as: string | null; detail: string | null }
+    | { status: number; detail: string };
 };
 
 export type ListedSite = {
@@ -62,6 +81,7 @@ export async function standInApp({
   sites: given,
   signedInAs,
   checkAfter = 0,
+  answers = {},
 }: {
   token: string;
   sites: ListedSite[];
@@ -69,10 +89,12 @@ export async function standInApp({
   signedInAs: string;
   /** How long a check takes to be answered, in ms, as a slow site makes it. */
   checkAfter?: number;
+  /** How the app answers for a site otherwise, by site. */
+  answers?: Record<string, SiteAnswers>;
 }): Promise<AppStandIn> {
   const arrived: Arrival[] = [];
   const happened: Happening[] = [];
-  const checks = { signedInAs };
+  const checks = { signedInAs, checkAfter };
   // A copy, which a session that is put marks as saved.
   const sites = given.map((site) => ({ ...site }));
   const server = createServer(async (request, response) => {
@@ -100,8 +122,13 @@ export async function standInApp({
     if (method === "GET" && path === "/api/extension/sites") {
       return json(response, 200, { sites });
     }
+    const site = decodeURIComponent(session?.[1] ?? "");
+    const otherwise = Object.hasOwn(answers, site) ? answers[site] : undefined;
     if (method === "PUT" && session && !session[2]) {
-      const site = decodeURIComponent(session[1] ?? "");
+      if (otherwise?.put) {
+        const { status, detail } = otherwise.put;
+        return json(response, status, { detail });
+      }
       const sent = body as { cookies: unknown[]; storage: Record<string, string> };
       const listed = sites.find((listed) => listed.site === site);
       const wanted = listed?.storage ?? [];
@@ -118,8 +145,13 @@ export async function standInApp({
       });
     }
     if (method === "POST" && session?.[2]) {
-      await new Promise((resolve) => setTimeout(resolve, checkAfter));
+      await new Promise((resolve) => setTimeout(resolve, checks.checkAfter));
       if (response.destroyed) return;
+      const check = otherwise?.check;
+      if (check && "status" in check) {
+        return json(response, check.status, { detail: check.detail });
+      }
+      if (check) return json(response, 200, check);
       return json(response, 200, {
         signedIn: true,
         as: checks.signedInAs,
@@ -137,6 +169,12 @@ export async function standInApp({
     },
     set signedInAs(who: string) {
       checks.signedInAs = who;
+    },
+    get checkAfter() {
+      return checks.checkAfter;
+    },
+    set checkAfter(after: number) {
+      checks.checkAfter = after;
     },
   };
 }
