@@ -37,7 +37,7 @@ It holds three tools so far:
 
 ## Layout
 
-- `wxt.config.ts`: the build and the manifest. WXT writes `manifest.json` from it and from the files in `src/entrypoints/`; no manifest is written by hand. A key that is there for a tool says which in a comment.
+- `wxt.config.ts`: the build and the manifest. WXT writes `manifest.json` from it and from the files in `src/entrypoints/`; no manifest is written by hand. A key that is there for a tool says which in a comment. What the two pages share (React, Base UI, `src/ui`) is built into one chunk named there, `chunks/shared-<hash>.js` with its `assets/shared-<hash>.css`, not after whichever module comes first in it.
 - `src/entrypoints/`: one file or folder for each part of the extension: `background.ts`, `popup/`, `options/`. They are thin: each lists the tools' parts and holds nothing of a tool. A content script for one site is a file there, `<tool>.content.ts` (`danbooru-nhanced.content.ts`), that names its site in its own `matches` and imports the rest from its tool's folder.
 - `src/tools/<tool>/`: everything of one tool (`media-toolkit/`, `danbooru-nhanced/`, `eh-nhanced/`). See "Tools".
 - `src/ui/`: what every page of the extension shares: the theme (`theme.css`), the primitives (`button.tsx`, …, `popup.ts`), the card, groups and rows of the app's Settings page (`section-card.tsx`), the app's rows and small controls of that page (`rows.tsx`, `controls.tsx`, `arrange.tsx`), what every tool's part is built from (`page-header.tsx`, `tool-section.tsx`, `standing.tsx`), the hook that shows and keeps a section's values (`use-kept.ts`), and what opens a tool's section of the options page, from the background script (`show-section.ts`). See "UI". It is for the extension's own pages, never for a site's page.

@@ -11,8 +11,18 @@ export default defineConfig({
   // see every import, and so does whoever reads a file.
   imports: false,
   modules: ["@wxt-dev/module-react"],
-  // The pages are styled as Media Toolkit's are, with Tailwind (src/ui/theme.css).
-  vite: () => ({ plugins: [tailwindcss()] }),
+  vite: () => ({
+    // The pages are styled as Media Toolkit's are, with Tailwind (src/ui/theme.css).
+    plugins: [tailwindcss()],
+    // What the pages share (React, Base UI, src/ui) is one chunk, named after
+    // what it is: left to itself, the bundler names it after the first module
+    // in it, which was `popup` once and `theme` since (#18).
+    build: {
+      rolldownOptions: {
+        output: { codeSplitting: { groups: [{ name: "shared", minShareCount: 2 }] } },
+      },
+    },
+  }),
   manifest: {
     name: "Nicentra's Toolkit",
     icons: { 48: "icon.svg", 96: "icon.svg" },
