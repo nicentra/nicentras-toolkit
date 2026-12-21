@@ -6,17 +6,15 @@
 
    What is the app's and left out:
    - its `dark` variant (both are dark only) and its `short` one (for its
-     sidebar);
+     sidebar's many entries, which the options page's sidebar has not);
    - of shadcn's `tailwind.css`, which it imports, all but its variants
-     (below): the accordion's keyframes, `no-scrollbar`, the scroll fades
-     and the shimmer;
-   - the colours of its charts, its sidebar and its viewer;
+     (below): the accordion's keyframes, the scroll fades and the shimmer;
+   - the colours of its charts and its viewer;
    - the shadows, images, masks and animations of what the extension has
-     none of (`glow`, `lit-edge`, `lit-tile`, `stage`, `dim-around`,
-     `on-picture`, `sheen`, `vignette`, `fade-ends`, `slide`, `pulse-ring`);
-   - the utilities no page of the extension uses yet (`surface-glass`,
-     `lift`, `text-gradient`, `bg-brand-gradient`, `caption-scrim`,
-     `foot-scrim`, `no-scrollbar`);
+     none of (`glow`, `lit-tile`, `stage`, `dim-around`, `on-picture`,
+     `sheen`, `vignette`, `fade-ends`, `slide`, `pulse-ring`);
+   - the utilities no page of the extension uses yet (`lift`,
+     `text-gradient`, `bg-brand-gradient`, `caption-scrim`, `foot-scrim`);
    - its WebKit scrollbars (Firefox reads only `scrollbar-color`) and its
      view transitions.
    Its ambient light and the height of a whole window, on the body of every
@@ -115,8 +113,9 @@
   --shadow-float-lg:
     inset 0 1px 0 0 oklch(1 0 0 / 0.09), 0 2px 4px oklch(0 0 0 / 0.3),
     0 30px 70px -24px oklch(0 0 0 / 0.9);
-  /* A faint lit top edge, as of a pane of glass, on a subtle button. The
-     app's `lit-edge`, a little stronger, is its sidebar's. */
+  /* A lit top edge, as of a pane of glass: on the sidebar's open entry, and
+     fainter on a subtle button. */
+  --shadow-lit-edge: inset 0 1px 0 0 oklch(1 0 0 / 0.07);
   --shadow-lit-edge-faint: inset 0 1px 0 0 oklch(1 0 0 / 0.05);
 
   --animate-rise: rise 0.5s var(--ease-out-expo) both;
@@ -167,6 +166,14 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-scrim: var(--scrim);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -183,6 +190,7 @@
 
   --background: oklch(0.135 0.012 280);
   --foreground: oklch(0.965 0.004 280);
+  --surface: oklch(0.175 0.014 280);
   --card: oklch(0.185 0.015 280);
   --card-foreground: oklch(0.965 0.004 280);
   --popover: oklch(0.2 0.017 280);
@@ -223,6 +231,15 @@
   --border: var(--line);
   --input: var(--line);
   --ring: oklch(0.7 0.17 282);
+
+  --sidebar: oklch(0.175 0.015 280 / 78%);
+  --sidebar-foreground: oklch(0.87 0.012 280);
+  --sidebar-primary: oklch(0.575 0.215 281);
+  --sidebar-primary-foreground: oklch(0.99 0.004 281);
+  --sidebar-accent: var(--tint-2);
+  --sidebar-accent-foreground: oklch(0.985 0.004 280);
+  --sidebar-border: var(--line);
+  --sidebar-ring: oklch(0.7 0.17 282);
 }
 
 @layer base {
@@ -308,6 +325,15 @@
   box-shadow: var(--surface-shadow, var(--shadow-float));
 }
 
+/* The same panel as frosted glass, for things that sit above scrolling content. */
+@utility surface-glass {
+  background-color: color-mix(in oklab, var(--surface) 68%, transparent);
+  background-image: linear-gradient(180deg, oklch(1 0 0 / 0.06), oklch(1 0 0 / 0.01));
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-float-lg);
+  backdrop-filter: blur(22px) saturate(1.5);
+}
+
 /* Staggered entrance: set `--i` to the item's index. */
 @utility rise {
   animation: var(--animate-rise);
@@ -316,6 +342,13 @@
 
 @utility tabular {
   font-variant-numeric: tabular-nums;
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 /* Whoever asked the system for less motion gets it, whatever an element's
