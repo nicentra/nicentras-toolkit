@@ -1,10 +1,10 @@
-import { TextSearch } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { browser } from "wxt/browser";
 import { Button } from "@/ui/button";
 import { Flag } from "@/ui/rows";
-import { SettingsGroup } from "@/ui/section-card";
+
 import { Problem, Standing, type Tone } from "@/ui/standing";
+import { ToolGroup } from "@/ui/tool-group";
 import { ToolPart, ToolSection } from "@/ui/tool-section";
 import {
   exportFile,
@@ -15,8 +15,9 @@ import {
 } from "./script-values";
 import { ScriptImport } from "./ScriptImport";
 import { getTransmission, type Settings, setTransmission } from "./settings";
-import { API_ORIGINS, SECTION, SITE_ORIGINS } from "./site";
+import { API_ORIGINS, SITE_ORIGINS } from "./site";
 import { type Say, TagLists } from "./TagLists";
+import { EH_NHANCED } from "./tool";
 import { TRACKER_ORIGINS } from "./torrent";
 import { TransmissionSettings } from "./TransmissionSettings";
 import { useSettings } from "./use-settings";
@@ -34,7 +35,7 @@ const ORIGINS = [...SITE_ORIGINS, ...API_ORIGINS, ...TRACKER_ORIGINS];
  * user script kept, brought over. A change counts at once, in every
  * E-Hentai tab that is open, and there is nothing to save.
  */
-export function EhNhancedOptions({ index = 0 }: { index?: number }) {
+export function EhNhancedOptions() {
   const { kept, change } = useSettings();
   const [leave, askLeave] = useLeave();
   const [said, setSaid] = useState<{ tone: Tone; words: string } | null>(null);
@@ -77,14 +78,7 @@ export function EhNhancedOptions({ index = 0 }: { index?: number }) {
   }
 
   return (
-    <ToolSection
-      id={SECTION}
-      icon={TextSearch}
-      title="EH nHanced"
-      blurb="A query builder over E-Hentai's search, with your lists of artists and tags, the tags you search most first; and a gallery's torrent sent to your Transmission."
-      index={index}
-      ready={kept !== null}
-    >
+    <ToolSection tool={EH_NHANCED} ready={kept !== null}>
       {leave === false && (
         <ToolPart>
           <Problem tone="warn">
@@ -100,7 +94,7 @@ export function EhNhancedOptions({ index = 0 }: { index?: number }) {
       )}
       {kept ? (
         <>
-          <SettingsGroup title="Search">
+          <ToolGroup id="search" title="Search">
             <Flag
               label="Sort tags by how often you searched them"
               help="When off, tags are sorted alphabetically. Selected tags always come first, and searches are still counted."
@@ -109,7 +103,7 @@ export function EhNhancedOptions({ index = 0 }: { index?: number }) {
                 keep({ options: { ...kept.options, scoreSorting } })
               }
             />
-          </SettingsGroup>
+          </ToolGroup>
           <TagLists kept={kept} keep={keep} say={say} />
           <TransmissionSettings say={say} />
           <ScriptImport onImport={importFound} onExport={exportKept} />

@@ -7,7 +7,7 @@ export function App() {
   const { name, version } = browser.runtime.getManifest();
   return (
     <main className="p-4">
-      <PageHeader name={name} version={version} compact />
+      <PageHeader name={name} version={version} where="popup" />
       <div className="space-y-4">
         <MediaToolkitPopup />
       </div>

@@ -2,41 +2,37 @@ import { cn } from "@/ui/utils";
 
 /**
  * The head of every page of the extension: its icon, its name and its
- * version, as the app's pages start with their `PageHeader`. The popup's is
- * smaller (`compact`), and does not rise into place: it is there at once.
+ * version. The popup starts with it, as the app's pages start with their
+ * `PageHeader`; the options page's sidebar is headed with it, as the app's
+ * sidebar is with its mark and its name, which a sidebar folded to its icons
+ * leaves out. Neither rises into place: both are there at once.
  */
 export function PageHeader({
   name,
   version,
-  compact = false,
+  where,
 }: {
   name: string;
   version: string;
-  compact?: boolean;
+  where: "popup" | "sidebar";
 }) {
+  const popup = where === "popup";
   return (
-    <header
-      className={cn("flex items-center", compact ? "mb-3 gap-3" : "mb-8 rise gap-4")}
-    >
+    <header className={cn("flex items-center gap-3", popup && "mb-3")}>
       <img
         src="/icon.svg"
         alt=""
         className={cn(
           // The icon's own corners, so that its shadow follows them.
           "shrink-0 rounded-[21%] shadow-float",
-          compact ? "size-9" : "size-12",
+          popup ? "size-9" : "size-8",
         )}
       />
-      <div className="min-w-0">
-        <h1
-          className={cn(
-            "font-semibold tracking-tight text-balance text-foreground",
-            compact ? "text-base leading-snug" : "text-2xl leading-tight",
-          )}
-        >
+      <div className="min-w-0 group-data-[collapsible=icon]:hidden">
+        <h1 className="text-base leading-snug font-semibold tracking-tight text-balance text-foreground">
           {name}
         </h1>
-        <p className={cn("text-muted-foreground", compact ? "text-xs" : "text-sm")}>
+        <p className={cn("text-muted-foreground", popup ? "text-xs" : "text-2xs")}>
           Version {version}
         </p>
       </div>

@@ -22,8 +22,9 @@ import { RemoveButton } from "@/ui/controls";
 import { FieldReason } from "@/ui/field-reason";
 import { FilePick } from "@/ui/file-pick";
 import { Input } from "@/ui/input";
-import { SettingsGroup, SettingsRow } from "@/ui/section-card";
+import { SettingsRow } from "@/ui/section-card";
 import { Tip } from "@/ui/tip";
+import { ToolGroup } from "@/ui/tool-group";
 import { cn } from "@/ui/utils";
 import { type Keyed, keyed, movedTo, newKey } from "./arranged";
 import { type How, ImportFound } from "./ImportFound";
@@ -179,7 +180,8 @@ export function SavedSearches({
   const shown = fresh ? [...rows, { key: fresh, item: EMPTY }] : rows;
 
   return (
-    <SettingsGroup
+    <ToolGroup
+      id="saved-searches"
       title="Saved searches"
       blurb="Those of the filter bar's menu, in its order. A name is given once; a search without one is called by its query."
     >
@@ -301,7 +303,7 @@ export function SavedSearches({
           It is taken out of the filter bar's menu of saved searches.
         </ConfirmDialog>
       )}
-    </SettingsGroup>
+    </ToolGroup>
   );
 }
 

@@ -1,4 +1,4 @@
-import { ArrowDownToLine, Send, Settings } from "lucide-react";
+import { Send, Settings } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { browser } from "wxt/browser";
 import { Button } from "@/ui/button";
@@ -9,6 +9,7 @@ import { Results } from "./Results";
 import type { Reached, SiteResult } from "./send";
 import * as settings from "./settings";
 import { keptAnswersTone, problemTone } from "./tones";
+import { MEDIA_TOOLKIT } from "./tool";
 import {
   keptAnswersWords,
   problemWords,
@@ -77,12 +78,7 @@ export function MediaToolkitPopup() {
   }
 
   return (
-    <ToolSection
-      id="media-toolkit"
-      icon={ArrowDownToLine}
-      title="Media Toolkit"
-      compact
-    >
+    <ToolSection tool={MEDIA_TOOLKIT} compact>
       <ToolPart>
         <Standing as="output" tone={standing.tone}>
           {standing.words}

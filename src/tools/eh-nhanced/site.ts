@@ -1,5 +1,5 @@
 // Where the tool runs: E-Hentai and ExHentai, which the user script treats
-// alike, the site's API, and the tool's section of the options page.
+// alike, the site's API, and the tool's page of the options page.
 
 /** The sites' origins. The content script's `matches` are on them. */
 export const SITES = ["https://e-hentai.org", "https://exhentai.org"] as const;
@@ -13,7 +13,7 @@ export const API = "https://api.e-hentai.org/api.php";
 /** The leave to reach the API, a host permission of the manifest. */
 export const API_ORIGINS = ["https://api.e-hentai.org/*"];
 
-/** The tool's section of the options page: its heading's id, and the address's fragment. */
+/** The tool's page of the options page: the address's fragment, `options.html#<SECTION>`. */
 export const SECTION = "eh-nhanced";
 
 /** The page of a gallery's torrents, where the tool sends a torrent to Transmission. */

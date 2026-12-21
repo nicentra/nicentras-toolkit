@@ -1,11 +1,11 @@
-import { ArrowDownToLine, Plug, Send, UserCheck } from "lucide-react";
+import { Plug, Send, UserCheck } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useId, useState } from "react";
 import { browser } from "wxt/browser";
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { FieldReason } from "@/ui/field-reason";
 import { Input } from "@/ui/input";
-import { SettingsGroup, SettingsRow } from "@/ui/section-card";
+import { SettingsRow } from "@/ui/section-card";
 import {
   Select,
   SelectContent,
@@ -14,6 +14,7 @@ import {
   SelectValue,
 } from "@/ui/select";
 import { Problem, Standing, type Tone } from "@/ui/standing";
+import { ToolGroup } from "@/ui/tool-group";
 import { ToolPart, ToolSection } from "@/ui/tool-section";
 import { cn, tw } from "@/ui/utils";
 import { takeAddress } from "./address";
@@ -24,6 +25,7 @@ import * as settings from "./settings";
 import { originsFor, siteOf } from "./sites";
 import type { Stores } from "./stores";
 import { answerTone, checkTone, problemTone } from "./tones";
+import { MEDIA_TOOLKIT } from "./tool";
 import {
   answerWords,
   checkWords,
@@ -269,14 +271,9 @@ export function MediaToolkitOptions() {
   };
 
   return (
-    <ToolSection
-      id="media-toolkit"
-      icon={ArrowDownToLine}
-      title="Media Toolkit"
-      blurb="Sends the browser's sessions of sites to Media Toolkit, the app on this machine that downloads with yt-dlp, so that it can download what needs an account. Only a click sends, and only to this machine."
-    >
+    <ToolSection tool={MEDIA_TOOLKIT} ready={sites !== null}>
       <form onSubmit={connect}>
-        <SettingsGroup>
+        <ToolGroup id="connection">
           <SettingsRow
             labelId={`${ids}-address-label`}
             htmlFor={`${ids}-address`}
@@ -314,7 +311,7 @@ export function MediaToolkitOptions() {
               Connect
             </Button>
           </div>
-        </SettingsGroup>
+        </ToolGroup>
       </form>
 
       {sites?.kind === "problem" && (
@@ -325,7 +322,7 @@ export function MediaToolkitOptions() {
         </ToolPart>
       )}
       {sites?.kind === "done" && (
-        <SettingsGroup title='Sent by "Send sessions"'>
+        <ToolGroup id="sent" title='Sent by "Send sessions"'>
           {wanted.length ? (
             <SiteList sites={wanted} {...siteList} />
           ) : (
@@ -343,15 +340,15 @@ export function MediaToolkitOptions() {
               Send sessions
             </Button>
           </div>
-        </SettingsGroup>
+        </ToolGroup>
       )}
       {sites?.kind === "done" && others.length > 0 && (
-        <SettingsGroup title="Other sites the app can use">
+        <ToolGroup id="other-sites" title="Other sites the app can use">
           <SiteList sites={others} {...siteList} />
-        </SettingsGroup>
+        </ToolGroup>
       )}
       {sites?.kind === "done" && (
-        <SettingsGroup>
+        <ToolGroup id="another-site">
           <SettingsRow
             labelId={`${ids}-another-label`}
             htmlFor={`${ids}-another`}
@@ -378,7 +375,7 @@ export function MediaToolkitOptions() {
               {typedNote}
             </FieldReason>
           </SettingsRow>
-        </SettingsGroup>
+        </ToolGroup>
       )}
 
       <ToolPart aria-live="polite">

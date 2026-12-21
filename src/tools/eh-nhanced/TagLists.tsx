@@ -7,7 +7,8 @@ import { FieldReason } from "@/ui/field-reason";
 import { FilterField } from "@/ui/filter-field";
 import { Input } from "@/ui/input";
 import { ScrollArea } from "@/ui/scroll-area";
-import { SettingsGroup, SettingsRow } from "@/ui/section-card";
+import { SettingsRow } from "@/ui/section-card";
+import { ToolGroup } from "@/ui/tool-group";
 import {
   byNsThenValue,
   type Entry,
@@ -94,7 +95,8 @@ export function TagLists({
 
   return (
     <>
-      <SettingsGroup
+      <ToolGroup
+        id="lists"
         title="Lists"
         blurb="What the query builder offers beside the tags of the search. Each search counts its content tags, formats and languages, and the builder shows those searched most first."
       >
@@ -110,7 +112,7 @@ export function TagLists({
             Reset all scores
           </Button>
         </div>
-      </SettingsGroup>
+      </ToolGroup>
       {LIST_NAMES.map((list) => (
         <List
           key={list}
@@ -208,7 +210,12 @@ function List({
   };
 
   return (
-    <SettingsGroup title={`${title} (${entries.length})`} blurb={BLURB[list]}>
+    <ToolGroup
+      id={list}
+      title={`${title} (${entries.length})`}
+      label={title}
+      blurb={BLURB[list]}
+    >
       <SettingsRow
         labelId={`${ids}-label`}
         htmlFor={`${ids}-add`}
@@ -290,7 +297,7 @@ function List({
           {filter.trim() && entries.length ? "No matches." : "Empty."}
         </p>
       )}
-    </SettingsGroup>
+    </ToolGroup>
   );
 }
 
