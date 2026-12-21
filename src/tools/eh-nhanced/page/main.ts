@@ -1,8 +1,8 @@
 // The tool in E-Hentai's and ExHentai's pages, which its content script
 // starts. Where the page has the site's search (`#f_search` in a form): the
 // submit hook, the "Query Builder" button and the gear that opens the tool's
-// settings. On a gallery's torrents page, the gear alone (#48 adds the
-// torrents' buttons). Anywhere else, nothing.
+// settings. On a gallery's torrents page, a button of each torrent that
+// sends it to Transmission, and the gear. Anywhere else, nothing.
 import { Settings as Gear } from "lucide";
 import { h } from "@/page/h";
 import { counted } from "../lists";
@@ -12,10 +12,12 @@ import { TORRENTS_PAGE } from "../site";
 import { openQueryBuilder } from "./builder";
 import { type Kept, readKept } from "./kept";
 import { icon, say, siteButton } from "./parts";
+import { installTorrentButtons } from "./torrents";
 
 export async function start(): Promise<void> {
   if (location.pathname === TORRENTS_PAGE) {
     document.documentElement.classList.add("nexh-ui");
+    installTorrentButtons();
     installGear();
     return;
   }

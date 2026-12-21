@@ -16,5 +16,5 @@ export const API_ORIGINS = ["https://api.e-hentai.org/*"];
 /** The tool's section of the options page: its heading's id, and the address's fragment. */
 export const SECTION = "eh-nhanced";
 
-/** The page of a gallery's torrents, where the tool shows its gear alone (#48 adds its buttons). */
+/** The page of a gallery's torrents, where the tool sends a torrent to Transmission. */
 export const TORRENTS_PAGE = "/gallerytorrents.php";

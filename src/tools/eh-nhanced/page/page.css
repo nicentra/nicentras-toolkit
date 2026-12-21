@@ -61,6 +61,44 @@ html.nexh-ui {
     outline-offset: 2px;
   }
 
+  /* ---- A gallery's torrents ------------------------------------------------ */
+  #torrentinfo input.nexh-tr-btn {
+    box-sizing: border-box;
+    width: 22px;
+    height: 18px;
+    min-width: 0;
+    min-height: 0;
+    margin: 0 5px 0 0;
+    padding: 0;
+    border-width: 1px;
+    border-radius: 3px;
+    vertical-align: middle;
+    font-size: 12px;
+    font-weight: bold;
+    line-height: 16px;
+    cursor: pointer;
+  }
+  #torrentinfo input.nexh-tr-btn:disabled {
+    cursor: progress;
+    opacity: 0.5;
+  }
+  #torrentinfo input.nexh-tr-btn:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 1px;
+  }
+  .nexh-tr-status {
+    margin: 3px 0 0 33px;
+    font-style: italic;
+  }
+  .nexh-tr-status:empty {
+    display: none;
+  }
+  .nexh-tr-status.error {
+    color: #e53935;
+    font-style: normal;
+    font-weight: bold;
+  }
+
   /* ---- The query builder -------------------------------------------------- */
   dialog#nexh_panel {
     box-sizing: border-box;
