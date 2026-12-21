@@ -22,6 +22,67 @@ export const TORRENTS = [
   { name: `${GALLERY.title}-1280x.zip`, key: "standinkey0002", hash: "2".repeat(40) },
 ] as const;
 
+/**
+ * The made-up gallery's titles as the site's API gives them (`gdata`), with
+ * HTML's character references in them, as the real API writes titles, and
+ * characters that Windows refuses in a file name.
+ */
+export const API_TITLES = {
+  title:
+    "[Stand-in Circle (Made-up Artist)] A Gallery of the Tests: &quot;Part 1/2&quot; &amp; More? [English]",
+  title_jpn:
+    "[スタンドイン・サークル (架空の作家)] テストの画廊: &quot;第1/2部&quot; &amp; その他? &#x2605;&#39;",
+} as const;
+
+/** The Japanese title, its references decoded, which a torrent is named after. */
+export const DECODED_TITLE_JPN =
+  '[スタンドイン・サークル (架空の作家)] テストの画廊: "第1/2部" & その他? ★\'';
+
+/**
+ * The site's API's answer to `gdata` of the made-up gallery, in its real
+ * shape (eh-real/api.json), its letters beyond ASCII and its slashes escaped
+ * as the real one escapes them; or the API's own error where the token is
+ * not the gallery's.
+ */
+export function gdataAnswer(gid: number, token: string): string {
+  const gallery =
+    gid === GALLERY.gid && token === GALLERY.token
+      ? {
+          gid,
+          token,
+          ...API_TITLES,
+          category: "Doujinshi",
+          thumb: "https://ehgt.org/w/00/000/00000-standin.webp",
+          uploader: "stand-in",
+          posted: "1797768000",
+          filecount: "24",
+          filesize: 53_687_091,
+          expunged: false,
+          rating: "4.50",
+          torrentcount: String(TORRENTS.length),
+          torrents: [],
+          tags: ["language:english", "artist:made-up artist"],
+        }
+      : { gid, error: "Key missing, or incorrect key provided." };
+  return JSON.stringify({ gmetadata: [gallery] })
+    .replaceAll("/", "\\/")
+    .replace(
+      /[\u0080-\uffff]/g,
+      (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
+    );
+}
+
+/**
+ * A made-up torrent: a small bencoded dictionary, whose file is `name`, as
+ * the tracker serves one. It begins with "d", as every torrent does.
+ */
+export function torrentFile(name: string): Uint8Array<ArrayBuffer> {
+  const text = (value: string) => `${new TextEncoder().encode(value).length}:${value}`;
+  return new TextEncoder().encode(
+    `d8:announce${text("https://ehtracker.org/stand-in/announce")}4:infod6:lengthi1024e4:name${text(name)}12:piece lengthi16384e6:pieces${text("p".repeat(20))}ee`,
+  );
+}
+
 const escape = (text: string) =>
   text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 

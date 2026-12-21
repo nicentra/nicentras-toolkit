@@ -1,41 +1,89 @@
-// How the tool's part in E-Hentai's page asks the background script for what
-// a web page cannot do: open the options page, and ask the site's API for
-// the artists it suggests, which the page's own realm could ask only within
-// the site's CORS. A message names the tool, so that each tool's listener
+// How the tool's parts ask the background script for what they cannot do
+// themselves. Its part in E-Hentai's page asks to open the options page, for
+// the artists the site's API suggests, which the page's own realm could ask
+// only within the site's CORS, and to send a gallery's torrent to
+// Transmission. Its section of the options page asks to test the connection
+// to Transmission. A message names the tool, so that each tool's listener
 // answers its own.
 //
-// The listener answers a content script, and so answers only this: a message
-// of the tool's, of a kind it knows, each of its fields what that kind takes
-// and no field more, from this extension's content script on a page of
-// E-Hentai or ExHentai. What it does is no more than the site's page could
-// do itself: it sends the site's API what was typed, without the browser's
-// cookies, and reads nothing of another tool's, of a session or of the
-// owner's other tabs. A kind of message is one entry of `KINDS`.
+// The listener answers only this: a message of the tool's, of a kind it
+// knows, each of its fields what that kind takes and no field more, from
+// whom the kind is for. A kind of the page is answered for this extension's
+// content script on a page of E-Hentai or ExHentai; the test of the
+// connection, for the extension's own pages alone.
+//
+// What it does for the page is no more than the site's page could do
+// itself, with one exception. It sends the site's API what was typed and
+// asks it for a gallery's title, without the browser's cookies; it
+// downloads a torrent of the site's tracker with the browser's cookies, as
+// the page's own link does. The exception is Transmission: a torrent of the
+// tracker, added and renamed, is the one thing the page can have done with
+// Transmission's password, and only on a click in the page. The password goes
+// into the request to Transmission and nowhere else: the page hears each
+// step and how it ended, in words, and nothing of the settings.
+//
+// The sending of a torrent goes over a port (`runtime.connect`), so that the
+// page hears each step: a port is held to the rule of a message, its first
+// message is the one it is for, and it is answered on the port alone. A
+// kind of message is one entry of `KINDS`.
 import { type Browser, browser } from "wxt/browser";
+import { keptAwake } from "@/background/awake";
 import { showSection } from "@/ui/show-section";
 import { API, SECTION, SITES } from "./site";
+import {
+  isGid,
+  isToken,
+  isTorrentAddress,
+  MOST_HEADING,
+  sendTorrent,
+  type TorrentAsk,
+  testTransmission,
+  wordsOf,
+} from "./torrent";
 
 const TOOL = "eh-nhanced";
 
 /** The most that is sent of what is typed: as long as a search of the site can be. */
 export const MOST_TYPED = 200;
 
+/** What a test of the connection to Transmission said. */
+export type Tested = { connected: boolean; words: string };
+
 type Asks = {
   /** Show the tool's section of the options page. */
   openOptions: { args: Record<string, never>; answer: null };
   /** The artists the site suggests for what is typed, in the site's order. */
   suggest: { args: { text: string }; answer: string[] };
+  /** Send a gallery's torrent to Transmission, over a port: each step, then what came of it. */
+  sendTorrent: { args: TorrentAsk; answer: string };
+  /** Ask Transmission for its version, from the options page. */
+  testTransmission: { args: Record<string, never>; answer: Tested };
 };
+
+/** Who a kind of message is for: the tool's part in the sites' pages, or the extension's own pages. */
+type From = "site" | "page";
 
 type Kind<K extends keyof Asks> = {
+  from: From;
+  /** Whether it is asked over a port, which hears each step, rather than as a message. */
+  port?: true;
   /** What each field of the message must be, beside `tool` and `ask`. */
-  fields: { [F in keyof Asks[K]["args"]]-?: (value: unknown) => boolean };
-  answer: (args: Asks[K]["args"]) => Promise<Asks[K]["answer"]>;
+  fields: { [F in keyof Asks[K]["args"]]-?: (value: unknown, args: object) => boolean };
+  answer: (args: Asks[K]["args"], asker: Asker) => Promise<Asks[K]["answer"]>;
 };
 
-/** Each kind of message the listener answers: its fields, and what answers it. */
+/** Who asked, and how a step is said to them. */
+type Asker = { sender: Browser.runtime.MessageSender; step: (words: string) => void };
+
+/** Firefox's tab, which the types (Chrome's) lack: the cookie store it is in. */
+interface FirefoxTab extends Browser.tabs.Tab {
+  cookieStoreId?: string;
+}
+
+/** Each kind of message the listener answers: who for, its fields, and what answers it. */
 const KINDS: { [K in keyof Asks]: Kind<K> } = {
   openOptions: {
+    from: "site",
     fields: {},
     answer: async () => {
       await showSection(SECTION);
@@ -43,10 +91,34 @@ const KINDS: { [K in keyof Asks]: Kind<K> } = {
     },
   },
   suggest: {
+    from: "site",
     fields: {
       text: (value) => typeof value === "string" && value.length <= MOST_TYPED,
     },
     answer: ({ text }) => suggestArtists(text),
+  },
+  sendTorrent: {
+    from: "site",
+    port: true,
+    fields: {
+      // A torrent of the tracker, of the gallery the message names.
+      url: (value, args) => isTorrentAddress(value, (args as { gid?: unknown }).gid),
+      gid: isGid,
+      token: isToken,
+      heading: (value) => typeof value === "string" && value.length <= MOST_HEADING,
+    },
+    answer: (ask, { sender, step }) =>
+      keptAwake(() =>
+        sendTorrent(ask, {
+          store: (sender.tab as FirefoxTab | undefined)?.cookieStoreId,
+          step,
+        }),
+      ),
+  },
+  testTransmission: {
+    from: "page",
+    fields: {},
+    answer: () => keptAwake(testTransmission),
   },
 };
 
@@ -54,8 +126,8 @@ type Message = {
   [K in keyof Asks]: { tool: typeof TOOL; ask: K } & Asks[K]["args"];
 }[keyof Asks];
 
-/** Ask the background script, from the page. */
-export async function ask<K extends keyof Asks>(
+/** Ask the background script, from the page or from the options page: a kind asked as a message. */
+export async function ask<K extends Exclude<keyof Asks, "sendTorrent">>(
   what: K,
   ...[args]: Asks[K]["args"] extends Record<string, never>
     ? []
@@ -68,22 +140,110 @@ export async function ask<K extends keyof Asks>(
   })) as Asks[K]["answer"];
 }
 
-/** Have the background script answer the tool's messages from its pages on the sites. */
+/** What goes back over the port of a sending: each step, then how it ended. */
+export type Heard = { step: string } | { done: string } | { failed: string };
+
+/** What the page says where the port is gone before the sending ended. */
+const NO_ANSWER = "The extension's background script did not answer.";
+
+/**
+ * Have the background script send a gallery's torrent to Transmission, from
+ * the page: `onStep` hears each step; it resolves with what came of it, and
+ * rejects with what stood in the way, in words either way.
+ */
+export function askSendTorrent(
+  args: TorrentAsk,
+  onStep: (words: string) => void,
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const port = browser.runtime.connect({ name: TOOL });
+    let ended = false;
+    port.onMessage.addListener((heard: unknown) => {
+      if (ended || typeof heard !== "object" || heard === null) return;
+      if ("step" in heard && typeof heard.step === "string") {
+        onStep(heard.step);
+        return;
+      }
+      ended = true;
+      port.disconnect();
+      if ("done" in heard && typeof heard.done === "string") resolve(heard.done);
+      else
+        reject(
+          new Error(
+            "failed" in heard && typeof heard.failed === "string"
+              ? heard.failed
+              : NO_ANSWER,
+          ),
+        );
+    });
+    port.onDisconnect.addListener(() => {
+      if (ended) return;
+      ended = true;
+      reject(new Error(NO_ANSWER));
+    });
+    port.postMessage({ ...args, tool: TOOL, ask: "sendTorrent" });
+  });
+}
+
+/** Have the background script answer the tool's messages and ports. */
 export function listen(): void {
   browser.runtime.onMessage.addListener(
     (message: unknown, sender: Browser.runtime.MessageSender) => {
-      if (!isMessage(message) || !fromSite(sender)) return undefined;
+      if (!isMessage(message)) return undefined;
       const { tool: _tool, ask: kind, ...args } = message;
-      return answer(kind, args as Asks[typeof kind]["args"]);
+      const { port, from } = KINDS[kind];
+      if (port || !isFrom(from, sender)) return undefined;
+      return answer(kind, args as Asks[typeof kind]["args"], {
+        sender,
+        step: () => undefined,
+      });
     },
   );
+
+  browser.runtime.onConnect.addListener((port: Browser.runtime.Port) => {
+    if (port.name !== TOOL) return;
+    const sender = port.sender;
+    if (!sender || !fromSite(sender)) {
+      port.disconnect();
+      return;
+    }
+    let open = true;
+    port.onDisconnect.addListener(() => {
+      open = false;
+    });
+    const say = (heard: Heard) => {
+      if (open) port.postMessage(heard);
+    };
+    // The first message is the one the port is for; there is no second.
+    const heard = (message: unknown) => {
+      port.onMessage.removeListener(heard);
+      if (!isMessage(message)) {
+        port.disconnect();
+        return;
+      }
+      const { tool: _tool, ask: kind, ...args } = message;
+      // The sending of a torrent is the one kind asked over a port.
+      if (kind !== "sendTorrent" || !isFrom(KINDS[kind].from, sender)) {
+        port.disconnect();
+        return;
+      }
+      KINDS.sendTorrent
+        .answer(args as TorrentAsk, { sender, step: (words) => say({ step: words }) })
+        .then(
+          (done) => say({ done }),
+          (error: unknown) => say({ failed: wordsOf(error) }),
+        );
+    };
+    port.onMessage.addListener(heard);
+  });
 }
 
 function answer<K extends keyof Asks>(
   kind: K,
   args: Asks[K]["args"],
+  asker: Asker,
 ): Promise<Asks[K]["answer"]> {
-  return KINDS[kind].answer(args);
+  return KINDS[kind].answer(args, asker);
 }
 
 /** Whether `message` is one the listener answers, field by field. */
@@ -93,13 +253,19 @@ export function isMessage(message: unknown): message is Message {
   const { tool, ask: kind, ...args } = message as Record<string, unknown>;
   if (tool !== TOOL || typeof kind !== "string" || !Object.hasOwn(KINDS, kind))
     return false;
-  const fields: Record<string, (value: unknown) => boolean> =
+  const fields: Record<string, (value: unknown, args: object) => boolean> =
     KINDS[kind as keyof Asks].fields;
   const wanted = Object.keys(fields);
   return (
     Object.keys(args).length === wanted.length &&
-    wanted.every((name) => Object.hasOwn(args, name) && fields[name]?.(args[name]))
+    wanted.every(
+      (name) => Object.hasOwn(args, name) && fields[name]?.(args[name], args),
+    )
   );
+}
+
+function isFrom(from: From, sender: Browser.runtime.MessageSender): boolean {
+  return from === "site" ? fromSite(sender) : fromOwnPage(sender);
 }
 
 /** Whether it came from this extension's content script on a page of the sites. */
@@ -111,6 +277,14 @@ export function fromSite(sender: Browser.runtime.MessageSender): boolean {
   } catch {
     return false;
   }
+}
+
+/** Whether it came from one of the extension's own pages, as Media Toolkit's listener takes it. */
+export function fromOwnPage(sender: Browser.runtime.MessageSender): boolean {
+  return (
+    sender.id === browser.runtime.id &&
+    !!sender.url?.startsWith(browser.runtime.getURL("/"))
+  );
 }
 
 /**

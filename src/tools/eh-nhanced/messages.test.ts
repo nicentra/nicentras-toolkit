@@ -2,7 +2,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { browser } from "wxt/browser";
 import { fakeBrowser } from "wxt/testing/fake-browser";
 import contentScript from "../../entrypoints/eh-nhanced.content";
-import { artistsIn, listen, MOST_TYPED } from "./messages";
+import { promised } from "../../test/browser";
+import { GALLERY, gdataAnswer, TORRENTS, torrentFile } from "../../test/e-hentai";
+import { fakePorts } from "../../test/ports";
+import { fakeTransmission } from "../../test/transmission";
+import {
+  artistsIn,
+  ask,
+  askSendTorrent,
+  type Heard,
+  listen,
+  MOST_TYPED,
+} from "./messages";
+import * as settings from "./settings";
 import { SITES } from "./site";
 
 const OPEN = { tool: "eh-nhanced", ask: "openOptions" };
@@ -78,7 +90,7 @@ describe("the background's answer to the sites' pages", () => {
 
   it.each([
     ["another tool's message", { ...SUGGEST, tool: "danbooru-nhanced" }],
-    ["a kind it does not know", { tool: "eh-nhanced", ask: "sendTorrent", text: "x" }],
+    ["a kind it does not know", { tool: "eh-nhanced", ask: "addTorrent", text: "x" }],
     ["a field it does not know", { ...SUGGEST, url: "https://example.org/" }],
     ["a field the kind does not take", { ...OPEN, text: "tes" }],
     ["a message without its field", { tool: "eh-nhanced", ask: "suggest" }],
@@ -136,5 +148,235 @@ describe("the artists in the API's answer", () => {
   it("are none in an answer that has none", () => {
     expect(artistsIn('{"tags":[]}')).toEqual([]);
     expect(artistsIn("<html>")).toEqual([]);
+  });
+});
+
+const [TORRENT] = TORRENTS;
+const ADDRESS = `https://ehtracker.org/get/${GALLERY.gid}/${TORRENT.key}/${TORRENT.hash}.torrent`;
+const SEND = {
+  tool: "eh-nhanced",
+  ask: "sendTorrent",
+  url: ADDRESS,
+  gid: String(GALLERY.gid),
+  token: GALLERY.token,
+  heading: GALLERY.title,
+};
+/** The content script on a gallery's torrents, in a tab outside containers. */
+const FROM_TORRENTS = {
+  id: fakeBrowser.runtime.id,
+  url: `https://e-hentai.org/gallerytorrents.php?gid=${GALLERY.gid}&t=${GALLERY.token}`,
+  tab: { id: 7, cookieStoreId: "firefox-default" },
+};
+const FROM_OPTIONS = { id: fakeBrowser.runtime.id, url: OPTIONS };
+const PASSWORD = "a made up password";
+
+/**
+ * Transmission, the tracker and the API in place of `fetch`, Transmission's
+ * settings kept, and Firefox's leave for all three.
+ */
+async function standIns() {
+  const url = "http://localhost:9091/transmission/rpc";
+  await settings.setTransmission({ url, username: "owner", password: PASSWORD });
+  vi.spyOn(promised.permissions, "contains").mockResolvedValue(true);
+  return fakeTransmission(url, { username: "owner", password: PASSWORD }, (address) => {
+    if (address === ADDRESS) return new Response(torrentFile(TORRENT.name));
+    return new Response(gdataAnswer(GALLERY.gid, GALLERY.token));
+  });
+}
+
+/**
+ * Connect to the background script from `sender` and send `message` on the
+ * port; what came back over it, and whether the background script closed it.
+ */
+async function overPort(message: unknown, sender: object = FROM_TORRENTS) {
+  listen();
+  fakePorts(sender);
+  const port = browser.runtime.connect({ name: "eh-nhanced" });
+  const heard: unknown[] = [];
+  let closed = false;
+  port.onMessage.addListener((said: unknown) => {
+    heard.push(said);
+  });
+  port.onDisconnect.addListener(() => {
+    closed = true;
+  });
+  port.postMessage(message);
+  await vi.waitFor(() =>
+    expect(
+      closed ||
+        heard.some((said) => "done" in (said as Heard) || "failed" in (said as Heard)),
+    ).toBe(true),
+  );
+  return { heard, closed };
+}
+
+describe("a torrent sent over a port", () => {
+  it("is sent, and each step said, then what came of it", async () => {
+    const transmission = await standIns();
+
+    const { heard } = await overPort(SEND);
+
+    expect(heard).toEqual([
+      { step: "Downloading torrent…" },
+      { step: "Adding to Transmission…" },
+      { step: "Renaming…" },
+      {
+        done: expect.stringMatching(
+          /^Added as ".+ \[GID 1234567 GT 0a1b2c3d4e\]\.zip"\.$/,
+        ),
+      },
+    ]);
+    expect(transmission.added).toHaveLength(1);
+    // Nothing of the settings goes back to the page.
+    expect(JSON.stringify(heard)).not.toContain(PASSWORD);
+    expect(JSON.stringify(heard)).not.toContain("9091");
+  });
+
+  it("says what stood in the way, in words", async () => {
+    await standIns();
+    const container = {
+      ...FROM_TORRENTS,
+      tab: { id: 7, cookieStoreId: "firefox-container-2" },
+    };
+
+    const { heard } = await overPort(SEND, container);
+
+    expect(heard).toEqual([
+      {
+        failed:
+          "Not sent: the extension downloads a torrent with the cookies of the tabs outside containers and private windows. Send it from such a tab.",
+      },
+    ]);
+  });
+
+  it("is said to the page as the steps come, and ends with what came of it", async () => {
+    await standIns();
+    listen();
+    fakePorts(FROM_TORRENTS);
+    const steps: string[] = [];
+
+    const done = await askSendTorrent(
+      { url: ADDRESS, gid: SEND.gid, token: SEND.token, heading: SEND.heading },
+      (step) => steps.push(step),
+    );
+
+    expect(done).toMatch(/^Added as /);
+    expect(steps).toEqual([
+      "Downloading torrent…",
+      "Adding to Transmission…",
+      "Renaming…",
+    ]);
+  });
+
+  it("is said to the page to have failed, where the background script does not take it", async () => {
+    const transmission = await standIns();
+    listen();
+    fakePorts({ ...FROM_TORRENTS, url: "https://example.org/" });
+
+    await expect(
+      askSendTorrent(
+        { url: ADDRESS, gid: SEND.gid, token: SEND.token, heading: SEND.heading },
+        () => undefined,
+      ),
+    ).rejects.toThrow("The extension's background script did not answer.");
+    expect(transmission.requests).toEqual([]);
+  });
+
+  it.each([
+    [
+      "an address of another host",
+      { ...SEND, url: ADDRESS.replace("ehtracker.org", "example.org") },
+    ],
+    ["an address of plain http", { ...SEND, url: ADDRESS.replace("https:", "http:") }],
+    [
+      "an address that is no torrent",
+      { ...SEND, url: ADDRESS.replace(".torrent", ".zip") },
+    ],
+    ["a torrent of another gallery", { ...SEND, gid: "7654321" }],
+    ["a gallery that is no number", { ...SEND, gid: "1234567x" }],
+    ["a token of another form", { ...SEND, token: "0A1B2C3D4E" }],
+    ["a token too long", { ...SEND, token: `${GALLERY.token}0` }],
+    ["a heading too long", { ...SEND, heading: "t".repeat(1_001) }],
+    ["a field too many", { ...SEND, cookies: "all of them" }],
+    ["a field missing", (({ heading: _, ...rest }) => rest)(SEND)],
+    ["another kind", { ...SEND, ask: "suggest" }],
+    ["another tool's message", { ...SEND, tool: "media-toolkit" }],
+  ])("is refused with %s, and the port closed", async (_, message) => {
+    const transmission = await standIns();
+
+    expect(await overPort(message)).toEqual({ heard: [], closed: true });
+    expect(transmission.requests).toEqual([]);
+  });
+
+  it.each([
+    [
+      "another site",
+      { ...FROM_TORRENTS, url: "https://example.org/gallerytorrents.php" },
+    ],
+    ["another extension", { ...FROM_TORRENTS, id: "someone-else@example.org" }],
+    ["the extension's own page", { ...FROM_OPTIONS, tab: FROM_TORRENTS.tab }],
+  ])("is refused from %s, and the port closed", async (_, sender) => {
+    const transmission = await standIns();
+
+    expect(await overPort(SEND, sender)).toEqual({ heard: [], closed: true });
+    expect(transmission.requests).toEqual([]);
+  });
+
+  it("is refused as a message, which hears no step", async () => {
+    const transmission = await standIns();
+
+    expect(await asked(SEND, FROM_TORRENTS)).toBeUndefined();
+    expect(transmission.requests).toEqual([]);
+  });
+
+  it("leaves another tool's port alone", async () => {
+    listen();
+    fakePorts(FROM_TORRENTS);
+
+    const port = browser.runtime.connect({ name: "media-toolkit" });
+    port.postMessage(SEND);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    // Not closed: its listener is another tool's to be.
+    expect((port as unknown as { closed: boolean }).closed).toBe(false);
+  });
+});
+
+describe("the test of the connection", () => {
+  it("is answered for the options page", async () => {
+    await standIns();
+
+    expect(
+      await asked({ tool: "eh-nhanced", ask: "testTransmission" }, FROM_OPTIONS),
+    ).toEqual({
+      connected: true,
+      words: "Connected to Transmission 4.1.0 (stand-in) (JSON-RPC).",
+    });
+  });
+
+  it.each([
+    ["a content script", FROM_TORRENTS],
+    ["another extension's page", { ...FROM_OPTIONS, id: "someone-else@example.org" }],
+  ])("is refused for %s", async (_, sender) => {
+    const transmission = await standIns();
+
+    expect(
+      await asked({ tool: "eh-nhanced", ask: "testTransmission" }, sender),
+    ).toBeUndefined();
+    expect(transmission.requests).toEqual([]);
+  });
+
+  it("is asked by the options page", async () => {
+    await standIns();
+    listen();
+    const send = vi
+      .spyOn(promised.runtime, "sendMessage")
+      .mockResolvedValue({ connected: true, words: "Connected." });
+
+    expect(await ask("testTransmission")).toEqual({
+      connected: true,
+      words: "Connected.",
+    });
+    expect(send).toHaveBeenCalledWith({ tool: "eh-nhanced", ask: "testTransmission" });
   });
 });
