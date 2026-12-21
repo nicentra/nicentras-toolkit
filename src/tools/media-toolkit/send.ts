@@ -70,7 +70,7 @@ export async function status(): Promise<Reached<null>> {
 export async function sites(): Promise<Reached<SiteStanding[]>> {
   const reached = await reach();
   if (reached.kind !== "done") return reached;
-  const listed = await listSites(reached.value);
+  const listed = await listAndForget(reached.value);
   if (listed.kind !== "ok")
     return { ...reached, kind: "problem", problem: problemOf(listed) };
   const chosen = await settings.chosenStores.getValue();
@@ -114,12 +114,42 @@ export async function send(names?: readonly string[]): Promise<Reached<SiteResul
 }
 
 /**
+ * A sending that began and was never through, and how far it got: which of
+ * its sites the app took before it was cut off, as the app's list says it.
+ */
+export type Unfinished = settings.Begun & {
+  /**
+   * Its sites the app lists with a session it got since the sending began
+   * (`saved`, in seconds, from `at` on, in ms). Null where the app could not
+   * be asked.
+   */
+  taken: string[] | null;
+};
+
+/**
  * The last sending that began and was never through, where it is not under
  * way: the browser quit or crashed in the middle. None where it went through.
+ * The app is asked how far it got: its list says when it got each site's
+ * session, which needs nothing written as each site is sent, and holds also
+ * where the writing was what was cut off.
  */
-export async function unfinished(): Promise<settings.Begun | null> {
+export async function unfinished(): Promise<Unfinished | null> {
   const begun = await settings.begun.getValue();
-  return begun && !underWay.has(begun.at) ? begun : null;
+  if (!begun || underWay.has(begun.at)) return null;
+  return { ...begun, taken: await takenOf(begun) };
+}
+
+/** The sites of a sending that the app took since it began; null where it could not be asked. */
+async function takenOf(begun: settings.Begun): Promise<string[] | null> {
+  if (!begun.sites.length) return [];
+  const reached = await reach();
+  if (reached.kind !== "done") return null;
+  const listed = await listAndForget(reached.value);
+  if (listed.kind !== "ok") return null;
+  return begun.sites.filter((name) => {
+    const saved = listed.value.find((site) => site.site === name)?.saved ?? null;
+    return saved !== null && saved * 1000 >= begun.at;
+  });
 }
 
 async function sendAll(
@@ -129,7 +159,7 @@ async function sendAll(
   const reached = await reach();
   if (reached.kind !== "done") return reached;
   const connection = reached.value;
-  const listed = await listSites(connection);
+  const listed = await listAndForget(connection);
   if (listed.kind !== "ok")
     return { ...reached, kind: "problem", problem: problemOf(listed) };
 
@@ -182,21 +212,48 @@ async function sendAll(
  * Have the app ask a site who is signed in with the session it keeps, and
  * keep the answer beside the site. Nothing of the browser is read or sent.
  * Where nothing was checked (the app cannot ask the site, has no session of
- * it, or could not be reached), what was kept stays as it was. The background
- * script is kept awake until the app has answered: a site may take its time.
+ * it, or could not be reached), what was kept stays as it was, unless the app
+ * refused and its list then says it keeps no session of the site any more.
+ * The background script is kept awake until the app has answered: a site may
+ * take its time.
  */
 export function check(site: string): Promise<Reached<Outcome<settings.Answer>>> {
   return keptAwake(async () => {
     const reached = await reach();
     if (reached.kind !== "done") return reached;
     const checked = await checkSession(reached.value, site);
-    if (checked.kind !== "ok") return { ...reached, value: checked };
+    if (checked.kind !== "ok") {
+      // Whether the app refused for want of a session is its list's to say,
+      // not the words of its refusal.
+      if (checked.kind === "refused") await listAndForget(reached.value);
+      return { ...reached, value: checked };
+    }
     const answer = { ...checked.value, at: Date.now() };
     await keepBySite(settings.answers, (kept) => {
       kept[site] = answer;
     });
     return { ...reached, value: { kind: "ok", value: answer } };
   });
+}
+
+/**
+ * The sites the app lists. An answer is about the session it was asked of: a
+ * site the app lists without a session (`saved` is null) loses its answer,
+ * where that was asked before the list was. One asked since is about a
+ * session the list may not know of yet.
+ */
+async function listAndForget(connection: Connection): Promise<Outcome<ListedSite[]>> {
+  const asked = Date.now();
+  const listed = await listSites(connection);
+  if (listed.kind !== "ok") return listed;
+  const gone = new Set(
+    listed.value.filter((site) => site.saved === null).map((site) => site.site),
+  );
+  await keepBySite(settings.answers, (kept) => {
+    for (const [site, answer] of Object.entries(kept))
+      if (gone.has(site) && answer.at <= asked) delete kept[site];
+  });
+  return listed;
 }
 
 /** What is kept by site: each site's answer, and what each site missed. */
@@ -208,16 +265,27 @@ type BySite<T> = {
 /** The writes to what is kept by site, one after the other, so that none is lost. */
 let keeping: Promise<void> = Promise.resolve();
 
+/** Change what is kept by site. Where the change changed nothing, nothing is written. */
 function keepBySite<T>(item: BySite<T>, change: (kept: Record<string, T>) => void) {
   // A write that failed holds up none after it.
   keeping = keeping
     .catch(() => undefined)
     .then(async () => {
-      const kept = { ...(await item.getValue()) };
+      const before = await item.getValue();
+      const kept = { ...before };
       change(kept);
-      await item.setValue(kept);
+      if (!sameEntries(before, kept)) await item.setValue(kept);
     });
   return keeping;
+}
+
+/** Whether two records hold the same values under the same keys. */
+function sameEntries<T>(one: Record<string, T>, other: Record<string, T>): boolean {
+  const keys = Object.keys(one);
+  return (
+    keys.length === Object.keys(other).length &&
+    keys.every((key) => Object.hasOwn(other, key) && other[key] === one[key])
+  );
 }
 
 async function sendOne(
@@ -294,7 +362,14 @@ async function mayRead(site: string): Promise<boolean> {
 }
 
 function unlisted(site: string): ListedSite {
-  return { site, wanted: false, saved: null, storage: [], checks: false };
+  return {
+    site,
+    wanted: false,
+    saved: null,
+    storage: [],
+    missing: null,
+    checks: false,
+  };
 }
 
 /** A question that is no request for a site's session has no refusal of its own. */

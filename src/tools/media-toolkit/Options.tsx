@@ -19,7 +19,7 @@ import { cn, tw } from "@/ui/utils";
 import { takeAddress } from "./address";
 import { ask } from "./messages";
 import { Results } from "./Results";
-import type { Reached, SiteResult, SiteStanding } from "./send";
+import type { Reached, SiteResult, SiteStanding, Unfinished } from "./send";
 import * as settings from "./settings";
 import { originsFor, siteOf } from "./sites";
 import type { Stores } from "./stores";
@@ -27,7 +27,7 @@ import { answerTone, checkTone, problemTone } from "./tones";
 import {
   answerWords,
   checkWords,
-  missingWords,
+  lackingWords,
   problemWords,
   storeChoiceWords,
   storesWords,
@@ -56,7 +56,7 @@ export function MediaToolkitOptions() {
   const [missed, setMissed] = useState<Record<string, settings.Missed>>({});
   const [checking, setChecking] = useState<string[]>([]);
   const [notes, setNotes] = useState<Record<string, Said>>({});
-  const [unfinished, setUnfinished] = useState<settings.Begun | null>(null);
+  const [unfinished, setUnfinished] = useState<Unfinished | null>(null);
 
   const askUnfinished = useCallback(() => {
     ask("unfinished").then(setUnfinished, () => setUnfinished(null));
@@ -177,7 +177,10 @@ export function MediaToolkitOptions() {
   /**
    * Have the app ask the site who is signed in with the session it keeps. The
    * answer is kept by the background script and shown in the site's row; why
-   * nothing was checked is said there until the next check or sending.
+   * nothing was checked is said there until the next check or sending. Where
+   * the app refused, the sites are listed again: it may keep no session of
+   * the site any more, and the row then says so, without the answer of the
+   * session that is gone.
    */
   function check(site: string) {
     const say = (said: Said) => setNotes((notes) => ({ ...notes, [site]: said }));
@@ -194,13 +197,15 @@ export function MediaToolkitOptions() {
             return;
           }
           const checked = reached.value;
-          if (checked.kind === "ok")
+          if (checked.kind === "ok") {
             setAnswers((kept) => ({ ...kept, [site]: checked.value }));
-          else
-            say({
-              tone: checkTone(checked),
-              words: checkWords(checked, reached.address),
-            });
+            return;
+          }
+          say({
+            tone: checkTone(checked),
+            words: checkWords(checked, reached.address),
+          });
+          if (checked.kind === "refused") listSites();
         },
         () =>
           say({
@@ -420,10 +425,7 @@ function SiteList({
         const busy = checking.includes(site.site);
         const answer = answers[site.site];
         const note = notes[site.site];
-        // Said of the session it is about alone: one the app got from
-        // elsewhere since has another `saved`.
-        const lacking = missed[site.site];
-        const lacks = lacking && site.saved !== null && lacking.saved === site.saved;
+        const lacks = lackingWords(site, missed[site.site]);
         return (
           <li key={site.site}>
             {/* A row named by its site, which has several controls. */}
@@ -442,16 +444,7 @@ function SiteList({
               }
               under={
                 <div className="mt-1.5 space-y-1.5">
-                  {lacks && (
-                    <Standing tone="warn">
-                      {missingWords(
-                        site.site,
-                        lacking.missing,
-                        lacking.page,
-                        lacking.container,
-                      )}
-                    </Standing>
-                  )}
+                  {lacks && <Standing tone="warn">{lacks}</Standing>}
                   {site.stores && (
                     <StoreOfSite
                       site={site.site}

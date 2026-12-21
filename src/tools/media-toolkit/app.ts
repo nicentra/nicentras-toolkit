@@ -45,6 +45,13 @@ export type ListedSite = {
   saved: number | null;
   /** The names of the values of the page's local storage the app wants. */
   storage: string[];
+  /**
+   * Those of them the session the app keeps came without, in the order of
+   * `storage`: none where nothing lacks, where no session is kept, and where
+   * the extension did not send the session kept. Null where the app does not
+   * say it, as one older than the field (#37).
+   */
+  missing: string[] | null;
   /** Whether the app can ask the site who is signed in. */
   checks: boolean;
 };
@@ -91,14 +98,11 @@ export async function listSites(
   });
   if (outcome.kind !== "ok") return outcome;
   const body = outcome.value;
-  if (
-    !isObject(body) ||
-    !Array.isArray(body.sites) ||
-    !body.sites.every(isListedSite)
-  ) {
-    return { kind: "garbled" };
-  }
-  return { kind: "ok", value: body.sites };
+  if (!isObject(body) || !Array.isArray(body.sites)) return { kind: "garbled" };
+  const sites = body.sites.map(listedSite);
+  return sites.every((site) => site !== null)
+    ? { kind: "ok", value: sites }
+    : { kind: "garbled" };
 }
 
 /** Hand the app a site's session, which takes the place of the one it had. */
@@ -213,13 +217,25 @@ function isNames(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((name) => typeof name === "string");
 }
 
-function isListedSite(value: unknown): value is ListedSite {
-  return (
-    isObject(value) &&
-    typeof value.site === "string" &&
-    typeof value.wanted === "boolean" &&
-    (value.saved === null || typeof value.saved === "number") &&
-    isNames(value.storage) &&
-    typeof value.checks === "boolean"
-  );
+/** A site as the app lists it, or null where it is not what the contract says. */
+function listedSite(value: unknown): ListedSite | null {
+  if (
+    !isObject(value) ||
+    typeof value.site !== "string" ||
+    typeof value.wanted !== "boolean" ||
+    !(value.saved === null || typeof value.saved === "number") ||
+    !isNames(value.storage) ||
+    !(value.missing === undefined || isNames(value.missing)) ||
+    typeof value.checks !== "boolean"
+  ) {
+    return null;
+  }
+  return {
+    site: value.site,
+    wanted: value.wanted,
+    saved: value.saved,
+    storage: value.storage,
+    missing: value.missing ?? null,
+    checks: value.checks,
+  };
 }

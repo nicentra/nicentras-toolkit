@@ -72,6 +72,8 @@ export type ListedSite = {
   wanted: boolean;
   saved: number | null;
   storage: string[];
+  /** What the session kept came without; none where it is not given. */
+  missing?: string[];
   checks: boolean;
 };
 
@@ -95,8 +97,8 @@ export async function standInApp({
   const arrived: Arrival[] = [];
   const happened: Happening[] = [];
   const checks = { signedInAs, checkAfter };
-  // A copy, which a session that is put marks as saved.
-  const sites = given.map((site) => ({ ...site }));
+  // A copy, which a session that is put marks as saved, with what it lacks.
+  const sites = given.map((site) => ({ ...site, missing: site.missing ?? [] }));
   const server = createServer(async (request, response) => {
     const body = await read(request);
     const path = new URL(request.url ?? "/", "http://stand-in").pathname;
@@ -134,14 +136,19 @@ export async function standInApp({
       const wanted = listed?.storage ?? [];
       const got = Object.keys(sent.storage).filter((name) => wanted.includes(name));
       const saved = Date.now() / 1000;
-      // The app lists when it last got a session of the site from now on.
-      if (listed) listed.saved = saved;
+      const missing = wanted.filter((name) => !got.includes(name));
+      // The app lists when it last got a session of the site from now on,
+      // and what that session came without.
+      if (listed) {
+        listed.saved = saved;
+        listed.missing = missing;
+      }
       return json(response, 200, {
         site,
         cookies: sent.cookies.length,
         saved,
         storage: got,
-        missing: wanted.filter((name) => !got.includes(name)),
+        missing,
       });
     }
     if (method === "POST" && session?.[2]) {

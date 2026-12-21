@@ -1,9 +1,9 @@
 // What the owner reads of each answer of the app. The app's own `detail` is
 // shown as it is; nothing here ever holds a value of a session.
-import type { Checked, Outcome, Problem } from "./app";
+import type { Checked, ListedSite, Outcome, Problem } from "./app";
 import type { SiteResult } from "./send";
 import type { PageRead } from "./session";
-import type { Begun } from "./settings";
+import type { Begun, Missed } from "./settings";
 import type { Stores } from "./stores";
 
 /** What stands between the extension and the app at `address`. */
@@ -90,6 +90,33 @@ export function missingWords(
   }
 }
 
+/**
+ * What a site's row says the session the app keeps lacks of the page, or
+ * nothing. The app's list says whether anything lacks, and what (#37). Where
+ * the last sending of the site kept why, of that same session and those same
+ * values, it is said in that sending's words (`missingWords`); else by the
+ * app's names alone. An app that does not say it (one older than the field)
+ * leaves it to what the last sending kept.
+ */
+export function lackingWords(
+  listed: ListedSite,
+  missed: Missed | undefined,
+): string | null {
+  // Kept of the session the app keeps now, not one it got from elsewhere since.
+  const kept =
+    missed && listed.saved !== null && missed.saved === listed.saved ? missed : null;
+  const missing = listed.missing ?? kept?.missing ?? [];
+  if (!missing.length) return null;
+  if (kept && sameNames(kept.missing, missing))
+    return missingWords(listed.site, missing, kept.page, kept.container);
+  return keptLacksWords(listed.site, missing);
+}
+
+/** That the session the app keeps of a site lacks values of its page, by the app's word alone. */
+function keptLacksWords(site: string, missing: readonly string[]): string {
+  return `The session the app keeps of ${site} came without ${list(missing)} of its page: open ${site} in a tab, sign in there, then send again.`;
+}
+
 /** A cookie store, by its container's name: `the container "Work"`, or `no container`. */
 export function storeWords(container: string | null): string {
   return container ? `the container "${container}"` : "no container";
@@ -153,10 +180,42 @@ export function answerWords({ signedIn, as, detail }: Checked, asked?: string): 
   return `Could not tell who is signed in${at}${detail ? `: ${detail}` : "."}`;
 }
 
-/** A sending that began and was never through, and the sites it was to send. */
-export function unfinishedWords(begun: Begun): string {
-  const sites = begun.sites.length ? list(begun.sites) : "no site";
-  return `The last sending did not finish: it began ${when(begun.at / 1000)}, with ${sites}.`;
+/**
+ * The sites whose kept answer is the same, as the popup says it, a line for
+ * each answer: not signed in, could not tell, or signed in. What the popup
+ * says is what was kept of the last check, which it does not ask again.
+ */
+export function keptAnswersWords(
+  signedIn: boolean | null,
+  sites: readonly string[],
+): string {
+  const of = `with the app's session, when last checked: ${list(sites)}.`;
+  if (signedIn === true) return `Signed in ${of}`;
+  if (signedIn === false) return `Not signed in ${of}`;
+  return `Could not tell who is signed in ${of}`;
+}
+
+/**
+ * A sending that began and was never through, the sites it was to send, and
+ * which of them the app took before it was cut off, where the app could be
+ * asked (`taken`); where it could not, or a page holds the sending as it was
+ * written down, the sites alone.
+ */
+export function unfinishedWords({
+  at,
+  sites,
+  taken,
+}: Begun & { taken?: readonly string[] | null }): string {
+  const began = `The last sending did not finish: it began ${when(at / 1000)}`;
+  if (!sites.length) return `${began}, with no site.`;
+  const all = `${began}, with ${list(sites)}`;
+  if (!taken) return `${all}.`;
+  const one = sites.length === 1;
+  const left = sites.filter((site) => !taken.includes(site));
+  if (!left.length) return `${all}, and the app took ${one ? "it" : "each of them"}.`;
+  if (left.length === sites.length)
+    return `${all}, and the app ${one ? "did not take it" : "took none of them"}.`;
+  return `${all}. The app took ${list(sites.filter((site) => taken.includes(site)))}, and not ${list(left)}.`;
 }
 
 /** How many sites of a sending went through, as the popup says it. */
@@ -179,4 +238,9 @@ export function count(n: number, thing: string): string {
 function list(names: readonly string[]): string {
   if (names.length < 2) return names.join("");
   return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+}
+
+/** Whether two lists name the same values, in any order. */
+function sameNames(one: readonly string[], other: readonly string[]): boolean {
+  return one.length === other.length && one.every((name) => other.includes(name));
 }

@@ -12,12 +12,12 @@ The first tool sends the browser's session of a site to [Media Toolkit](https://
 
 - **Connect.** On the app's Settings page, make a token for the browser extension. Open the extension's options (the popup's "Options"), paste the app's address and the token, and click "Connect". Only an address on this machine is taken.
 - **Send.** "Send sessions", in the popup or on the options page, sends every site the app wants, and says of each what came of it. A site the app can use but does not want yet, or one it does not list, is sent by itself from the options page.
-- **Check.** A site the app can ask, and has a session of, has a "Check" button on the options page: the app asks the site who is signed in with the session it keeps. The site's row then says the answer and when it was asked, and keeps saying it until the site is checked or sent again. A sending checks each site it sends where the app can, and that answer is kept the same way.
+- **Check.** A site the app can ask, and has a session of, has a "Check" button on the options page: the app asks the site who is signed in with the session it keeps. The site's row then says the answer and when it was asked, and keeps saying it until the site is checked or sent again, or the app keeps no session of it any more. A sending checks each site it sends where the app can, and that answer is kept the same way. The popup says which sites were not signed in when last checked, and which could not tell, or, where every one was signed in, that; it asks nothing for it.
 - **Leave to read a site** is asked for each site, the first time it is sent from the options page; Firefox asks you then. The popup cannot ask: it says which sites still need it.
-- Where the app wants a value of the site's page (OnlyFans' `bcTokenSha`), the extension reads it from a tab of the site that is open and loaded, in the same container as its session. A tab that Firefox has unloaded is left as it is, and not woken. Where no open tab gives the value, the extension opens the site in a background tab of its own, in that container, reads the value once the page has it, and closes the tab again, after at most 15 seconds. Where the page has no such value, sign in there and send again; where it could not be read, open the site in a tab and send again. The site's row on the options page says what its last sending missed until the site is sent again with nothing missing.
+- Where the app wants a value of the site's page (OnlyFans' `bcTokenSha`), the extension reads it from a tab of the site that is open and loaded, in the same container as its session. A tab that Firefox has unloaded is left as it is, and not woken. Where no open tab gives the value, the extension opens the site in a background tab of its own, in that container, reads the value once the page has it, and closes the tab again, after at most 15 seconds. Where the page has no such value, sign in there and send again; where it could not be read, open the site in a tab and send again. The site's row on the options page says which values the session the app keeps came without, as the app says it, and why where the last sending found out, until the site is sent again with nothing missing.
 - **Containers.** A site signed in to in a container tab is read from that container. Where it has cookies in more than one (no container and a container, or two containers), its row on the options page says which it is read from and lets you choose another; until you do, it is read from no container where that has cookies, else from the first container. A private window is never read. To name the containers, the extension needs the permission for them, which Firefox does not show at install and which keeps container tabs turned on.
 - Nothing is sent or checked by itself: only a click sends, and only to this machine. A check is a request to the site with your session, which some sites count. The extension keeps the token and never a session.
-- A sending goes on when the popup closes, however long the app takes to check a session. Where Firefox was closed in the middle of one, the popup and the options page say that the last sending did not finish.
+- A sending goes on when the popup closes, however long the app takes to check a session. Where Firefox was closed in the middle of one, the popup and the options page say that the last sending did not finish, and which of its sites the app had taken by then, so that only the others need sending again.
 
 ## Danbooru nHanced
 
@@ -88,22 +88,23 @@ pnpm install
 
 Every command is a script in `package.json`, run as `pnpm run <script>`.
 
-| Task                                                                                   | Command                  |
-| -------------------------------------------------------------------------------------- | ------------------------ |
-| Development: a Firefox of its own with the extension loaded, updated as files change   | `pnpm run dev`           |
-| Build the extension into `.output/firefox-mv3`                                         | `pnpm run build`         |
-| Pack the build, and its sources, into zip files in `.output`                           | `pnpm run zip`           |
-| Have Mozilla sign the build (a release does it; needs the credentials, see "Releases") | `pnpm run sign`          |
-| Name the signed build and write the update manifest of a release                       | `pnpm run release:files` |
-| Lint and check the formatting (Oxlint, Oxfmt)                                          | `pnpm run lint`          |
-| Format, and apply the safe fixes                                                       | `pnpm run fmt`           |
-| TypeScript types                                                                       | `pnpm run typecheck`     |
-| Unit tests (`pnpm run test:watch` keeps them running)                                  | `pnpm run test`          |
-| Build, then the browser tests in a headless Firefox                                    | `pnpm run test:e2e`      |
-| Lint the built extension as Mozilla's add-on site does (web-ext; see below)            | `pnpm run lint:ext`      |
-| Lint, types and unit tests                                                             | `pnpm run check`         |
-| All of the above                                                                       | `pnpm run test:all`      |
-| Build, then take pictures of the pages in the states worth looking at (see below)      | `pnpm run shots`         |
+| Task                                                                                   | Command                   |
+| -------------------------------------------------------------------------------------- | ------------------------- |
+| Development: a Firefox of its own with the extension loaded, updated as files change   | `pnpm run dev`            |
+| Build the extension into `.output/firefox-mv3`                                         | `pnpm run build`          |
+| Pack the build, and its sources, into zip files in `.output`                           | `pnpm run zip`            |
+| Have Mozilla sign the build (a release does it; needs the credentials, see "Releases") | `pnpm run sign`           |
+| Take the version's signed build from Mozilla where it has one (a release does it)      | `pnpm run release:pickup` |
+| Name the signed build and write the update manifest of a release                       | `pnpm run release:files`  |
+| Lint and check the formatting (Oxlint, Oxfmt)                                          | `pnpm run lint`           |
+| Format, and apply the safe fixes                                                       | `pnpm run fmt`            |
+| TypeScript types                                                                       | `pnpm run typecheck`      |
+| Unit tests (`pnpm run test:watch` keeps them running)                                  | `pnpm run test`           |
+| Build, then the browser tests in a headless Firefox                                    | `pnpm run test:e2e`       |
+| Lint the built extension as Mozilla's add-on site does (web-ext; see below)            | `pnpm run lint:ext`       |
+| Lint, types and unit tests                                                             | `pnpm run check`          |
+| All of the above                                                                       | `pnpm run test:all`       |
+| Build, then take pictures of the pages in the states worth looking at (see below)      | `pnpm run shots`          |
 
 ## Trying it in Firefox
 
@@ -126,7 +127,7 @@ There is no known warning today. Up to 0.2.1 there was one, found twice in the c
 
 ## Releases
 
-A release is a tag `vX.Y.Z` and a GitHub Release with the extension attached. The tag `latest` moves with every release and is always where the newest `vX.Y.Z` is.
+A release is a tag `vX.Y.Z` and a GitHub Release with the extension attached. The release is a draft until its files are attached, and is published then: an installed extension is never offered a release without them. The tag `latest` moves with every release that is published as the newest, and is always where GitHub's latest release is.
 
 | File of a release                     | What it is                                                                |
 | ------------------------------------- | ------------------------------------------------------------------------- |
@@ -137,7 +138,9 @@ A release is a tag `vX.Y.Z` and a GitHub Release with the extension attached. Th
 
 **Installing it.** The extension is in no store. Download the `.xpi` of the newest release, open "Add-ons and themes" in Firefox (`about:addons`), and choose "Install Add-on From File…" from the cog's menu. That is done once: from then on Firefox asks about once a day whether there is a newer release and installs it by itself ("Check for Updates" in the same menu asks at once). It asks GitHub for the newest release's `updates.json`, which only answers while the repository's releases can be read by anyone.
 
-**Signing.** Mozilla signs the build as an add-on that its owner hands out ("unlisted"): it is validated by a machine, shown in no store, and may be reviewed by hand later. The release's run sends it with the credentials of the owner's account there, which are the repository's Actions secrets `AMO_JWT_ISSUER` and `AMO_JWT_SECRET` (made at <https://addons.mozilla.org/developers/addon/api/key/>). Mozilla signs a version once.
+**Signing.** Mozilla signs the build as an add-on that its owner hands out ("unlisted"): it is validated by a machine, shown in no store, and may be reviewed by hand later. The release's run sends it with the credentials of the owner's account there, which are the repository's Actions secrets `AMO_JWT_ISSUER` and `AMO_JWT_SECRET` (made at <https://addons.mozilla.org/developers/addon/api/key/>).
+
+Mozilla signs a version once, so the run first asks Mozilla's add-on site, with the same key, whether it has the version already: where it has it signed, the run takes that signed build instead of sending the version again. Mozilla signs within a minute or two as a rule, but a version it reviews by hand may wait a day or longer. The run waits 25 minutes for it, then fails, and the release stays a draft. Once the version's page on the add-on site says "Approved" (Mozilla also sends an e-mail when it is signed), start the run again with "Re-run failed jobs" (not "Re-run all jobs"), within 30 days: it takes the signed build from Mozilla, attaches it all and publishes the release. A version that Mozilla refused is not signed: release the next one, with what it refused put right.
 
 The version and `CHANGELOG.md` are never edited by hand. `.github/workflows/release-please.yml` works both out from the commits on `main`: after every merge it updates one open pull request, `chore(main): release X.Y.Z`, and merging that one makes the release. A `fix` bumps the patch version and a `feat` the minor; any other change waits for the next of those. The version stays below 1.0 until the core features are in, and until then a breaking change bumps the minor version too.
 

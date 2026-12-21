@@ -8,10 +8,19 @@ import { ask } from "./messages";
 import { Results } from "./Results";
 import type { Reached, SiteResult } from "./send";
 import * as settings from "./settings";
-import { problemTone } from "./tones";
-import { problemWords, summary, unfinishedWords, when } from "./words";
+import { keptAnswersTone, problemTone } from "./tones";
+import {
+  keptAnswersWords,
+  problemWords,
+  summary,
+  unfinishedWords,
+  when,
+} from "./words";
 
-/** The tool's block of the popup: how it stands, and "Send sessions". */
+/**
+ * The tool's block of the popup: how it stands, how the kept answers stand,
+ * and "Send sessions".
+ */
 export function MediaToolkitPopup() {
   const [standing, setStanding] = useState<{ tone: Tone; words: string }>({
     tone: "busy",
@@ -21,6 +30,7 @@ export function MediaToolkitPopup() {
   const [results, setResults] = useState<Reached<SiteResult[]> | null>(null);
   const [sending, setSending] = useState(false);
   const [unfinished, setUnfinished] = useState<settings.Begun | null>(null);
+  const [answers, setAnswers] = useState<Record<string, settings.Answer>>({});
 
   const askUnfinished = useCallback(() => {
     ask("unfinished").then(setUnfinished, () => setUnfinished(null));
@@ -47,6 +57,13 @@ export function MediaToolkitPopup() {
     askUnfinished();
     return settings.lastSent.watch(setLastSent);
   }, [askUnfinished]);
+
+  // Each site's last answer, as it is kept: nothing is asked for it, and a
+  // check made on the options page, or the sending's, shows as it is kept.
+  useEffect(() => {
+    settings.answers.getValue().then(setAnswers, () => undefined);
+    return settings.answers.watch((kept) => setAnswers(kept ?? {}));
+  }, []);
 
   function send() {
     setSending(true);
@@ -75,6 +92,7 @@ export function MediaToolkitPopup() {
             ? `Last sent ${when(lastSent.at / 1000)}: ${summary(lastSent.results)}.`
             : "Nothing sent yet."}
         </p>
+        <KeptAnswers answers={answers} />
         {unfinished && !sending && (
           <Standing tone="warn">{unfinishedWords(unfinished)}</Standing>
         )}
@@ -98,5 +116,35 @@ export function MediaToolkitPopup() {
         {results && <Results reached={results} />}
       </ToolPart>
     </ToolSection>
+  );
+}
+
+/**
+ * How the kept answers stand, in a line or two: the sites that were not
+ * signed in when last checked, and those that could not tell, each line in
+ * the tone of its answer. Where every answer is "signed in", one quiet line
+ * of those sites; where none is kept, nothing.
+ */
+function KeptAnswers({ answers }: { answers: Record<string, settings.Answer> }) {
+  const line = (signedIn: boolean | null) => ({
+    signedIn,
+    sites: Object.entries(answers)
+      .filter(([, answer]) => answer.signedIn === signedIn)
+      .map(([site]) => site)
+      .toSorted(),
+  });
+  const amiss = [line(false), line(null)].filter(({ sites }) => sites.length);
+  const lines = (amiss.length ? amiss : [line(true)]).filter(
+    ({ sites }) => sites.length,
+  );
+  if (!lines.length) return null;
+  return (
+    <div className="space-y-1.5">
+      {lines.map(({ signedIn, sites }) => (
+        <Standing key={String(signedIn)} tone={keptAnswersTone(signedIn)}>
+          {keptAnswersWords(signedIn, sites)}
+        </Standing>
+      ))}
+    </div>
   );
 }

@@ -9,7 +9,14 @@ import { AWAKE_EVERY, check, type SiteResult, send, sites, unfinished } from "./
 import { PAGE_TIME } from "./session";
 import * as settings from "./settings";
 import { originsFor } from "./sites";
-import { answerWords, checkWords, problemWords, resultWords } from "./words";
+import {
+  answerWords,
+  checkWords,
+  problemWords,
+  resultWords,
+  unfinishedWords,
+  when,
+} from "./words";
 
 const ADDRESS = "http://127.0.0.1:8000";
 const TOKEN = "the token of the test";
@@ -21,6 +28,7 @@ const onlyfans: ListedSite = {
   wanted: true,
   saved: null,
   storage: ["bcTokenSha"],
+  missing: [],
   checks: true,
 };
 const patreon: ListedSite = {
@@ -28,6 +36,7 @@ const patreon: ListedSite = {
   wanted: true,
   saved: 1796378400,
   storage: [],
+  missing: [],
   checks: false,
 };
 const youtube: ListedSite = {
@@ -35,6 +44,7 @@ const youtube: ListedSite = {
   wanted: false,
   saved: null,
   storage: [],
+  missing: [],
   checks: false,
 };
 
@@ -511,9 +521,9 @@ describe("Check", () => {
     },
   );
 
-  it("says why the app did not check, and keeps the answer there was", async () => {
+  it("says why the app did not check, and keeps the answer there was where the app lists a session of the site", async () => {
     await settings.answers.setValue({ "onlyfans.com": EARLIER });
-    fakeMediaToolkit({ token: TOKEN });
+    fakeMediaToolkit({ token: TOKEN, sites: [{ ...onlyfans, saved: patreon.saved }] });
 
     const report = await check("onlyfans.com");
 
@@ -521,6 +531,94 @@ describe("Check", () => {
       "Not checked: The app cannot check this site.",
     );
     expect(await settings.answers.getValue()).toEqual({ "onlyfans.com": EARLIER });
+  });
+
+  it("clears the answer of a site after a check the app refused, where the app lists it without a session", async () => {
+    await settings.answers.setValue({
+      "onlyfans.com": EARLIER,
+      "patreon.com": EARLIER,
+    });
+    const app = fakeMediaToolkit({
+      token: TOKEN,
+      // Its session was deleted in the app: the app keeps none of onlyfans.com.
+      sites: [onlyfans, patreon],
+      answers: {
+        "POST /api/extension/sessions/onlyfans.com/check": () =>
+          Response.json(
+            { detail: "Words the extension does not read." },
+            { status: 409 },
+          ),
+      },
+    });
+
+    const report = await check("onlyfans.com");
+
+    expect(report.kind === "done" && checkWords(report.value, ADDRESS)).toBe(
+      "Not checked: Words the extension does not read.",
+    );
+    // By the app's list, not by the words of its refusal.
+    expect(app.arrived.at(-1)?.path).toBe("/api/extension/sites");
+    expect(await settings.answers.getValue()).toEqual({ "patreon.com": EARLIER });
+  });
+
+  it("clears the answer of a site the app lists without a session, and keeps one the app lists with a session", async () => {
+    await settings.answers.setValue({
+      "onlyfans.com": EARLIER,
+      "patreon.com": EARLIER,
+      // Not listed by the app at all: nothing is known of its session.
+      "example.com": EARLIER,
+    });
+    fakeMediaToolkit({ token: TOKEN, sites: [onlyfans, patreon] });
+    browserHas({ leave: [] });
+
+    const report = await sites();
+
+    expect(report.kind).toBe("done");
+    expect(await settings.answers.getValue()).toEqual({
+      "patreon.com": EARLIER,
+      "example.com": EARLIER,
+    });
+  });
+
+  it("keeps an answer that was asked after the sites were", async () => {
+    // As a check that the app answered while the list was on its way.
+    const later = { ...EARLIER, at: NOW + 1 };
+    await settings.answers.setValue({ "onlyfans.com": later });
+    fakeMediaToolkit({ token: TOKEN, sites: [onlyfans] });
+    browserHas({ leave: [] });
+
+    await sites();
+
+    expect(await settings.answers.getValue()).toEqual({ "onlyfans.com": later });
+  });
+
+  it("keeps the answer of a site's new session once the app lists that session", async () => {
+    fakeMediaToolkit({
+      token: TOKEN,
+      sites: [onlyfans],
+      checks: {
+        "onlyfans.com": { signedIn: true, as: "the account of the test", detail: null },
+      },
+    });
+    browserHas({
+      leave: ["onlyfans.com"],
+      cookies: [cookie("sess", "onlyfans.com")],
+      tabs: [{ id: 7, url: "https://onlyfans.com/" }],
+    });
+
+    await send();
+    const report = await sites();
+
+    // The app lists the session it got from the sending, which the answer is about.
+    expect(report.kind === "done" && report.value[0]?.saved).toBe(NOW / 1000);
+    expect(await settings.answers.getValue()).toEqual({
+      "onlyfans.com": {
+        signedIn: true,
+        as: "the account of the test",
+        detail: null,
+        at: NOW,
+      },
+    });
   });
 
   it("says that the app did not take the token, and keeps nothing", async () => {
@@ -553,10 +651,16 @@ describe("Check", () => {
       "onlyfans.com": EARLIER,
       "patreon.com": EARLIER,
       "youtube.com": EARLIER,
+      "fansly.com": EARLIER,
     });
     fakeMediaToolkit({
       token: TOKEN,
-      sites: [onlyfans, patreon, { ...youtube, wanted: true, checks: true }],
+      sites: [
+        onlyfans,
+        patreon,
+        { ...youtube, wanted: true, checks: true, saved: patreon.saved },
+        { ...youtube, site: "fansly.com" },
+      ],
       checks: {
         "onlyfans.com": { signedIn: true, as: "the account of the test", detail: null },
       },
@@ -571,6 +675,7 @@ describe("Check", () => {
 
     // onlyfans.com is checked again, patreon.com cannot be, and youtube.com
     // was not sent (no leave): its session is the one its answer is about.
+    // fansly.com was not sent either, and the app keeps no session of it.
     expect(await settings.answers.getValue()).toEqual({
       "onlyfans.com": {
         signedIn: true,
@@ -601,6 +706,8 @@ describe("What a sending missed of a site's page", () => {
   const unloaded = (url: string): Look[] => [{ url, status: "complete", values: null }];
 
   it("is kept by site, with the session it is about, until the site is sent with nothing missing", async () => {
+    const NOW = Date.UTC(2026, 11, 4, 9, 30);
+    vi.spyOn(Date, "now").mockReturnValue(NOW);
     fakeMediaToolkit({
       token: TOKEN,
       sites: [{ ...onlyfans, checks: false }, patreon],
@@ -618,8 +725,8 @@ describe("What a sending missed of a site's page", () => {
         missing: ["bcTokenSha"],
         page: "failed",
         container: null,
-        // The fake app's `saved` of the session it took.
-        saved: 1796378400,
+        // The fake app's `saved` of the session it took, when it took it.
+        saved: NOW / 1000,
       },
     };
     expect(await settings.missed.getValue()).toEqual(kept);
@@ -632,6 +739,26 @@ describe("What a sending missed of a site's page", () => {
     browserHas(has);
     await send(["onlyfans.com"]);
     expect(await settings.missed.getValue()).toEqual({});
+  });
+
+  it("is listed by the app with the site, for the page to say, until the site is sent with nothing missing", async () => {
+    fakeMediaToolkit({ token: TOKEN, sites: [{ ...onlyfans, checks: false }] });
+    const has = {
+      leave: ["onlyfans.com"],
+      cookies: [cookie("sess", "onlyfans.com")],
+    };
+    browserHas({ ...has, own: unloaded });
+
+    await overTime(() => send());
+    const lacking = await sites();
+    expect(lacking.kind === "done" && lacking.value[0]?.missing).toEqual([
+      "bcTokenSha",
+    ]);
+
+    browserHas(has);
+    await send();
+    const whole = await sites();
+    expect(whole.kind === "done" && whole.value[0]?.missing).toEqual([]);
   });
 
   it("is kept where the site was not sent again, and holds no value of the page", async () => {
@@ -693,25 +820,140 @@ describe("A sending that takes a while", () => {
     });
   });
 
-  it("is said as not finished once the background script that sent it is gone", async () => {
-    fakeMediaToolkit({ token: TOKEN, sites: [onlyfans, patreon] });
-    browserHas({ leave: ["onlyfans.com"], cookies: [cookie("sess", "onlyfans.com")] });
-    const check = holdAnswers("POST");
+  describe("that was cut off", () => {
+    const NOW = Date.UTC(2026, 11, 21, 9, 30);
 
-    const sending = send();
-    await check.asked;
-    // A new background script, as Firefox starts one after it stopped the
-    // last: nothing of the sending is left in its memory.
-    vi.resetModules();
-    const anew = await import("./send");
-    expect(await anew.unfinished()).toEqual({
-      at: expect.any(Number),
-      sites: ["onlyfans.com", "patreon.com"],
+    beforeEach(() => {
+      vi.spyOn(Date, "now").mockReturnValue(NOW);
     });
-    expect(await settings.lastSent.getValue()).toBeNull();
 
-    check.answer();
-    await sending;
+    /**
+     * What a new background script says of the sending under way, as Firefox
+     * starts one after it stopped the last: nothing of the sending is left
+     * in its memory.
+     */
+    async function saidAnew(): Promise<string | null> {
+      vi.resetModules();
+      const anew = await import("./send");
+      const cut = await anew.unfinished();
+      return cut && unfinishedWords(cut);
+    }
+
+    it("is said as not finished, with the sites the app took and those it did not", async () => {
+      fakeMediaToolkit({
+        token: TOKEN,
+        sites: [{ ...onlyfans, checks: false }, patreon],
+      });
+      browserHas({
+        leave: ["onlyfans.com", "patreon.com"],
+        cookies: [cookie("sess", "onlyfans.com"), cookie("session_id", ".patreon.com")],
+        tabs: [{ id: 7, url: "https://onlyfans.com/" }],
+      });
+      const put = holdAnswers("PUT", "/api/extension/sessions/patreon.com");
+
+      const sending = send();
+      await put.asked;
+      // patreon.com's session is listed from before: the app did not take it
+      // of this sending.
+      expect(await saidAnew()).toBe(
+        `The last sending did not finish: it began ${when(NOW / 1000)}, with onlyfans.com and patreon.com. The app took onlyfans.com, and not patreon.com.`,
+      );
+      expect(await settings.lastSent.getValue()).toBeNull();
+
+      put.answer();
+      await sending;
+    });
+
+    it("says that the app took each of its sites where it was cut off after the last", async () => {
+      fakeMediaToolkit({
+        token: TOKEN,
+        sites: [onlyfans, patreon],
+        checks: {
+          "onlyfans.com": {
+            signedIn: true,
+            as: "the account of the test",
+            detail: null,
+          },
+        },
+      });
+      browserHas({
+        leave: ["onlyfans.com", "patreon.com"],
+        cookies: [cookie("sess", "onlyfans.com"), cookie("session_id", ".patreon.com")],
+        tabs: [{ id: 7, url: "https://onlyfans.com/" }],
+      });
+      const check = holdAnswers("POST");
+
+      const sending = send(["patreon.com", "onlyfans.com"]);
+      await check.asked;
+      expect(await saidAnew()).toBe(
+        `The last sending did not finish: it began ${when(NOW / 1000)}, with patreon.com and onlyfans.com, and the app took each of them.`,
+      );
+
+      check.answer();
+      await sending;
+    });
+
+    it("says that the app took none of its sites where it was cut off before the first", async () => {
+      fakeMediaToolkit({ token: TOKEN, sites: [onlyfans, patreon] });
+      browserHas({
+        leave: ["onlyfans.com"],
+        cookies: [cookie("sess", "onlyfans.com")],
+      });
+      const put = holdAnswers("PUT");
+
+      const sending = send();
+      await put.asked;
+      expect(await saidAnew()).toBe(
+        `The last sending did not finish: it began ${when(NOW / 1000)}, with onlyfans.com and patreon.com, and the app took none of them.`,
+      );
+
+      put.answer();
+      await sending;
+    });
+
+    it("says the sites alone where the app does not answer", async () => {
+      await settings.begun.setValue({
+        at: NOW,
+        sites: ["onlyfans.com", "patreon.com"],
+      });
+      vi.stubGlobal("fetch", async () => {
+        throw new TypeError("NetworkError when attempting to fetch resource.");
+      });
+
+      const cut = await unfinished();
+
+      expect(cut).toEqual({
+        at: NOW,
+        sites: ["onlyfans.com", "patreon.com"],
+        taken: null,
+      });
+      expect(cut && unfinishedWords(cut)).toBe(
+        `The last sending did not finish: it began ${when(NOW / 1000)}, with onlyfans.com and patreon.com.`,
+      );
+    });
+
+    it("counts a site as taken by when the app got its session, from when the sending began on", async () => {
+      await settings.begun.setValue({
+        at: NOW,
+        sites: ["onlyfans.com", "patreon.com", "fansly.com", "example.com"],
+      });
+      fakeMediaToolkit({
+        token: TOKEN,
+        sites: [
+          // In seconds, where `at` is in milliseconds.
+          { ...onlyfans, saved: NOW / 1000 + 5 },
+          { ...patreon, saved: NOW / 1000 - 5 },
+          { ...youtube, site: "fansly.com", saved: null },
+          // example.com was to be sent by its name, and the app lists it not.
+        ],
+      });
+
+      expect(await unfinished()).toEqual({
+        at: NOW,
+        sites: ["onlyfans.com", "patreon.com", "fansly.com", "example.com"],
+        taken: ["onlyfans.com"],
+      });
+    });
   });
 
   it("keeps the background script awake while it is under way, and no longer", async () => {
@@ -798,15 +1040,17 @@ describe("A sending that takes a while", () => {
 });
 
 /**
- * Hold the stand-in app's answers to the requests of `method` until
- * `answer` is called; `asked` is there once the first of them came.
+ * Hold the stand-in app's answers to the requests of `method`, of `path`
+ * where one is given, until `answer` is called; `asked` is there once the
+ * first of them came.
  */
-function holdAnswers(method: string) {
+function holdAnswers(method: string, path?: string) {
   const app = globalThis.fetch;
   const asked: PromiseWithResolvers<void> = Promise.withResolvers();
   const held: PromiseWithResolvers<void> = Promise.withResolvers();
   vi.stubGlobal("fetch", async (input: URL | string, init: RequestInit = {}) => {
-    if ((init.method ?? "GET") === method) {
+    const of = path === undefined || new URL(input).pathname === path;
+    if ((init.method ?? "GET") === method && of) {
       asked.resolve();
       await held.promise;
     }
