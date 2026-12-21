@@ -1,33 +1,76 @@
 // The tool in Danbooru's page, which its content script starts: the filter
-// bar, the tags' buttons and the gear that opens the tool's settings. What
-// the settings say is read before anything is drawn, and a change of them,
-// made on the options page or in another tab, counts at once.
+// bar with the preview's two toggles, the tags' buttons, the preview, and the
+// gear that opens the tool's settings. What the settings say is read before
+// anything is drawn, and a change of them, made on the options page, in
+// another tab or here, counts at once: what is drawn is drawn again, and
+// what the preview reads as it goes is read at its next use.
 import { Settings as Gear } from "lucide";
 import { ask } from "../messages";
 import { userOf } from "../query";
 import * as settings from "../settings";
-import { SETTING_NAMES, type SettingName } from "../settings";
+import {
+  readSetting,
+  SETTING_NAMES,
+  type SettingName,
+  type Settings,
+} from "../settings";
 import { initFilterBar } from "./filter-bar";
 import { h, icon } from "./h";
 import { toast } from "./overlays";
+import { type Preview, startPreview } from "./preview/preview";
+import { createToggles } from "./preview/toggles";
 import { initTagButtons, showTagButtons } from "./tag-buttons";
 
-export async function start(): Promise<void> {
+export async function start({
+  navigate,
+  signal,
+}: {
+  /** Go to another page of the site: a test's stand-in for the browser's. */
+  navigate?: (url: string) => void;
+  /** Takes the preview's listeners on the page away once it is aborted: a test's. */
+  signal?: AbortSignal;
+} = {}): Promise<Preview> {
   const kept = await settings.getAll();
   document.documentElement.classList.add("dbx-ui");
+  const user = userOf(document.body);
+
+  // A change made in the page counts here at once, and is kept for every
+  // other page; a value that is kept already is not written again.
+  const keep = (values: Partial<Settings>) => {
+    const changed: Partial<Settings> = {};
+    for (const [name, value] of Object.entries(values) as [SettingName, unknown][]) {
+      const next = readSetting(name, value);
+      if (JSON.stringify(next) === JSON.stringify(kept[name])) continue;
+      Object.assign(kept, { [name]: next });
+      Object.assign(changed, { [name]: next });
+    }
+    if (Object.keys(changed).length)
+      settings
+        .setSome(changed)
+        .catch(() => toast("The change could not be kept.", "error"));
+  };
 
   const openOptions = () => {
     ask("openOptions").catch(() =>
       toast("The extension's options could not be opened.", "error"),
     );
   };
+  const toggles = createToggles({
+    kept,
+    keep: (values) => {
+      keep(values);
+      if (values.hoverPreview === false) preview.triggers.cancel();
+    },
+  });
   const bar = initFilterBar({
-    user: userOf(document.body),
+    user,
     kept,
     onManage: openOptions,
+    toggles,
   });
-  if (bar) initTagButtons(bar);
+  if (bar) initTagButtons(bar, signal);
   showTagButtons(kept.tagButtons);
+  const preview = startPreview({ user, kept, keep, navigate, signal });
   document.body.append(
     h(
       "button",
@@ -53,7 +96,15 @@ export async function start(): Promise<void> {
       case "tagButtons":
         showTagButtons(kept.tagButtons);
         break;
+      case "hoverPreview":
+        toggles.render();
+        if (!kept.hoverPreview) preview.triggers.cancel();
+        break;
+      case "sound":
+        toggles.render();
+        break;
       default:
+        // The preview reads the rest as it goes.
         break;
     }
   };
@@ -63,4 +114,5 @@ export async function start(): Promise<void> {
       changed(name);
     });
   }
+  return preview;
 }

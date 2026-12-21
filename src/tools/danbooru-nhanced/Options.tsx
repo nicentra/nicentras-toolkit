@@ -8,6 +8,7 @@ import { Problem, Standing, type Tone } from "@/ui/standing";
 import { ToolPart, ToolSection } from "@/ui/tool-section";
 import { BarControls } from "./BarControls";
 import type { How } from "./ImportFound";
+import { PreviewSettings } from "./PreviewSettings";
 import { merged } from "./saved-searches";
 import { SavedSearches, type Say } from "./SavedSearches";
 import { type Found, foundWords } from "./script-values";
@@ -53,7 +54,7 @@ export function DanbooruNhancedOptions({ index = 0 }: { index?: number }) {
       id={SECTION}
       icon={Tags}
       title="Danbooru nHanced"
-      blurb="A filter bar, saved searches, and + and − beside the tags, on Danbooru's pages of posts."
+      blurb="A filter bar, saved searches, + and − beside the tags, and a preview of the posts, on Danbooru's pages of posts."
       index={index}
       ready={kept !== null}
     >
@@ -82,6 +83,7 @@ export function DanbooruNhancedOptions({ index = 0 }: { index?: number }) {
               onChange={(tagButtons) => keep({ tagButtons })}
             />
           </SettingsGroup>
+          <PreviewSettings kept={kept} keep={keep} />
           <SavedSearches
             searches={kept.savedSearches}
             onChange={(savedSearches) => keep({ savedSearches })}

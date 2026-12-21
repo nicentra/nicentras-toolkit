@@ -44,7 +44,7 @@ beforeEach(() => {
 });
 
 describe("the filter bar's controls", () => {
-  it("lists those the bar draws, in its order", async () => {
+  it("lists all of them, in the bar's order", async () => {
     await shown();
 
     const items = within(
@@ -58,26 +58,28 @@ describe("the filter bar's controls", () => {
       "Date",
       "FavoritesOnly shown when signed in.",
       "SpacerPushes what follows it to the right.",
+      "Preview toggle",
+      "Sound toggle",
       "Saved searches",
     ]);
   });
 
-  it("hides one, and keeps the preview's toggles as they were", async () => {
+  it("hides one", async () => {
     await shown();
 
-    fireEvent.click(screen.getByRole("switch", { name: "Show Date" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Show Sound toggle" }));
 
     await vi.waitFor(async () =>
       expect((await kept()).toolbarItems).toEqual(
         DEFAULTS.toolbarItems.map((item) =>
-          item.id === "date" ? { ...item, visible: false } : item,
+          item.id === "sound" ? { ...item, visible: false } : item,
         ),
       ),
     );
-    expect(screen.getByRole("switch", { name: "Show Date" })).not.toBeChecked();
+    expect(screen.getByRole("switch", { name: "Show Sound toggle" })).not.toBeChecked();
   });
 
-  it("moves one with the keys, the preview's toggles staying beside the spacer", async () => {
+  it("moves one with the keys", async () => {
     await shown();
 
     fireEvent.keyDown(screen.getByRole("button", { name: "Move Spacer" }), {
@@ -90,14 +92,14 @@ describe("the filter bar's controls", () => {
         "rating",
         "date",
         "favorites",
-        "saved",
-        "spacer",
         "preview",
         "sound",
+        "saved",
+        "spacer",
       ]),
     );
     expect(screen.getByRole("button", { name: "Move Spacer" })).toHaveFocus();
-    expect(screen.getByText("Spacer, place 6 of 6")).toBeInTheDocument();
+    expect(screen.getByText("Spacer, place 8 of 8")).toBeInTheDocument();
   });
 });
 

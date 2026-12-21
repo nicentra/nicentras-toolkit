@@ -1,8 +1,9 @@
 // The filter bar, as the user script has it: it takes the site's search form
 // into itself, under it its controls (the order, the ratings, the date, the
-// favourites, a spacer and the saved searches), each of which writes its part
-// of the query into the search field and reads it back as the field is typed
-// in. The preview's two toggles are the preview's to add (`items`).
+// favourites, a spacer, the preview's two toggles and the saved searches),
+// each of which writes its part of the query into the search field and reads
+// it back as the field is typed in. The toggles are the preview's
+// (`preview/toggles.ts`), which the bar only places.
 import { Bookmark, Calendar, Check, ChevronDown, PenLine, Plus, X } from "lucide";
 import {
   canonicalQuery,
@@ -37,16 +38,18 @@ export type FilterBar = {
  * Put the bar at the top of the page's main column, with the site's search
  * form in it. Nothing where the page has no search. `kept` is what the
  * settings are now, which the caller keeps current; `onManage` shows where
- * the saved searches are managed.
+ * the saved searches are managed; `toggles` are the preview's.
  */
 export function initFilterBar({
   user,
   kept,
   onManage,
+  toggles,
 }: {
   user: User;
   kept: Pick<Settings, "savedSearches" | "toolbarItems">;
   onManage: () => void;
+  toggles?: { preview: HTMLElement; sound: HTMLElement };
 }): FilterBar | null {
   const parts = searchParts();
   if (!parts) return null;
@@ -407,9 +410,9 @@ export function initFilterBar({
     ]);
 
   // The controls by their ids. One that is not here is not shown: the
-  // favourites where nobody is signed in, and the preview's toggles until
-  // the preview adds them.
+  // favourites where nobody is signed in.
   const items: Partial<Record<ToolbarId, HTMLElement>> = {
+    ...toggles,
     order: field("Order", orderPill),
     rating: field(
       "Rating",
