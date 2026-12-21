@@ -1,9 +1,10 @@
 # Every push to main updates one open release pull request: the version of
 # package.json, which the extension's own follows, and CHANGELOG.md, both worked
 # out from the commits since the last release. Merging that pull request tags the
-# release and publishes a GitHub Release, and the extension is attached to it:
+# release and makes a draft GitHub Release; the extension is attached to it,
 # signed by Mozilla, packed, and with the update manifest that an installed one
-# asks for. Config: release-please-config.json and .release-please-manifest.json.
+# asks for, and the release is then published. Config: release-please-config.json
+# and .release-please-manifest.json.
 name: Release
 
 on:
@@ -13,6 +14,11 @@ on:
 permissions: {}
 
 jobs:
+  # The release is a draft (`draft` in release-please-config.json) until its
+  # files are attached: GitHub's latest release, which an installed extension
+  # asks for its updates (`update_url`), passes over drafts, so it stays the
+  # one before. Its tag is made at once all the same (`force-tag-creation`),
+  # as release-please finds the last release by its tag.
   release-please:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -33,41 +39,30 @@ jobs:
   # A tag and a release made with GITHUB_TOKEN start no other workflow, so what
   # a release is given waits for release-please here. The run is on the commit
   # that was tagged: the merge of the release pull request.
-
-  # `latest` is the newest numbered release under a name that stays: the tag is
-  # moved to the commit release-please has just tagged. release-please reads
-  # only tags that are a version, and passes this one over.
-  latest:
-    name: Move the latest tag
-    needs: release-please
-    if: needs.release-please.outputs.release_created == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Point latest at the release
-        run: |
-          git tag --force latest "$GITHUB_SHA"
-          git push --force origin refs/tags/latest
-          echo "latest and $TAG are at $(git rev-parse --short "$GITHUB_SHA")"
-        env:
-          TAG: ${{ needs.release-please.outputs.tag_name }}
-
+  #
+  # Where this job fails, its run is started again by "Re-run failed jobs",
+  # which runs this job and the ones after it with release-please's outputs of
+  # the first attempt. "Re-run all jobs" would run release-please again, which
+  # makes no release a second time, and so would skip this job.
   assets:
     name: Sign the extension and attach it
     needs: release-please
     if: needs.release-please.outputs.release_created == 'true'
     runs-on: ubuntu-latest
-    # Mozilla signs within a minute or two as a rule; the step waits up to 25.
+    # Mozilla signs within a minute or two as a rule; the run waits up to 25,
+    # once: for the signing, or for a version that is waiting at Mozilla.
     timeout-minutes: 40
     permissions:
       contents: write
+    outputs:
+      latest: ${{ steps.published.outputs.latest }}
     env:
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ needs.release-please.outputs.tag_name }}
+      # How long the run waits for Mozilla's approval, in milliseconds: web-ext's
+      # while it signs, and `pnpm run release:pickup`'s for a version that is
+      # waiting there.
+      WEB_EXT_APPROVAL_TIMEOUT: 1500000
     steps:
       - uses: actions/checkout@v7
 
@@ -96,20 +91,33 @@ jobs:
             echo "signed=false" >> "$GITHUB_OUTPUT"
           fi
 
+      # Nor is the same version sent to Mozilla twice. Where the add-on site
+      # has it signed already, as after a signing that outlasted the wait, its
+      # signed build is downloaded into .output/signed. Where it is there
+      # waiting for approval, this waits as the signing does, and then fails
+      # with words that say so: the run is started again once Mozilla has
+      # approved it. Where it is not there, the build is signed.
+      - name: Take the signed build from Mozilla, where it is there
+        id: mozilla
+        if: steps.had.outputs.signed != 'true'
+        run: pnpm run release:pickup
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
+          WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
+
       # The build goes to Mozilla's add-on site with its sources, as an add-on
       # that its owner hands out (unlisted): it is validated and signed, shown
       # in no store, and the signed copy comes back into .output/signed.
       - name: Have Mozilla sign the build
-        if: steps.had.outputs.signed != 'true'
+        if: steps.had.outputs.signed != 'true' && steps.mozilla.outputs.signed != 'true'
         run: WEB_EXT_UPLOAD_SOURCE_CODE="$(ls .output/*-sources.zip)" pnpm run sign
         env:
           WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}
           WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}
-          WEB_EXT_APPROVAL_TIMEOUT: 1500000
 
       # Should a step after this one fail, the signed build is not lost with
-      # the runner: it is attached to the release by hand from the run, and the
-      # run started again (see "Releases" in CLAUDE.md).
+      # the runner. A run started again takes it from Mozilla once more, and
+      # keeps it again under the same name, the same file.
       - name: Keep the signed build with the run
         if: steps.had.outputs.signed != 'true'
         uses: actions/upload-artifact@v7
@@ -117,6 +125,7 @@ jobs:
           name: signed-${{ needs.release-please.outputs.tag_name }}
           path: .output/signed/*.xpi
           if-no-files-found: error
+          overwrite: true
 
       # The signed build under its name among the release's files, and the
       # update manifest that offers it to an installed extension.
@@ -128,3 +137,43 @@ jobs:
         run: |
           gh release upload "$TAG" .output/*.xpi --clobber
           gh release upload "$TAG" .output/*.zip .output/updates.json --clobber
+
+      # With its files, the draft is published, and an installed extension is
+      # offered it. It is the latest release unless a newer one is out already,
+      # as where this is a run started again for an older release: GitHub would
+      # otherwise make the one published last the latest.
+      - name: Publish the release
+        id: published
+        run: |
+          newest="$(gh release view --json tagName --jq .tagName || true)"
+          if [ -z "$newest" ] || [ "$(printf '%s\n' "$newest" "$TAG" | sort -V | tail -n 1)" = "$TAG" ]; then
+            latest=true
+          else
+            latest=false
+          fi
+          gh release edit "$TAG" --draft=false --latest="$latest"
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
+          echo "$TAG is published; the latest release is $([ "$latest" = true ] && echo "$TAG" || echo "$newest")."
+
+  # `latest` is the newest release under a name that stays: the tag is moved to
+  # the commit of the release that has just been published as the latest.
+  # release-please reads only tags that are a version, and passes this one
+  # over.
+  latest:
+    name: Move the latest tag
+    needs: [release-please, assets]
+    if: needs.assets.outputs.latest == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Point latest at the release
+        run: |
+          git tag --force latest "$GITHUB_SHA"
+          git push --force origin refs/tags/latest
+          echo "latest and $TAG are at $(git rev-parse --short "$GITHUB_SHA")"
+        env:
+          TAG: ${{ needs.release-please.outputs.tag_name }}
