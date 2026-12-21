@@ -147,7 +147,9 @@ const HEIGHT = 900;
 
 /**
  * Make the page's viewport `width` wide and `height` tall. The window is
- * larger than its viewport by its frame, which is measured.
+ * larger than its viewport by its frame, which is measured. A viewport of that
+ * size already is left as it is: a page hears of a resize, and closes on it
+ * what floats over it (Danbooru nHanced's menus).
  */
 export async function fitWindow(
   driver: WebDriver,
@@ -155,13 +157,16 @@ export async function fitWindow(
   height = HEIGHT,
 ): Promise<void> {
   const window = driver.manage().window();
-  await window.setRect({ width, height });
-  const [innerWidth, innerHeight] = await driver.executeScript<[number, number]>(
-    "return [window.innerWidth, window.innerHeight];",
-  );
+  const [outer, [innerWidth, innerHeight]] = await Promise.all([
+    window.getRect(),
+    driver.executeScript<[number, number]>(
+      "return [window.innerWidth, window.innerHeight];",
+    ),
+  ]);
+  if (innerWidth === width && innerHeight === height) return;
   await window.setRect({
-    width: width + (width - innerWidth),
-    height: height + (height - innerHeight),
+    width: width + (outer.width - innerWidth),
+    height: height + (outer.height - innerHeight),
   });
 }
 
