@@ -181,6 +181,21 @@ export function answerWords({ signedIn, as, detail }: Checked, asked?: string): 
 }
 
 /**
+ * The sites whose kept answer is the same, as the popup says it, a line for
+ * each answer: not signed in, could not tell, or signed in. What the popup
+ * says is what was kept of the last check, which it does not ask again.
+ */
+export function keptAnswersWords(
+  signedIn: boolean | null,
+  sites: readonly string[],
+): string {
+  const of = `with the app's session, when last checked: ${list(sites)}.`;
+  if (signedIn === true) return `Signed in ${of}`;
+  if (signedIn === false) return `Not signed in ${of}`;
+  return `Could not tell who is signed in ${of}`;
+}
+
+/**
  * A sending that began and was never through, the sites it was to send, and
  * which of them the app took before it was cut off, where the app could be
  * asked (`taken`); where it could not, or a page holds the sending as it was

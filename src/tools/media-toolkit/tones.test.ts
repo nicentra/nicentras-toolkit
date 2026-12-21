@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import type { Tone } from "@/ui/standing";
 import type { Checked, Outcome } from "./app";
 import type { SiteResult } from "./send";
-import { checkTone, resultTone } from "./tones";
+import { checkTone, keptAnswersTone, resultTone } from "./tones";
 
 const site = "onlyfans.com";
 
@@ -84,4 +84,14 @@ it.each<[string, Tone, Outcome<Checked>]>([
   ["the app did not take the token", "danger", { kind: "token", detail: "Not it." }],
 ])("shows a check %s in the tone %s", (_, tone, check) => {
   expect(checkTone(check)).toBe(tone);
+});
+
+// The popup's lines of the kept answers: those to see to in the tone they
+// have on the options page, and every site signed in as nothing to see to.
+it.each<[string, Tone, boolean | null]>([
+  ["not signed in", "danger", false],
+  ["that could not tell", "warn", null],
+  ["signed in", "quiet", true],
+])("shows in the popup the sites %s in the tone %s", (_, tone, signedIn) => {
+  expect(keptAnswersTone(signedIn)).toBe(tone);
 });
