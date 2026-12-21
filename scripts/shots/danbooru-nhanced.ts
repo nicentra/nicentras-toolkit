@@ -1,8 +1,9 @@
 // Danbooru nHanced's states: its page of the options page with saved
-// searches, and the sidebar beside it, open over a narrow window and folded
-// to its icons in a wide one (the page of the tool with the most groups);
-// and on the stand-in Danbooru the filter bar, the menu of saved searches and
-// its dialog, and the preview, with and without its tags.
+// searches, as it is and with some of its groups folded; the sidebar beside
+// it, open over a narrow window and folded to its icons in a wide one (the
+// page of the tool with the most groups); and on the stand-in Danbooru the
+// filter bar, the menu of saved searches and its dialog, and the preview,
+// with and without its tags.
 import { By } from "selenium-webdriver";
 import { openDanbooru } from "../../tests/e2e/danbooru.ts";
 import type { Scene, State } from "./scene.ts";
@@ -74,6 +75,19 @@ async function preview(scene: Scene): Promise<void> {
 
 export const DANBOORU_NHANCED_STATES: State[] = [
   { tool, name: "page", page: "options", reach: optionsPage },
+  {
+    tool,
+    name: "folded",
+    page: "options",
+    reach: async (scene) => {
+      await scene.keep({
+        "options.folded": ["filter-bar", "preview", "videos"].map(
+          (group) => `${tool}/${group}`,
+        ),
+      });
+      await optionsPage(scene);
+    },
+  },
   {
     tool,
     name: "sidebar",
