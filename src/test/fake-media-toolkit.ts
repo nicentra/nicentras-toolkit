@@ -20,6 +20,10 @@ export type FakeMediaToolkit = {
 
 export type FakeOptions = {
   token: string;
+  /**
+   * The sites it lists. One whose `missing` is null is listed without the
+   * field, as an app older than it lists it.
+   */
   sites?: ListedSite[];
   /** What the site says of who is signed in, for a site the app checks. */
   checks?: Record<string, Checked>;
@@ -29,8 +33,9 @@ export type FakeOptions = {
 
 /**
  * Put the stand-in in place of `fetch` for the test. A site it lists is
- * listed as saved once a session of it was put, at the moment it was put, as
- * the app lists it and the browser tests' stand-in does.
+ * listed as saved once a session of it was put, at the moment it was put,
+ * with what that session came without (`missing`), as the app lists it and
+ * the browser tests' stand-in does.
  */
 export function fakeMediaToolkit(options: FakeOptions): FakeMediaToolkit {
   const arrived: Arrival[] = [];
@@ -70,8 +75,13 @@ function answer(
   if (method === "GET" && path === "/api/extension/hello") {
     return Response.json({ app: "media-toolkit", protocol: 1 });
   }
-  if (method === "GET" && path === "/api/extension/sites")
-    return Response.json({ sites });
+  if (method === "GET" && path === "/api/extension/sites") {
+    return Response.json({
+      sites: sites.map(({ missing, ...site }) =>
+        missing === null ? site : { ...site, missing },
+      ),
+    });
+  }
   if (method === "PUT" && session && !session[2]) {
     const site = session[1] ?? "";
     const sent = body as { cookies: unknown[]; storage: Record<string, string> };
@@ -79,13 +89,17 @@ function answer(
     const wanted = listed?.storage ?? [];
     const got = Object.keys(sent.storage).filter((name) => wanted.includes(name));
     const saved = Date.now() / 1000;
-    if (listed) listed.saved = saved;
+    const missing = wanted.filter((name) => !got.includes(name));
+    if (listed) {
+      listed.saved = saved;
+      if (listed.missing !== null) listed.missing = missing;
+    }
     return Response.json({
       site,
       cookies: sent.cookies.length,
       saved,
       storage: got,
-      missing: wanted.filter((name) => !got.includes(name)),
+      missing,
     });
   }
   if (method === "POST" && session?.[2]) {

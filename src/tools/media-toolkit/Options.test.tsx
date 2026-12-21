@@ -14,6 +14,7 @@ const onlyfans: SiteStanding = {
   wanted: true,
   saved: null,
   storage: ["bcTokenSha"],
+  missing: [],
   checks: true,
   leave: false,
   stores: null,
@@ -354,69 +355,161 @@ describe("Which store a site is read from", () => {
   });
 });
 
-describe("What the last sending of a site missed of its page", () => {
+describe("What the session the app keeps of a site lacks of its page", () => {
   const SAVED = 1796378400;
-  const sent: SiteStanding = { ...onlyfans, saved: SAVED, leave: true };
+  /** As the app lists a session the extension sent without the page's value. */
+  const sent: SiteStanding = {
+    ...onlyfans,
+    saved: SAVED,
+    missing: ["bcTokenSha"],
+    leave: true,
+  };
   const COULD_NOT =
     'The page of onlyfans.com in the container "Work" could not be read for bcTokenSha, as it did not load in time: open onlyfans.com in a tab of the container "Work" and send again.';
+  const LACKS =
+    "The session the app keeps of onlyfans.com came without bcTokenSha of its page: open onlyfans.com in a tab, sign in there, then send again.";
+  const why: settings.Missed = {
+    missing: ["bcTokenSha"],
+    page: "slow",
+    container: "Work",
+    saved: SAVED,
+  };
 
   beforeEach(async () => {
     await settings.token.setValue("the token of the test");
-    await settings.missed.setValue({
-      "onlyfans.com": {
-        missing: ["bcTokenSha"],
-        page: "slow",
-        container: "Work",
-        saved: SAVED,
-      },
-    });
   });
 
-  it("is said in the site's row of the session it is about, whenever the page opens", async () => {
-    background([sent, { ...sent, site: "patreon.com" }]);
+  it("is said in the words of the site's last sending, where that kept why of the same session and values, whenever the page opens", async () => {
+    await settings.missed.setValue({ "onlyfans.com": why });
+    background([sent, { ...sent, site: "patreon.com", missing: [] }]);
 
     render(<MediaToolkitOptions />);
 
     const row = (await screen.findByText(COULD_NOT)).closest("li");
     expect(row).toHaveTextContent("onlyfans.com");
-    expect(screen.getAllByText(/could not be read/)).toHaveLength(1);
+    // Once, and not again by the app's names.
+    expect(screen.getAllByText(/bcTokenSha/)).toHaveLength(1);
   });
 
-  it("is not said of a session the app got from elsewhere since, or of none", async () => {
+  it.each<[string, settings.Missed | undefined]>([
+    ["where nothing of the site's sending was kept", undefined],
+    ["where what was kept is of another session", { ...why, saved: SAVED - 60 }],
+    ["where what was kept names other values", { ...why, missing: ["anotherValue"] }],
+  ])("is said by the app's names %s", async (_, kept) => {
+    if (kept) await settings.missed.setValue({ "onlyfans.com": kept });
+    background([sent]);
+
+    render(<MediaToolkitOptions />);
+
+    const said = await screen.findByText(LACKS);
+    expect(said.closest("li")).toHaveTextContent("onlyfans.com");
+    expect(screen.queryByText(/could not be read/)).toBeNull();
+  });
+
+  it("is said of every value the app names", async () => {
     background([
-      { ...sent, saved: SAVED + 60 },
-      { ...sent, site: "patreon.com", saved: null },
-      { ...sent, site: "fansly.com" },
+      {
+        ...sent,
+        storage: ["bcTokenSha", "otherValue"],
+        missing: ["bcTokenSha", "otherValue"],
+      },
     ]);
-    const missed: settings.Missed = {
-      missing: ["bcTokenSha"],
-      page: "read",
-      container: null,
-      saved: SAVED,
-    };
-    await settings.missed.setValue({
-      "onlyfans.com": missed,
-      "patreon.com": missed,
-      "fansly.com": missed,
+
+    render(<MediaToolkitOptions />);
+
+    expect(
+      await screen.findByText(
+        "The session the app keeps of onlyfans.com came without bcTokenSha and otherValue of its page: open onlyfans.com in a tab, sign in there, then send again.",
+      ),
+    ).toBeVisible();
+  });
+
+  it("is not said where the app lists nothing missing, whatever the last sending kept", async () => {
+    await settings.missed.setValue({ "onlyfans.com": why });
+    background([{ ...sent, missing: [] }]);
+
+    render(<MediaToolkitOptions />);
+
+    await screen.findByText("onlyfans.com");
+    expect(screen.queryByText(/bcTokenSha/)).toBeNull();
+  });
+
+  it("follows the app's list, which is asked again after a sending", async () => {
+    let sending = false;
+    const sendMessage = background(async () => [
+      { ...sent, missing: sending ? [] : ["bcTokenSha"] },
+    ]);
+    render(<MediaToolkitOptions />);
+    await screen.findByText(LACKS);
+
+    // The site sent again, this time from a page that had the value.
+    sending = true;
+    fireEvent.click(screen.getByRole("button", { name: "Send onlyfans.com" }));
+
+    await vi.waitFor(() => expect(screen.queryByText(LACKS)).toBeNull());
+    expect(sendMessage).toHaveBeenCalledWith({
+      tool: "media-toolkit",
+      ask: "send",
+      sites: ["onlyfans.com"],
+    });
+    expect(
+      sendMessage.mock.calls.filter(
+        ([message]) => (message as { ask: string }).ask === "sites",
+      ),
+    ).toHaveLength(2);
+  });
+
+  describe("where the app does not say it, as one older than the field", () => {
+    const older: SiteStanding = { ...sent, missing: null };
+
+    it("is said by what the site's last sending kept, of the session it is about", async () => {
+      await settings.missed.setValue({ "onlyfans.com": why });
+      background([older, { ...older, site: "patreon.com" }]);
+
+      render(<MediaToolkitOptions />);
+
+      const row = (await screen.findByText(COULD_NOT)).closest("li");
+      expect(row).toHaveTextContent("onlyfans.com");
+      expect(screen.getAllByText(/could not be read/)).toHaveLength(1);
     });
 
-    render(<MediaToolkitOptions />);
+    it("is not said of a session the app got from elsewhere since, or of none", async () => {
+      background([
+        { ...older, saved: SAVED + 60 },
+        { ...older, site: "patreon.com", saved: null },
+        { ...older, site: "fansly.com" },
+      ]);
+      const missed: settings.Missed = {
+        missing: ["bcTokenSha"],
+        page: "read",
+        container: null,
+        saved: SAVED,
+      };
+      await settings.missed.setValue({
+        "onlyfans.com": missed,
+        "patreon.com": missed,
+        "fansly.com": missed,
+      });
 
-    // The one site whose session is still the one it is about.
-    await screen.findByText(
-      "The page of fansly.com has no bcTokenSha: sign in there, then send again.",
-    );
-    expect(screen.getAllByText(/has no bcTokenSha/)).toHaveLength(1);
-  });
+      render(<MediaToolkitOptions />);
 
-  it("goes from the row once a sending of the site misses nothing", async () => {
-    background([sent]);
-    render(<MediaToolkitOptions />);
-    await screen.findByText(COULD_NOT);
+      // The one site whose session is still the one it is about.
+      await screen.findByText(
+        "The page of fansly.com has no bcTokenSha: sign in there, then send again.",
+      );
+      expect(screen.getAllByText(/bcTokenSha/)).toHaveLength(1);
+    });
 
-    // As the background script keeps it after such a sending.
-    await settings.missed.setValue({});
+    it("goes from the row once a sending of the site misses nothing", async () => {
+      await settings.missed.setValue({ "onlyfans.com": why });
+      background([older]);
+      render(<MediaToolkitOptions />);
+      await screen.findByText(COULD_NOT);
 
-    await vi.waitFor(() => expect(screen.queryByText(COULD_NOT)).toBeNull());
+      // As the background script keeps it after such a sending.
+      await settings.missed.setValue({});
+
+      await vi.waitFor(() => expect(screen.queryByText(COULD_NOT)).toBeNull());
+    });
   });
 });

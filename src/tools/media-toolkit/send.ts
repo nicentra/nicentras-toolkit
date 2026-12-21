@@ -332,7 +332,14 @@ async function mayRead(site: string): Promise<boolean> {
 }
 
 function unlisted(site: string): ListedSite {
-  return { site, wanted: false, saved: null, storage: [], checks: false };
+  return {
+    site,
+    wanted: false,
+    saved: null,
+    storage: [],
+    missing: null,
+    checks: false,
+  };
 }
 
 /** A question that is no request for a site's session has no refusal of its own. */

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { fakeMediaToolkit, tokenRefused } from "../../test/fake-media-toolkit";
-import { type Checked, checkSession, hello } from "./app";
+import { type Checked, checkSession, hello, listSites } from "./app";
 import { checkWords, problemWords } from "./words";
 
 const connection = { address: "http://127.0.0.1:8000", token: "the token of the test" };
@@ -138,5 +138,42 @@ describe("what the app's check of a session is said as", () => {
     expect(await checkSays(refused)).toBe(
       "Not checked: There is no session of onlyfans.com.",
     );
+  });
+});
+
+describe("the sites the app lists", () => {
+  const site = {
+    site: "onlyfans.com",
+    wanted: true,
+    saved: 1796378400.5,
+    storage: ["bcTokenSha"],
+    checks: true,
+  };
+
+  function lists(sites: unknown[]) {
+    fakeMediaToolkit({
+      token: connection.token,
+      answers: { "GET /api/extension/sites": () => Response.json({ sites }) },
+    });
+    return listSites(connection);
+  }
+
+  it("reads what the session the app keeps lacks of the page, and nothing it does not know", async () => {
+    expect(
+      await lists([{ ...site, missing: ["bcTokenSha"], somethingNew: true }]),
+    ).toEqual({ kind: "ok", value: [{ ...site, missing: ["bcTokenSha"] }] });
+  });
+
+  it("reads a site of an app older than the field as one that does not say it", async () => {
+    expect(await lists([site])).toEqual({
+      kind: "ok",
+      value: [{ ...site, missing: null }],
+    });
+  });
+
+  it("takes a list that is not of names as no answer it understands", async () => {
+    expect(await lists([{ ...site, missing: "bcTokenSha" }])).toEqual({
+      kind: "garbled",
+    });
   });
 });

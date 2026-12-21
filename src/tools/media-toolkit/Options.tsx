@@ -27,7 +27,7 @@ import { answerTone, checkTone, problemTone } from "./tones";
 import {
   answerWords,
   checkWords,
-  missingWords,
+  lackingWords,
   problemWords,
   storeChoiceWords,
   storesWords,
@@ -425,10 +425,7 @@ function SiteList({
         const busy = checking.includes(site.site);
         const answer = answers[site.site];
         const note = notes[site.site];
-        // Said of the session it is about alone: one the app got from
-        // elsewhere since has another `saved`.
-        const lacking = missed[site.site];
-        const lacks = lacking && site.saved !== null && lacking.saved === site.saved;
+        const lacks = lackingWords(site, missed[site.site]);
         return (
           <li key={site.site}>
             {/* A row named by its site, which has several controls. */}
@@ -447,16 +444,7 @@ function SiteList({
               }
               under={
                 <div className="mt-1.5 space-y-1.5">
-                  {lacks && (
-                    <Standing tone="warn">
-                      {missingWords(
-                        site.site,
-                        lacking.missing,
-                        lacking.page,
-                        lacking.container,
-                      )}
-                    </Standing>
-                  )}
+                  {lacks && <Standing tone="warn">{lacks}</Standing>}
                   {site.stores && (
                     <StoreOfSite
                       site={site.site}

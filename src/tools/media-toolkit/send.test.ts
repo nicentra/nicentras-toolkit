@@ -21,6 +21,7 @@ const onlyfans: ListedSite = {
   wanted: true,
   saved: null,
   storage: ["bcTokenSha"],
+  missing: [],
   checks: true,
 };
 const patreon: ListedSite = {
@@ -28,6 +29,7 @@ const patreon: ListedSite = {
   wanted: true,
   saved: 1796378400,
   storage: [],
+  missing: [],
   checks: false,
 };
 const youtube: ListedSite = {
@@ -35,6 +37,7 @@ const youtube: ListedSite = {
   wanted: false,
   saved: null,
   storage: [],
+  missing: [],
   checks: false,
 };
 
@@ -729,6 +732,26 @@ describe("What a sending missed of a site's page", () => {
     browserHas(has);
     await send(["onlyfans.com"]);
     expect(await settings.missed.getValue()).toEqual({});
+  });
+
+  it("is listed by the app with the site, for the page to say, until the site is sent with nothing missing", async () => {
+    fakeMediaToolkit({ token: TOKEN, sites: [{ ...onlyfans, checks: false }] });
+    const has = {
+      leave: ["onlyfans.com"],
+      cookies: [cookie("sess", "onlyfans.com")],
+    };
+    browserHas({ ...has, own: unloaded });
+
+    await overTime(() => send());
+    const lacking = await sites();
+    expect(lacking.kind === "done" && lacking.value[0]?.missing).toEqual([
+      "bcTokenSha",
+    ]);
+
+    browserHas(has);
+    await send();
+    const whole = await sites();
+    expect(whole.kind === "done" && whole.value[0]?.missing).toEqual([]);
   });
 
   it("is kept where the site was not sent again, and holds no value of the page", async () => {
