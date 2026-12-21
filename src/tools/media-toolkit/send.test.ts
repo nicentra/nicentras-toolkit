@@ -511,9 +511,9 @@ describe("Check", () => {
     },
   );
 
-  it("says why the app did not check, and keeps the answer there was", async () => {
+  it("says why the app did not check, and keeps the answer there was where the app lists a session of the site", async () => {
     await settings.answers.setValue({ "onlyfans.com": EARLIER });
-    fakeMediaToolkit({ token: TOKEN });
+    fakeMediaToolkit({ token: TOKEN, sites: [{ ...onlyfans, saved: patreon.saved }] });
 
     const report = await check("onlyfans.com");
 
@@ -521,6 +521,94 @@ describe("Check", () => {
       "Not checked: The app cannot check this site.",
     );
     expect(await settings.answers.getValue()).toEqual({ "onlyfans.com": EARLIER });
+  });
+
+  it("clears the answer of a site after a check the app refused, where the app lists it without a session", async () => {
+    await settings.answers.setValue({
+      "onlyfans.com": EARLIER,
+      "patreon.com": EARLIER,
+    });
+    const app = fakeMediaToolkit({
+      token: TOKEN,
+      // Its session was deleted in the app: the app keeps none of onlyfans.com.
+      sites: [onlyfans, patreon],
+      answers: {
+        "POST /api/extension/sessions/onlyfans.com/check": () =>
+          Response.json(
+            { detail: "Words the extension does not read." },
+            { status: 409 },
+          ),
+      },
+    });
+
+    const report = await check("onlyfans.com");
+
+    expect(report.kind === "done" && checkWords(report.value, ADDRESS)).toBe(
+      "Not checked: Words the extension does not read.",
+    );
+    // By the app's list, not by the words of its refusal.
+    expect(app.arrived.at(-1)?.path).toBe("/api/extension/sites");
+    expect(await settings.answers.getValue()).toEqual({ "patreon.com": EARLIER });
+  });
+
+  it("clears the answer of a site the app lists without a session, and keeps one the app lists with a session", async () => {
+    await settings.answers.setValue({
+      "onlyfans.com": EARLIER,
+      "patreon.com": EARLIER,
+      // Not listed by the app at all: nothing is known of its session.
+      "example.com": EARLIER,
+    });
+    fakeMediaToolkit({ token: TOKEN, sites: [onlyfans, patreon] });
+    browserHas({ leave: [] });
+
+    const report = await sites();
+
+    expect(report.kind).toBe("done");
+    expect(await settings.answers.getValue()).toEqual({
+      "patreon.com": EARLIER,
+      "example.com": EARLIER,
+    });
+  });
+
+  it("keeps an answer that was asked after the sites were", async () => {
+    // As a check that the app answered while the list was on its way.
+    const later = { ...EARLIER, at: NOW + 1 };
+    await settings.answers.setValue({ "onlyfans.com": later });
+    fakeMediaToolkit({ token: TOKEN, sites: [onlyfans] });
+    browserHas({ leave: [] });
+
+    await sites();
+
+    expect(await settings.answers.getValue()).toEqual({ "onlyfans.com": later });
+  });
+
+  it("keeps the answer of a site's new session once the app lists that session", async () => {
+    fakeMediaToolkit({
+      token: TOKEN,
+      sites: [onlyfans],
+      checks: {
+        "onlyfans.com": { signedIn: true, as: "the account of the test", detail: null },
+      },
+    });
+    browserHas({
+      leave: ["onlyfans.com"],
+      cookies: [cookie("sess", "onlyfans.com")],
+      tabs: [{ id: 7, url: "https://onlyfans.com/" }],
+    });
+
+    await send();
+    const report = await sites();
+
+    // The app lists the session it got from the sending, which the answer is about.
+    expect(report.kind === "done" && report.value[0]?.saved).toBe(NOW / 1000);
+    expect(await settings.answers.getValue()).toEqual({
+      "onlyfans.com": {
+        signedIn: true,
+        as: "the account of the test",
+        detail: null,
+        at: NOW,
+      },
+    });
   });
 
   it("says that the app did not take the token, and keeps nothing", async () => {
@@ -553,10 +641,16 @@ describe("Check", () => {
       "onlyfans.com": EARLIER,
       "patreon.com": EARLIER,
       "youtube.com": EARLIER,
+      "fansly.com": EARLIER,
     });
     fakeMediaToolkit({
       token: TOKEN,
-      sites: [onlyfans, patreon, { ...youtube, wanted: true, checks: true }],
+      sites: [
+        onlyfans,
+        patreon,
+        { ...youtube, wanted: true, checks: true, saved: patreon.saved },
+        { ...youtube, site: "fansly.com" },
+      ],
       checks: {
         "onlyfans.com": { signedIn: true, as: "the account of the test", detail: null },
       },
@@ -571,6 +665,7 @@ describe("Check", () => {
 
     // onlyfans.com is checked again, patreon.com cannot be, and youtube.com
     // was not sent (no leave): its session is the one its answer is about.
+    // fansly.com was not sent either, and the app keeps no session of it.
     expect(await settings.answers.getValue()).toEqual({
       "onlyfans.com": {
         signedIn: true,
@@ -601,6 +696,8 @@ describe("What a sending missed of a site's page", () => {
   const unloaded = (url: string): Look[] => [{ url, status: "complete", values: null }];
 
   it("is kept by site, with the session it is about, until the site is sent with nothing missing", async () => {
+    const NOW = Date.UTC(2026, 11, 4, 9, 30);
+    vi.spyOn(Date, "now").mockReturnValue(NOW);
     fakeMediaToolkit({
       token: TOKEN,
       sites: [{ ...onlyfans, checks: false }, patreon],
@@ -618,8 +715,8 @@ describe("What a sending missed of a site's page", () => {
         missing: ["bcTokenSha"],
         page: "failed",
         container: null,
-        // The fake app's `saved` of the session it took.
-        saved: 1796378400,
+        // The fake app's `saved` of the session it took, when it took it.
+        saved: NOW / 1000,
       },
     };
     expect(await settings.missed.getValue()).toEqual(kept);

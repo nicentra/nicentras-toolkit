@@ -27,9 +27,14 @@ export type FakeOptions = {
   answers?: Record<string, () => Response>;
 };
 
-/** Put the stand-in in place of `fetch` for the test. */
+/**
+ * Put the stand-in in place of `fetch` for the test. A site it lists is
+ * listed as saved once a session of it was put, at the moment it was put, as
+ * the app lists it and the browser tests' stand-in does.
+ */
 export function fakeMediaToolkit(options: FakeOptions): FakeMediaToolkit {
   const arrived: Arrival[] = [];
+  const sites = (options.sites ?? []).map((site) => ({ ...site }));
   vi.stubGlobal("fetch", async (input: URL | string, init: RequestInit = {}) => {
     const url = new URL(input);
     const method = init.method ?? "GET";
@@ -38,7 +43,7 @@ export function fakeMediaToolkit(options: FakeOptions): FakeMediaToolkit {
     const authorization = headers.get("Authorization");
     arrived.push({ method, path: url.pathname, authorization, body });
     if (authorization !== `Bearer ${options.token}`) return tokenRefused();
-    return answer(options, method, decodeURIComponent(url.pathname), body);
+    return answer(options, sites, method, decodeURIComponent(url.pathname), body);
   });
   return {
     arrived,
@@ -53,6 +58,7 @@ export function fakeMediaToolkit(options: FakeOptions): FakeMediaToolkit {
 
 function answer(
   options: FakeOptions,
+  sites: ListedSite[],
   method: string,
   path: string,
   body: unknown,
@@ -60,7 +66,6 @@ function answer(
   const instead = options.answers?.[`${method} ${path}`];
   if (instead) return instead();
 
-  const sites = options.sites ?? [];
   const session = path.match(/^\/api\/extension\/sessions\/([^/]+)(\/check)?$/);
   if (method === "GET" && path === "/api/extension/hello") {
     return Response.json({ app: "media-toolkit", protocol: 1 });
@@ -70,12 +75,15 @@ function answer(
   if (method === "PUT" && session && !session[2]) {
     const site = session[1] ?? "";
     const sent = body as { cookies: unknown[]; storage: Record<string, string> };
-    const wanted = sites.find((listed) => listed.site === site)?.storage ?? [];
+    const listed = sites.find((listed) => listed.site === site);
+    const wanted = listed?.storage ?? [];
     const got = Object.keys(sent.storage).filter((name) => wanted.includes(name));
+    const saved = Date.now() / 1000;
+    if (listed) listed.saved = saved;
     return Response.json({
       site,
       cookies: sent.cookies.length,
-      saved: 1796378400,
+      saved,
       storage: got,
       missing: wanted.filter((name) => !got.includes(name)),
     });

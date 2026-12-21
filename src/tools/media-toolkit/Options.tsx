@@ -177,7 +177,10 @@ export function MediaToolkitOptions() {
   /**
    * Have the app ask the site who is signed in with the session it keeps. The
    * answer is kept by the background script and shown in the site's row; why
-   * nothing was checked is said there until the next check or sending.
+   * nothing was checked is said there until the next check or sending. Where
+   * the app refused, the sites are listed again: it may keep no session of
+   * the site any more, and the row then says so, without the answer of the
+   * session that is gone.
    */
   function check(site: string) {
     const say = (said: Said) => setNotes((notes) => ({ ...notes, [site]: said }));
@@ -194,13 +197,15 @@ export function MediaToolkitOptions() {
             return;
           }
           const checked = reached.value;
-          if (checked.kind === "ok")
+          if (checked.kind === "ok") {
             setAnswers((kept) => ({ ...kept, [site]: checked.value }));
-          else
-            say({
-              tone: checkTone(checked),
-              words: checkWords(checked, reached.address),
-            });
+            return;
+          }
+          say({
+            tone: checkTone(checked),
+            words: checkWords(checked, reached.address),
+          });
+          if (checked.kind === "refused") listSites();
         },
         () =>
           say({
