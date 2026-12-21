@@ -4,9 +4,9 @@
 // settings), each with the script's default and read through the script's
 // rule for it, wherever it is read: here, in the page and by the import.
 //
-// Transmission's settings are #48's to show and use, and are kept here so
-// that what the script kept is brought over once. They are kept apart from
-// the others, which the page reads: the page never reads the password.
+// Transmission's settings are kept apart from the others, which the page
+// reads: only the background script and the options page read them, and the
+// page never reads the password.
 import { storage, type WxtStorageItem } from "#imports";
 import { readList, readScores } from "./lists";
 
@@ -164,9 +164,29 @@ export async function getTransmission(): Promise<Transmission> {
   return readTransmission(await TRANSMISSION.getValue());
 }
 
-/** Keep `changes` of Transmission's settings, the others staying as they are. */
-export async function setTransmission(changes: Partial<Transmission>): Promise<void> {
-  await TRANSMISSION.setValue(
-    readTransmission({ ...(await getTransmission()), ...changes }),
-  );
+/** The writes of Transmission's settings, one after the other, so that none is lost. */
+let writing: Promise<void> = Promise.resolve();
+
+/**
+ * Keep `changes` of Transmission's settings, the others staying as they
+ * are: each change is written over what the one before it wrote.
+ */
+export function setTransmission(changes: Partial<Transmission>): Promise<void> {
+  // A write that failed holds up none after it.
+  writing = writing
+    .catch(() => undefined)
+    .then(async () => {
+      await TRANSMISSION.setValue(
+        readTransmission({ ...(await getTransmission()), ...changes }),
+      );
+    });
+  return writing;
+}
+
+/**
+ * Hear of each change of Transmission's settings, wherever it is made (this
+ * options page, an import, another options page). Gives back what stops it.
+ */
+export function watchTransmission(heard: (value: Transmission) => void): () => void {
+  return TRANSMISSION.watch((value) => heard(readTransmission(value)));
 }

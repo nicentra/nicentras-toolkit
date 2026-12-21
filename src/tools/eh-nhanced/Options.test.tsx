@@ -9,9 +9,30 @@ import { DEFAULTS, TRANSMISSION_DEFAULTS } from "./settings";
 /** A made-up password, which nothing may show or write out. */
 const PASSWORD = "a made up password";
 
-/** Whether Firefox lets the extension into the sites and to their API, as the page asks it. */
-function leaveOnEHentai(granted: boolean) {
-  vi.spyOn(promised.permissions, "contains").mockResolvedValue(granted);
+/** The leave Firefox gives at install: the sites, their API and tracker, and this machine's hosts. */
+const AT_INSTALL = [
+  "https://e-hentai.org/*",
+  "https://exhentai.org/*",
+  "https://api.e-hentai.org/*",
+  "https://ehtracker.org/*",
+  "http://127.0.0.1/*",
+  "http://localhost/*",
+  "http://[::1]/*",
+];
+
+/**
+ * Whether Firefox lets the extension into the sites, to their API and their
+ * tracker, as the page asks it; and which other hosts it may reach, beside
+ * this machine's, which it always may.
+ */
+function leaveOnEHentai(granted: boolean, others: string[] = []) {
+  const given = new Set([
+    ...AT_INSTALL.filter((origin) => granted || origin.startsWith("http://")),
+    ...others,
+  ]);
+  vi.spyOn(promised.permissions, "contains").mockImplementation(async ({ origins }) =>
+    (origins ?? []).every((origin) => given.has(origin)),
+  );
   for (const event of [
     fakeBrowser.permissions.onAdded,
     fakeBrowser.permissions.onRemoved,
@@ -353,7 +374,7 @@ describe("the leave to run on the sites", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("is asked for again from the click itself, with the API's, where it was taken away", async () => {
+  it("is asked for again from the click itself, with the API's and the tracker's, where it was taken away", async () => {
     leaveOnEHentai(false);
     const request = vi.spyOn(promised.permissions, "request").mockResolvedValue(true);
     await shown();
@@ -369,8 +390,221 @@ describe("the leave to run on the sites", () => {
         "https://e-hentai.org/*",
         "https://exhentai.org/*",
         "https://api.e-hentai.org/*",
+        "https://ehtracker.org/*",
       ],
     });
     await vi.waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+  });
+});
+
+describe("Transmission's settings", () => {
+  /** The group, by its heading. */
+  const transmission = () =>
+    screen.getByRole("heading", { name: "Transmission" }).closest("div")
+      ?.parentElement as HTMLElement;
+  const field = (name: string) =>
+    // The field, not its row, which the label names too.
+    within(transmission()).getByLabelText<HTMLInputElement>(name, {
+      selector: "input",
+    });
+
+  /** Type into a field and leave it, as the owner does. */
+  function typeInto(name: string, value: string) {
+    const input = field(name);
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value } });
+    fireEvent.blur(input);
+  }
+
+  async function shownWithTransmission() {
+    // Asked again before a test of the connection, where the page does not know yet that it is given.
+    vi.spyOn(promised.permissions, "request").mockResolvedValue(true);
+    await shown();
+    await vi.waitFor(() => expect(field("RPC address")).toHaveValue());
+  }
+
+  it("shows what is kept, the password in a password field, never as text", async () => {
+    await settings.setTransmission({
+      url: "http://127.0.0.1:9091/transmission/rpc",
+      username: "owner",
+      password: PASSWORD,
+      downloadDir: "/downloads",
+    });
+    await shownWithTransmission();
+
+    expect(field("RPC address")).toHaveValue("http://127.0.0.1:9091/transmission/rpc");
+    expect(field("User name")).toHaveValue("owner");
+    expect(field("Download folder")).toHaveValue("/downloads");
+    const password = field("Password");
+    expect(password).toHaveAttribute("type", "password");
+    expect(password).toHaveAttribute("autocomplete", "new-password");
+    expect(document.body).not.toHaveTextContent(PASSWORD);
+    expect(
+      within(transmission()).getByText(
+        "Kept unencrypted in the extension's storage, and left out of exports.",
+      ),
+    ).toBeInTheDocument();
+    expect(field("User name")).toHaveAttribute(
+      "placeholder",
+      "Only if authentication is enabled",
+    );
+    expect(field("Download folder")).toHaveAttribute(
+      "placeholder",
+      "Transmission default",
+    );
+  });
+
+  it("keeps each field on leaving it, trimmed but for the password", async () => {
+    await shownWithTransmission();
+
+    typeInto("RPC address", "  http://127.0.0.1:9091/transmission/rpc ");
+    typeInto("User name", " owner ");
+    typeInto("Password", ` ${PASSWORD} `);
+    typeInto("Download folder", " /downloads/galleries ");
+
+    await vi.waitFor(async () =>
+      expect(await settings.getTransmission()).toEqual({
+        url: "http://127.0.0.1:9091/transmission/rpc",
+        username: "owner",
+        password: ` ${PASSWORD} `,
+        downloadDir: "/downloads/galleries",
+      }),
+    );
+    expect(field("RPC address")).toHaveValue("http://127.0.0.1:9091/transmission/rpc");
+  });
+
+  it("keeps a field on Enter", async () => {
+    await shownWithTransmission();
+    const input = field("User name");
+
+    fireEvent.change(input, { target: { value: "owner" } });
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    await vi.waitFor(async () =>
+      expect((await settings.getTransmission()).username).toBe("owner"),
+    );
+  });
+
+  it("refuses an address that is no address under its field, and keeps nothing of it", async () => {
+    await shownWithTransmission();
+
+    typeInto("RPC address", "nas.local:9091");
+
+    const reason = within(transmission()).getByRole("alert");
+    expect(reason).toHaveTextContent("Only an http:// or https:// address is taken.");
+    expect(field("RPC address")).toHaveAttribute("aria-invalid", "true");
+    expect(field("RPC address")).toHaveAccessibleDescription(
+      "Only an http:// or https:// address is taken.",
+    );
+    expect((await settings.getTransmission()).url).toBe(TRANSMISSION_DEFAULTS.url);
+
+    typeInto("RPC address", "");
+
+    expect(within(transmission()).queryByRole("alert")).not.toBeInTheDocument();
+    expect(field("RPC address")).toHaveValue(TRANSMISSION_DEFAULTS.url);
+  });
+
+  it("shows a change made elsewhere, and keeps what is being typed in another field", async () => {
+    await shownWithTransmission();
+    fireEvent.change(field("User name"), { target: { value: "being typed" } });
+
+    await settings.setTransmission({ downloadDir: "/from/an/import" });
+
+    await vi.waitFor(() =>
+      expect(field("Download folder")).toHaveValue("/from/an/import"),
+    );
+    expect(field("User name")).toHaveValue("being typed");
+  });
+
+  it("asks for the leave to reach an address Firefox has not given it, from the click", async () => {
+    await settings.setTransmission({ url: "http://nas.local:9091/transmission/rpc" });
+    await shownWithTransmission();
+    const request = vi.spyOn(promised.permissions, "request").mockResolvedValue(true);
+
+    expect(
+      await within(transmission()).findByText(
+        /Firefox does not let the extension reach Transmission at this address yet/,
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(within(transmission()).getByRole("button", { name: "Allow it" }));
+
+    expect(request).toHaveBeenCalledWith({ origins: ["http://nas.local/*"] });
+    await vi.waitFor(() =>
+      expect(
+        within(transmission()).queryByRole("button", { name: "Allow it" }),
+      ).not.toBeInTheDocument(),
+    );
+  });
+
+  it("says nothing of the leave where the address is this machine's", async () => {
+    await shownWithTransmission();
+
+    expect(
+      within(transmission()).queryByRole("button", { name: "Allow it" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("tests the connection with the fields as they stand, and says what Transmission answered", async () => {
+    const ask = vi.spyOn(promised.runtime, "sendMessage").mockResolvedValue({
+      connected: true,
+      words: "Connected to Transmission 4.1.0 (JSON-RPC).",
+    });
+    await shownWithTransmission();
+    fireEvent.change(field("User name"), { target: { value: "owner" } });
+
+    fireEvent.click(
+      within(transmission()).getByRole("button", { name: "Test connection" }),
+    );
+
+    expect(
+      await within(transmission()).findByText(
+        "Connected to Transmission 4.1.0 (JSON-RPC).",
+      ),
+    ).toBeInTheDocument();
+    expect(ask).toHaveBeenCalledWith({ tool: "eh-nhanced", ask: "testTransmission" });
+    expect((await settings.getTransmission()).username).toBe("owner");
+  });
+
+  it("asks for the leave first, from the click itself, where the address has none", async () => {
+    const ask = vi.spyOn(promised.runtime, "sendMessage").mockResolvedValue({
+      connected: false,
+      words: "The extension may not reach that address yet: allow it first.",
+    });
+    await shownWithTransmission();
+    const request = vi.spyOn(promised.permissions, "request").mockResolvedValue(false);
+    fireEvent.change(field("RPC address"), {
+      target: { value: "https://seedbox.example/transmission/rpc" },
+    });
+
+    fireEvent.click(
+      within(transmission()).getByRole("button", { name: "Test connection" }),
+    );
+
+    // Firefox asks the owner only for a request made while it handles the click.
+    expect(request).toHaveBeenCalledWith({ origins: ["https://seedbox.example/*"] });
+    expect(
+      await within(transmission()).findByText(
+        "The extension may not reach that address yet: allow it first.",
+      ),
+    ).toBeInTheDocument();
+    expect(ask).toHaveBeenCalledOnce();
+    expect((await settings.getTransmission()).url).toBe(
+      "https://seedbox.example/transmission/rpc",
+    );
+  });
+
+  it("says where the background script did not answer the test", async () => {
+    vi.spyOn(promised.runtime, "sendMessage").mockRejectedValue(new Error("gone"));
+    await shownWithTransmission();
+
+    fireEvent.click(
+      within(transmission()).getByRole("button", { name: "Test connection" }),
+    );
+
+    expect(
+      await within(transmission()).findByText(
+        "The extension's background script did not answer.",
+      ),
+    ).toBeInTheDocument();
   });
 });

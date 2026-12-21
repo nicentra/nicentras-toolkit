@@ -3,6 +3,7 @@
 // `messages.ts`, so that a session is read and sent in one place, never passes
 // through a page, and a sending goes on when the popup closes.
 import { browser } from "wxt/browser";
+import { keptAwake } from "@/background/awake";
 import {
   type Checked,
   type Connection,
@@ -86,23 +87,14 @@ export async function sites(): Promise<Reached<SiteStanding[]>> {
   return { ...reached, value };
 }
 
-/**
- * How often a sending or a check under way calls the extension API, in ms.
- * Firefox stops an idle background script after
- * `extensions.background.idle.timeout` (30 seconds by default), and a request
- * under way, or a page waiting for the answer to its message, does not count
- * as busy: a check the app answers late was cut off (#7). Each call that
- * Firefox answers in its own process starts the idle time again.
- */
-export const AWAKE_EVERY = 1_000;
+// The sendings and checks keep the background script awake until they are
+// through: Firefox stops an idle event page whatever a `fetch` waits for (#7).
+export { AWAKE_EVERY } from "@/background/awake";
 
 /** The sendings under way in this background script, by when each began. */
 const underWay = new Set<number>();
 /** When the last sending that this background script wrote down began. */
 let latestBegun = 0;
-/** How many sendings and checks the script is kept awake for. */
-let waitedFor = 0;
-let awake: ReturnType<typeof setInterval> | undefined;
 
 /**
  * Send the sessions of the sites named, or of every wanted site, one request
@@ -226,33 +218,6 @@ function keepBySite<T>(item: BySite<T>, change: (kept: Record<string, T>) => voi
       await item.setValue(kept);
     });
   return keeping;
-}
-
-/**
- * Do `work` with the background script kept awake until it is through, and
- * let Firefox stop the script again once nothing is waited for.
- */
-async function keptAwake<T>(work: () => Promise<T>): Promise<T> {
-  waitedFor++;
-  awake ??= setInterval(stir, AWAKE_EVERY);
-  try {
-    return await work();
-  } finally {
-    waitedFor--;
-    if (!waitedFor) {
-      clearInterval(awake);
-      awake = undefined;
-    }
-  }
-}
-
-/** One call that Firefox answers in its own process, which is all that counts. */
-async function stir(): Promise<void> {
-  try {
-    await browser.runtime.getPlatformInfo();
-  } catch {
-    // Nothing to do: the next one comes in a moment.
-  }
 }
 
 async function sendOne(

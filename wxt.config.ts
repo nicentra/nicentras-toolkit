@@ -33,16 +33,24 @@ export default defineConfig({
     permissions: ["storage", "cookies", "scripting", "contextualIdentities"],
     host_permissions: [
       // Media Toolkit: the app is called on this machine only (`address.ts`).
-      // With these, the browser hands its answers over without CORS.
+      // With these, the browser hands its answers over without CORS. EH
+      // nHanced reaches Transmission at its default address under
+      // `http://localhost/*` too; any other address of Transmission is an
+      // optional host permission, asked from a click on the options page.
       "http://127.0.0.1/*",
       "http://localhost/*",
       "http://[::1]/*",
       // EH nHanced: the site's API, which the background script asks for the
-      // artists it suggests as the owner types one (`eh-nhanced/messages.ts`).
+      // artists it suggests as the owner types one, and for a gallery's title
+      // (`eh-nhanced/messages.ts`); and the site's tracker, which it
+      // downloads a gallery's torrent from with the browser's cookies, to send
+      // it to Transmission (`eh-nhanced/torrent.ts`).
       "https://api.e-hentai.org/*",
+      "https://ehtracker.org/*",
     ],
     // Media Toolkit: leave to read a site is asked for that site, from a click
-    // on the options page, never for every site at install.
+    // on the options page, never for every site at install. EH nHanced: leave
+    // to reach Transmission at an address the owner gives, likewise.
     optional_host_permissions: ["*://*/*"],
     browser_specific_settings: {
       gecko: {
@@ -63,13 +71,19 @@ export default defineConfig({
         // - Media Toolkit sends a site's session (its cookies, the browser's
         //   user agent, values of the page's storage) to the app. The app is
         //   on this machine, but a session is authentication information.
+        //   So are Transmission's user name and password, which EH nHanced
+        //   sends to the owner's Transmission with each request to it.
         // - EH nHanced sends what is typed into the query builder's artist
         //   field to the site's API, for the tags it suggests: a search term,
         //   entered to search the site's tags, sent to the site that is
         //   searched, as its own page sends it.
+        // - EH nHanced sends a gallery's torrent, downloaded from the site's
+        //   tracker, and a name made of the gallery's title to the owner's
+        //   Transmission, which may be on another machine, when the owner
+        //   clicks the torrent's button: what the site serves, its content.
         // Nothing else is collected.
         data_collection_permissions: {
-          required: ["authenticationInfo", "searchTerms"],
+          required: ["authenticationInfo", "searchTerms", "websiteContent"],
         },
       },
     },

@@ -29,7 +29,7 @@ describe("where the tool acts", () => {
     expect(document.documentElement).toHaveClass("nexh-ui");
   });
 
-  it("shows the gear alone on a gallery's torrents page, and reads nothing", async () => {
+  it("shows the torrents' buttons and the gear on a gallery's torrents page, and reads nothing kept", async () => {
     const read = vi.spyOn(settings, "getAll");
     at("/gallerytorrents.php?gid=1234567&t=0a1b2c3d4e", torrentsPage());
 

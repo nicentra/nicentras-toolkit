@@ -48,26 +48,31 @@ The script's own export of its saved searches (`danbooru_saved_searches.json`) i
 
 ## EH nHanced
 
-My user script "EH nHanced", brought over but for its Transmission buttons, which come next as a part of their own. On the search of [E-Hentai](https://e-hentai.org) and [ExHentai](https://exhentai.org), and on a gallery's torrents:
+My user script "EH nHanced", brought over whole. On the search of [E-Hentai](https://e-hentai.org) and [ExHentai](https://exhentai.org), and on a gallery's torrents:
 
 - **The query builder**: a button left of Search opens it. It reads the search, and offers your lists of artists, content tags, formats and languages, each tag with +, ~ and − to include it, make it optional or leave it out; the tags you search most come first. The artist field suggests your artists and the site's, as you type. A tag typed in, or one of the search, is saved to its list from there. It counts the search against the site's limits (200 characters, 5 tags included, 10 left out), and writes it into the search field, or searches with it.
 - **The search** is sent in the script's written form, whether it was built or typed, and each search counts its content tags, formats and languages. The pages that follow a search count nothing.
+- **Send to Transmission**: on a gallery's torrents page, the ⤓ button before each torrent sends it to your Transmission. The extension downloads the torrent with your sign-in to the site, adds it to Transmission, into the download folder of the settings where one is set, and renames it to the gallery's title (the Japanese one where the gallery has it), its id and token, and the torrent's own extension, with what Windows refuses in a file name written in its full-width form. The line under the link says how it goes, and what came of it. Send it from a tab outside containers and private windows: the torrent is downloaded with the cookies of those tabs, and a tab in a container sends nothing.
 - **The gear** at the bottom right of the search and of a gallery's torrents opens the tool's settings, in the tab where the options page is open already, if it is.
 
-Its settings are the extension's options page, in the tool's section, and a change there shows in an open E-Hentai tab at once: whether tags are sorted by how often you searched them, and the four lists, filtered, with their tags added and taken out, their scores reset and each list emptied.
+Its settings are the extension's options page, in the tool's section, and a change there shows in an open E-Hentai tab at once: whether tags are sorted by how often you searched them; the four lists, filtered, with their tags added and taken out, their scores reset and each list emptied; and Transmission's.
 
-Firefox asks for leave to run on e-hentai.org and exhentai.org, and to reach api.e-hentai.org, when it installs the extension, or the update that brings this tool. Where that leave is taken back (in `about:addons`), the tool's section says so, and asks for it again from a button.
+- **Transmission**: its RPC address (`http://localhost:9091/transmission/rpc` where it is left empty), the user name and password where its authentication is on, and the download folder, each kept as you leave its field. The password is kept unencrypted in the extension's storage, shown only as dots, and left out of exports. "Test connection" says the version of the Transmission it reached, and whether it speaks JSON-RPC or the older protocol, or what stood in the way.
 
-What you type into the artist field, from two letters on, is sent to the site's API (api.e-hentai.org), as the script sent it, for the artists it suggests; that is all the extension sends of E-Hentai. It is declared to Mozilla as search terms the extension sends.
+Firefox asks for leave to run on e-hentai.org and exhentai.org, to reach api.e-hentai.org, and to download from ehtracker.org, the site's tracker, when it installs the extension, or the update that brings this tool or its Transmission button. Where that leave is taken back (in `about:addons`), the tool's section says so, and asks for it again from a button.
+
+Transmission at its default address, on this machine, needs no other leave. At any other address (a NAS, a seedbox), Firefox asks you for leave to reach its host the first time you click "Test connection", or "Allow it" in the Transmission settings; until then, a torrent's button says so and sends nothing.
+
+What you type into the artist field, from two letters on, is sent to the site's API (api.e-hentai.org), as the script sent it, for the artists it suggests, and a gallery's id is sent to it for the gallery's title; it is declared to Mozilla as search terms the extension sends. A torrent you send, and a name made of its gallery's title, go to your Transmission, which may be on another machine; that is declared as website content. Transmission's user name and password go to Transmission with each request, as authentication information.
 
 ### Bringing over what the user script kept
 
-What the script kept in Tampermonkey (its lists, the scores, its options and its Transmission settings) is brought over once, on the options page, in the tool's section, under "From the user script":
+What the script kept in Tampermonkey (its lists, the scores, its options and its Transmission settings, the password with them) is brought over once, on the options page, in the tool's section, under "From the user script":
 
 1. In Tampermonkey's dashboard, open the script "EH nHanced", then its **Storage** tab. Tampermonkey may show that tab only in its advanced config mode. These steps are not yet tried on a real Tampermonkey.
 2. Copy all of what the tab shows, and paste it into "Tampermonkey's values"; or save it in a file and pick that. Then click "Read". The file of the script's own Export (its settings' "Download", `nexh-settings-….json`) is read as well, but holds no Transmission password.
 3. The section says what it found: how many entries of each list, how many scores, and whether options and Transmission settings are there. Choose whether the lists and the scores are merged into yours (a tag is kept once, and keeps the larger of its two scores) or replace them, and click "Import". The options and the Transmission settings found take the place of the extension's.
-4. Turn the script off in Tampermonkey's dashboard, or the search gets the script's builder and the extension's both.
+4. Turn the script off in Tampermonkey's dashboard, or the search gets the script's builder and the extension's both, and each torrent two buttons.
 
 "Export" writes the script's file of what the extension keeps, without the Transmission password, which the script's own import reads.
 
