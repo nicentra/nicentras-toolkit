@@ -1,5 +1,6 @@
 import { type ComponentType, type CSSProperties, useMemo, useState } from "react";
 import { browser } from "wxt/browser";
+import { useFolding } from "@/ui/folded";
 import { OptionsPageContext, shownGroups, useAddress } from "@/ui/options-page";
 import { OptionsSidebar } from "@/ui/options-sidebar";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/ui/sidebar";
@@ -18,7 +19,9 @@ const SIDEBAR_SIZE = { "--sidebar-width": "15rem" } as CSSProperties;
  * Only the tool shown is drawn: another's section asks nothing while its page
  * is not shown. The page of a tool rises into place as it is shown, and the
  * sidebar is there at once. In a narrow window the sidebar is a sheet behind
- * a button in a bar at the top of the page, as the app's is.
+ * a button in a bar at the top of the page, as the app's is. The page is
+ * drawn once it has read which groups are folded, so that none is shown
+ * unfolded first.
  */
 export function ToolPages({ pages }: { pages: readonly ToolPage[] }) {
   const { name, version } = browser.runtime.getManifest();
@@ -26,12 +29,13 @@ export function ToolPages({ pages }: { pages: readonly ToolPage[] }) {
   const ids = useMemo(() => tools.map((tool) => tool.id), [tools]);
   const { tool, group, visit, go } = useAddress(ids);
   const [groups] = useState(shownGroups);
+  const folding = useFolding();
   const page = useMemo(
-    () => ({ tool, group, visit, go, groups }),
-    [tool, group, visit, go, groups],
+    () => folding && { tool, group, visit, go, groups, folding },
+    [tool, group, visit, go, groups, folding],
   );
   const shown = pages.find((each) => each.tool.id === tool) ?? pages[0];
-  if (!shown) return null;
+  if (!shown || !page) return null;
   const { Section } = shown;
   return (
     <OptionsPageContext value={page}>
