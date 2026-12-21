@@ -17,16 +17,22 @@ import { ScriptImport } from "./ScriptImport";
 import { getTransmission, type Settings, setTransmission } from "./settings";
 import { API_ORIGINS, SECTION, SITE_ORIGINS } from "./site";
 import { type Say, TagLists } from "./TagLists";
+import { TRACKER_ORIGINS } from "./torrent";
+import { TransmissionSettings } from "./TransmissionSettings";
 import { useSettings } from "./use-settings";
 
-/** Where the tool needs Firefox's leave: the two sites, and the API that suggests artists. */
-const ORIGINS = [...SITE_ORIGINS, ...API_ORIGINS];
+/**
+ * Where the tool needs Firefox's leave: the two sites, the API that suggests
+ * artists and gives a gallery's title, and the tracker the torrents are
+ * downloaded from.
+ */
+const ORIGINS = [...SITE_ORIGINS, ...API_ORIGINS, ...TRACKER_ORIGINS];
 
 /**
  * EH nHanced's section of the options page: the query builder's option,
- * its four lists with their scores, and what the user script kept, brought
- * over. A change counts at once, in every E-Hentai tab that is open, and
- * there is nothing to save.
+ * its four lists with their scores, Transmission's settings, and what the
+ * user script kept, brought over. A change counts at once, in every
+ * E-Hentai tab that is open, and there is nothing to save.
  */
 export function EhNhancedOptions({ index = 0 }: { index?: number }) {
   const { kept, change } = useSettings();
@@ -75,16 +81,17 @@ export function EhNhancedOptions({ index = 0 }: { index?: number }) {
       id={SECTION}
       icon={TextSearch}
       title="EH nHanced"
-      blurb="A query builder over E-Hentai's search, with your lists of artists and tags, the tags you search most first."
+      blurb="A query builder over E-Hentai's search, with your lists of artists and tags, the tags you search most first; and a gallery's torrent sent to your Transmission."
       index={index}
       ready={kept !== null}
     >
       {leave === false && (
         <ToolPart>
           <Problem tone="warn">
-            Firefox does not let the extension into e-hentai.org and exhentai.org, or to
-            the site's API that suggests artists, so not all of this is there: it was
-            taken away in the extension's permissions.
+            Firefox does not let the extension into e-hentai.org and exhentai.org, to
+            the site's API that suggests artists, or to its tracker that serves the
+            torrents, so not all of this is there: it was taken away in the extension's
+            permissions.
           </Problem>
           <Button size="sm" onClick={askLeave}>
             Allow it on E-Hentai
@@ -104,7 +111,7 @@ export function EhNhancedOptions({ index = 0 }: { index?: number }) {
             />
           </SettingsGroup>
           <TagLists kept={kept} keep={keep} say={say} />
-          {/* #48: the group "Transmission" comes here, after the lists. */}
+          <TransmissionSettings say={say} />
           <ScriptImport onImport={importFound} onExport={exportKept} />
         </>
       ) : (
