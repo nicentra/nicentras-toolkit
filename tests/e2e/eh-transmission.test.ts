@@ -74,7 +74,7 @@ async function setTransmission(
   driver: WebDriver,
   values: { address: string; username?: string; password?: string; folder?: string },
 ) {
-  await driver.get(toolkit.page("options.html"));
+  await driver.get(toolkit.page("options.html#eh-nhanced"));
   await driver.wait(
     until.elementLocated(By.xpath("//label[normalize-space()='RPC address']")),
     10_000,

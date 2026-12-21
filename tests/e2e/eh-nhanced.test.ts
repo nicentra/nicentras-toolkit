@@ -9,6 +9,7 @@ import {
   SUGGESTED,
 } from "./e-hentai.ts";
 import { startFirefox, type Toolkit } from "./firefox.ts";
+import { showsTool } from "./pages.ts";
 
 let toolkit: Toolkit;
 let ehentai: EHentaiStandIn;
@@ -52,7 +53,7 @@ const listed = (driver: WebDriver, list: string) =>
 
 it("builds a query from the lists, searches with it as the script writes it, and counts it", async () => {
   const { driver } = toolkit;
-  await driver.get(toolkit.page("options.html"));
+  await driver.get(toolkit.page("options.html#eh-nhanced"));
   const add = await driver.wait(
     until.elementLocated(
       By.xpath(
@@ -92,7 +93,7 @@ it("builds a query from the lists, searches with it as the script writes it, and
     10_000,
   );
 
-  await driver.get(toolkit.page("options.html"));
+  await driver.get(toolkit.page("options.html#eh-nhanced"));
   await driver.wait(
     async () =>
       JSON.stringify(await listed(driver, "Content")) ===
@@ -131,7 +132,7 @@ it("offers the artists the site's API suggests, in its order, asked by the backg
   expect(ask?.origin).not.toBe(`https://${EHENTAI}`);
 });
 
-it("opens the tool's section of the options page from the gear of a gallery's torrents", async () => {
+it("opens the tool's page of the options page from the gear of a gallery's torrents", async () => {
   const { driver } = toolkit;
   await driver.get(
     `https://${EXHENTAI}/gallerytorrents.php?gid=${GALLERY.gid}&t=${GALLERY.token}`,
@@ -139,7 +140,7 @@ it("opens the tool's section of the options page from the gear of a gallery's to
   const gear = await driver.wait(until.elementLocated(By.id("nexh_gear")), 10_000);
   const pageTab = await driver.getWindowHandle();
   const tabs = (await driver.getAllWindowHandles()).length;
-  const section = `${toolkit.page("options.html")}#eh-nhanced`;
+  const toolPage = `${toolkit.page("options.html")}#eh-nhanced`;
 
   await gear.click();
   await driver.wait(
@@ -150,25 +151,11 @@ it("opens the tool's section of the options page from the gear of a gallery's to
   let opened: string | undefined;
   for (const handle of await driver.getAllWindowHandles()) {
     await driver.switchTo().window(handle);
-    if ((await driver.getCurrentUrl()) === section) opened = handle;
+    if ((await driver.getCurrentUrl()) === toolPage) opened = handle;
   }
   expect(opened).toBeDefined();
   if (opened) await driver.switchTo().window(opened);
-  // At the section: its heading is at the top of the window, once the page
-  // has drawn it and the section has risen into place.
-  let place = "";
-  await driver
-    .wait(async () => {
-      place = await driver.executeScript<string>(
-        `const heading = document.getElementById("eh-nhanced");
-         return JSON.stringify({ top: heading?.getBoundingClientRect().top, scrollY });`,
-      );
-      const { top } = JSON.parse(place) as { top?: number };
-      return top !== undefined && Math.abs(top) < 1;
-    }, 10_000)
-    .catch(() => {
-      throw new Error(`The options page is not at the tool's section: ${place}`);
-    });
+  await showsTool(driver, "EH nHanced");
   await driver.close();
   await driver.switchTo().window(pageTab);
 });
