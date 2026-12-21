@@ -10,6 +10,7 @@
     "build": "wxt build",
     "zip": "wxt zip",
     "sign": "web-ext sign --channel unlisted --source-dir .output/firefox-mv3 --artifacts-dir .output/signed",
+    "release:pickup": "node scripts/release/pickup.ts",
     "release:files": "node scripts/release/main.ts",
     "fmt": "oxfmt && oxlint --type-aware --fix",
     "lint": "oxfmt --check && oxlint --type-aware --deny-warnings --report-unused-disable-directives",
