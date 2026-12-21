@@ -52,10 +52,20 @@ export function resultTone(result: SiteResult): Tone {
  * signed in is well, not signed in is wrong, and an answer that could not
  * tell is to be seen to.
  */
-export function answerTone({ signedIn }: Checked): Tone {
+export function answerTone({ signedIn }: Pick<Checked, "signedIn">): Tone {
   if (signedIn === true) return "ok";
   if (signedIn === false) return "danger";
   return "warn";
+}
+
+/**
+ * The popup's line of the sites whose kept answer is the same, as a tone: not
+ * signed in and could not tell as `answerTone` shows them; signed in, which
+ * the popup says only where every answer is that, quiet, as there is nothing
+ * to see to.
+ */
+export function keptAnswersTone(signedIn: boolean | null): Tone {
+  return signedIn === true ? "quiet" : answerTone({ signedIn });
 }
 
 /**
