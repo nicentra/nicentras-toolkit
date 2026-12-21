@@ -14,6 +14,7 @@ const onlyfans: SiteStanding = {
   wanted: true,
   saved: null,
   storage: ["bcTokenSha"],
+  missing: [],
   checks: true,
   leave: false,
   stores: null,
