@@ -1,6 +1,8 @@
-// Danbooru nHanced's states: its section of the options page with saved
-// searches, and on the stand-in Danbooru the filter bar, the menu of saved
-// searches and its dialog, and the preview, with and without its tags.
+// Danbooru nHanced's states: its page of the options page with saved
+// searches, and the sidebar beside it, open over a narrow window and folded
+// to its icons in a wide one (the page of the tool with the most groups);
+// and on the stand-in Danbooru the filter bar, the menu of saved searches and
+// its dialog, and the preview, with and without its tags.
 import { By } from "selenium-webdriver";
 import { openDanbooru } from "../../tests/e2e/danbooru.ts";
 import type { Scene, State } from "./scene.ts";
@@ -21,6 +23,17 @@ const SAVED_SEARCHES = [
 
 async function keepSearches(scene: Scene): Promise<void> {
   await scene.keep({ "danbooruNhanced.savedSearches": SAVED_SEARCHES });
+}
+
+/** The tool's page of the options page, with the saved searches kept. */
+async function optionsPage(scene: Scene): Promise<void> {
+  await scene.driver.get(scene.page("options.html#danbooru-nhanced"));
+  await keepSearches(scene);
+  await scene.driver.navigate().refresh();
+  await scene.waitFor(
+    By.xpath("//ul[@aria-label='Saved searches']/li[@aria-label='Safe scarves']"),
+    "The saved searches",
+  );
 }
 
 /** The bar over the search, with the saved searches kept. */
@@ -60,17 +73,34 @@ async function preview(scene: Scene): Promise<void> {
 }
 
 export const DANBOORU_NHANCED_STATES: State[] = [
+  { tool, name: "page", page: "options", reach: optionsPage },
   {
     tool,
-    name: "section",
+    name: "sidebar",
     page: "options",
+    windows: ["narrow"],
     reach: async (scene) => {
-      await scene.driver.get(scene.page("options.html"));
-      await keepSearches(scene);
-      await scene.driver.navigate().refresh();
+      await optionsPage(scene);
+      await scene.driver.findElement(By.css('header [data-sidebar="trigger"]')).click();
       await scene.waitFor(
-        By.xpath("//ul[@aria-label='Saved searches']/li[@aria-label='Safe scarves']"),
-        "The saved searches",
+        By.xpath("//*[@role='dialog']//ul[@aria-label='Groups of Danbooru nHanced']"),
+        "The sidebar over the page",
+      );
+    },
+  },
+  {
+    tool,
+    name: "sidebar-folded",
+    page: "options",
+    windows: ["wide"],
+    reach: async (scene) => {
+      await optionsPage(scene);
+      await scene.driver
+        .findElement(By.css('[data-sidebar="footer"] [data-sidebar="trigger"]'))
+        .click();
+      await scene.waitFor(
+        By.css('[data-state="collapsed"][data-collapsible="icon"]'),
+        "The sidebar folded to its icons",
       );
     },
   },

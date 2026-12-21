@@ -68,7 +68,9 @@ for (const state of picked) {
   let scene: (Scene & { close(): Promise<void> }) | undefined;
   try {
     scene = await openScene();
-    const windows = Object.entries(WINDOWS[state.page]);
+    const windows = Object.entries(WINDOWS[state.page]).filter(
+      ([label]) => !state.windows || state.windows.includes(label),
+    );
     await fitWindow(scene.driver, windows[0]?.[1] ?? 1280);
     await state.reach(scene);
     const files: string[] = [];

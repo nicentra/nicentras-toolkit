@@ -1,4 +1,4 @@
-// EH nHanced's states: its section of the options page with lists, scores
+// EH nHanced's states: its page of the options page with lists, scores
 // and Transmission's settings, and on the stand-in E-Hentai the query
 // builder, the artists the site's API suggests, and a gallery's torrents with
 // a line of each kind: a step under way, an end, and what stood in the way.
@@ -112,10 +112,10 @@ async function torrents(
 export const EH_NHANCED_STATES: State[] = [
   {
     tool,
-    name: "section",
+    name: "page",
     page: "options",
     reach: async (scene) => {
-      await scene.driver.get(scene.page("options.html"));
+      await scene.driver.get(scene.page("options.html#eh-nhanced"));
       await scene.keep({
         ...KEPT,
         ...transmissionAt("http://127.0.0.1:9091/transmission/rpc"),
