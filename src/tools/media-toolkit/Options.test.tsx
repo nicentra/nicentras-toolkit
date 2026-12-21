@@ -220,6 +220,46 @@ describe("Check", () => {
       ).toBeVisible();
     },
   );
+
+  it("lists the sites again after a check the app refused, and the row then says the session is gone, without its answer", async () => {
+    await settings.answers.setValue({
+      "onlyfans.com": {
+        signedIn: true,
+        as: "the account of before",
+        detail: null,
+        at: AT,
+      },
+    });
+    // The app's session of the site was deleted: it refuses the check, and
+    // the background script, which lists the sites then, clears the answer.
+    let deleted = false;
+    const sendMessage = background(
+      async () => [deleted ? { ...sent, saved: null } : sent],
+      async () => {
+        deleted = true;
+        await settings.answers.setValue({});
+        return {
+          address: ADDRESS,
+          kind: "done",
+          value: { kind: "refused", status: 409, detail: "There is no session." },
+        };
+      },
+    );
+    render(<MediaToolkitOptions />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Check onlyfans.com" }));
+
+    const row = screen.getByRole("group", { name: "onlyfans.com" });
+    await vi.waitFor(() => expect(row).toHaveTextContent("No session yet."));
+    expect(row).toHaveTextContent("Not checked: There is no session.");
+    expect(row).not.toHaveTextContent("the account of before");
+    expect(screen.queryByRole("button", { name: "Check onlyfans.com" })).toBeNull();
+    expect(
+      sendMessage.mock.calls.filter(
+        ([message]) => (message as { ask: string }).ask === "sites",
+      ),
+    ).toHaveLength(2);
+  });
 });
 
 describe("Which store a site is read from", () => {
