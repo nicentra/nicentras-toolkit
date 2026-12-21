@@ -88,21 +88,22 @@ pnpm install
 
 Every command is a script in `package.json`, run as `pnpm run <script>`.
 
-| Task                                                                                   | Command                  |
-| -------------------------------------------------------------------------------------- | ------------------------ |
-| Development: a Firefox of its own with the extension loaded, updated as files change   | `pnpm run dev`           |
-| Build the extension into `.output/firefox-mv3`                                         | `pnpm run build`         |
-| Pack the build, and its sources, into zip files in `.output`                           | `pnpm run zip`           |
-| Have Mozilla sign the build (a release does it; needs the credentials, see "Releases") | `pnpm run sign`          |
-| Name the signed build and write the update manifest of a release                       | `pnpm run release:files` |
-| Lint and check the formatting (Oxlint, Oxfmt)                                          | `pnpm run lint`          |
-| Format, and apply the safe fixes                                                       | `pnpm run fmt`           |
-| TypeScript types                                                                       | `pnpm run typecheck`     |
-| Unit tests (`pnpm run test:watch` keeps them running)                                  | `pnpm run test`          |
-| Build, then the browser tests in a headless Firefox                                    | `pnpm run test:e2e`      |
-| Lint the built extension as Mozilla's add-on site does (web-ext; see below)            | `pnpm run lint:ext`      |
-| Lint, types and unit tests                                                             | `pnpm run check`         |
-| All of the above                                                                       | `pnpm run test:all`      |
+| Task                                                                                   | Command                   |
+| -------------------------------------------------------------------------------------- | ------------------------- |
+| Development: a Firefox of its own with the extension loaded, updated as files change   | `pnpm run dev`            |
+| Build the extension into `.output/firefox-mv3`                                         | `pnpm run build`          |
+| Pack the build, and its sources, into zip files in `.output`                           | `pnpm run zip`            |
+| Have Mozilla sign the build (a release does it; needs the credentials, see "Releases") | `pnpm run sign`           |
+| Take the version's signed build from Mozilla where it has one (a release does it)      | `pnpm run release:pickup` |
+| Name the signed build and write the update manifest of a release                       | `pnpm run release:files`  |
+| Lint and check the formatting (Oxlint, Oxfmt)                                          | `pnpm run lint`           |
+| Format, and apply the safe fixes                                                       | `pnpm run fmt`            |
+| TypeScript types                                                                       | `pnpm run typecheck`      |
+| Unit tests (`pnpm run test:watch` keeps them running)                                  | `pnpm run test`           |
+| Build, then the browser tests in a headless Firefox                                    | `pnpm run test:e2e`       |
+| Lint the built extension as Mozilla's add-on site does (web-ext; see below)            | `pnpm run lint:ext`       |
+| Lint, types and unit tests                                                             | `pnpm run check`          |
+| All of the above                                                                       | `pnpm run test:all`       |
 
 ## Trying it in Firefox
 
@@ -121,7 +122,7 @@ There is no known warning today. Up to 0.2.1 there was one, found twice in the c
 
 ## Releases
 
-A release is a tag `vX.Y.Z` and a GitHub Release with the extension attached. The tag `latest` moves with every release and is always where the newest `vX.Y.Z` is.
+A release is a tag `vX.Y.Z` and a GitHub Release with the extension attached. The release is a draft until its files are attached, and is published then: an installed extension is never offered a release without them. The tag `latest` moves with every release that is published as the newest, and is always where GitHub's latest release is.
 
 | File of a release                     | What it is                                                                |
 | ------------------------------------- | ------------------------------------------------------------------------- |
@@ -132,7 +133,9 @@ A release is a tag `vX.Y.Z` and a GitHub Release with the extension attached. Th
 
 **Installing it.** The extension is in no store. Download the `.xpi` of the newest release, open "Add-ons and themes" in Firefox (`about:addons`), and choose "Install Add-on From File…" from the cog's menu. That is done once: from then on Firefox asks about once a day whether there is a newer release and installs it by itself ("Check for Updates" in the same menu asks at once). It asks GitHub for the newest release's `updates.json`, which only answers while the repository's releases can be read by anyone.
 
-**Signing.** Mozilla signs the build as an add-on that its owner hands out ("unlisted"): it is validated by a machine, shown in no store, and may be reviewed by hand later. The release's run sends it with the credentials of the owner's account there, which are the repository's Actions secrets `AMO_JWT_ISSUER` and `AMO_JWT_SECRET` (made at <https://addons.mozilla.org/developers/addon/api/key/>). Mozilla signs a version once.
+**Signing.** Mozilla signs the build as an add-on that its owner hands out ("unlisted"): it is validated by a machine, shown in no store, and may be reviewed by hand later. The release's run sends it with the credentials of the owner's account there, which are the repository's Actions secrets `AMO_JWT_ISSUER` and `AMO_JWT_SECRET` (made at <https://addons.mozilla.org/developers/addon/api/key/>).
+
+Mozilla signs a version once, so the run first asks Mozilla's add-on site, with the same key, whether it has the version already: where it has it signed, the run takes that signed build instead of sending the version again. Mozilla signs within a minute or two as a rule, but a version it reviews by hand may wait a day or longer. The run waits 25 minutes for it, then fails, and the release stays a draft. Once the version's page on the add-on site says "Approved" (Mozilla also sends an e-mail when it is signed), start the run again with "Re-run failed jobs" (not "Re-run all jobs"), within 30 days: it takes the signed build from Mozilla, attaches it all and publishes the release. A version that Mozilla refused is not signed: release the next one, with what it refused put right.
 
 The version and `CHANGELOG.md` are never edited by hand. `.github/workflows/release-please.yml` works both out from the commits on `main`: after every merge it updates one open pull request, `chore(main): release X.Y.Z`, and merging that one makes the release. A `fix` bumps the patch version and a `feat` the minor; any other change waits for the next of those. The version stays below 1.0 until the core features are in, and until then a breaking change bumps the minor version too.
 
