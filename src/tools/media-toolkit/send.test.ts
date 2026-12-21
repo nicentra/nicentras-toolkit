@@ -9,7 +9,14 @@ import { AWAKE_EVERY, check, type SiteResult, send, sites, unfinished } from "./
 import { PAGE_TIME } from "./session";
 import * as settings from "./settings";
 import { originsFor } from "./sites";
-import { answerWords, checkWords, problemWords, resultWords } from "./words";
+import {
+  answerWords,
+  checkWords,
+  problemWords,
+  resultWords,
+  unfinishedWords,
+  when,
+} from "./words";
 
 const ADDRESS = "http://127.0.0.1:8000";
 const TOKEN = "the token of the test";
@@ -813,25 +820,140 @@ describe("A sending that takes a while", () => {
     });
   });
 
-  it("is said as not finished once the background script that sent it is gone", async () => {
-    fakeMediaToolkit({ token: TOKEN, sites: [onlyfans, patreon] });
-    browserHas({ leave: ["onlyfans.com"], cookies: [cookie("sess", "onlyfans.com")] });
-    const check = holdAnswers("POST");
+  describe("that was cut off", () => {
+    const NOW = Date.UTC(2026, 11, 21, 9, 30);
 
-    const sending = send();
-    await check.asked;
-    // A new background script, as Firefox starts one after it stopped the
-    // last: nothing of the sending is left in its memory.
-    vi.resetModules();
-    const anew = await import("./send");
-    expect(await anew.unfinished()).toEqual({
-      at: expect.any(Number),
-      sites: ["onlyfans.com", "patreon.com"],
+    beforeEach(() => {
+      vi.spyOn(Date, "now").mockReturnValue(NOW);
     });
-    expect(await settings.lastSent.getValue()).toBeNull();
 
-    check.answer();
-    await sending;
+    /**
+     * What a new background script says of the sending under way, as Firefox
+     * starts one after it stopped the last: nothing of the sending is left
+     * in its memory.
+     */
+    async function saidAnew(): Promise<string | null> {
+      vi.resetModules();
+      const anew = await import("./send");
+      const cut = await anew.unfinished();
+      return cut && unfinishedWords(cut);
+    }
+
+    it("is said as not finished, with the sites the app took and those it did not", async () => {
+      fakeMediaToolkit({
+        token: TOKEN,
+        sites: [{ ...onlyfans, checks: false }, patreon],
+      });
+      browserHas({
+        leave: ["onlyfans.com", "patreon.com"],
+        cookies: [cookie("sess", "onlyfans.com"), cookie("session_id", ".patreon.com")],
+        tabs: [{ id: 7, url: "https://onlyfans.com/" }],
+      });
+      const put = holdAnswers("PUT", "/api/extension/sessions/patreon.com");
+
+      const sending = send();
+      await put.asked;
+      // patreon.com's session is listed from before: the app did not take it
+      // of this sending.
+      expect(await saidAnew()).toBe(
+        `The last sending did not finish: it began ${when(NOW / 1000)}, with onlyfans.com and patreon.com. The app took onlyfans.com, and not patreon.com.`,
+      );
+      expect(await settings.lastSent.getValue()).toBeNull();
+
+      put.answer();
+      await sending;
+    });
+
+    it("says that the app took each of its sites where it was cut off after the last", async () => {
+      fakeMediaToolkit({
+        token: TOKEN,
+        sites: [onlyfans, patreon],
+        checks: {
+          "onlyfans.com": {
+            signedIn: true,
+            as: "the account of the test",
+            detail: null,
+          },
+        },
+      });
+      browserHas({
+        leave: ["onlyfans.com", "patreon.com"],
+        cookies: [cookie("sess", "onlyfans.com"), cookie("session_id", ".patreon.com")],
+        tabs: [{ id: 7, url: "https://onlyfans.com/" }],
+      });
+      const check = holdAnswers("POST");
+
+      const sending = send(["patreon.com", "onlyfans.com"]);
+      await check.asked;
+      expect(await saidAnew()).toBe(
+        `The last sending did not finish: it began ${when(NOW / 1000)}, with patreon.com and onlyfans.com, and the app took each of them.`,
+      );
+
+      check.answer();
+      await sending;
+    });
+
+    it("says that the app took none of its sites where it was cut off before the first", async () => {
+      fakeMediaToolkit({ token: TOKEN, sites: [onlyfans, patreon] });
+      browserHas({
+        leave: ["onlyfans.com"],
+        cookies: [cookie("sess", "onlyfans.com")],
+      });
+      const put = holdAnswers("PUT");
+
+      const sending = send();
+      await put.asked;
+      expect(await saidAnew()).toBe(
+        `The last sending did not finish: it began ${when(NOW / 1000)}, with onlyfans.com and patreon.com, and the app took none of them.`,
+      );
+
+      put.answer();
+      await sending;
+    });
+
+    it("says the sites alone where the app does not answer", async () => {
+      await settings.begun.setValue({
+        at: NOW,
+        sites: ["onlyfans.com", "patreon.com"],
+      });
+      vi.stubGlobal("fetch", async () => {
+        throw new TypeError("NetworkError when attempting to fetch resource.");
+      });
+
+      const cut = await unfinished();
+
+      expect(cut).toEqual({
+        at: NOW,
+        sites: ["onlyfans.com", "patreon.com"],
+        taken: null,
+      });
+      expect(cut && unfinishedWords(cut)).toBe(
+        `The last sending did not finish: it began ${when(NOW / 1000)}, with onlyfans.com and patreon.com.`,
+      );
+    });
+
+    it("counts a site as taken by when the app got its session, from when the sending began on", async () => {
+      await settings.begun.setValue({
+        at: NOW,
+        sites: ["onlyfans.com", "patreon.com", "fansly.com", "example.com"],
+      });
+      fakeMediaToolkit({
+        token: TOKEN,
+        sites: [
+          // In seconds, where `at` is in milliseconds.
+          { ...onlyfans, saved: NOW / 1000 + 5 },
+          { ...patreon, saved: NOW / 1000 - 5 },
+          { ...youtube, site: "fansly.com", saved: null },
+          // example.com was to be sent by its name, and the app lists it not.
+        ],
+      });
+
+      expect(await unfinished()).toEqual({
+        at: NOW,
+        sites: ["onlyfans.com", "patreon.com", "fansly.com", "example.com"],
+        taken: ["onlyfans.com"],
+      });
+    });
   });
 
   it("keeps the background script awake while it is under way, and no longer", async () => {
@@ -918,15 +1040,17 @@ describe("A sending that takes a while", () => {
 });
 
 /**
- * Hold the stand-in app's answers to the requests of `method` until
- * `answer` is called; `asked` is there once the first of them came.
+ * Hold the stand-in app's answers to the requests of `method`, of `path`
+ * where one is given, until `answer` is called; `asked` is there once the
+ * first of them came.
  */
-function holdAnswers(method: string) {
+function holdAnswers(method: string, path?: string) {
   const app = globalThis.fetch;
   const asked: PromiseWithResolvers<void> = Promise.withResolvers();
   const held: PromiseWithResolvers<void> = Promise.withResolvers();
   vi.stubGlobal("fetch", async (input: URL | string, init: RequestInit = {}) => {
-    if ((init.method ?? "GET") === method) {
+    const of = path === undefined || new URL(input).pathname === path;
+    if ((init.method ?? "GET") === method && of) {
       asked.resolve();
       await held.promise;
     }

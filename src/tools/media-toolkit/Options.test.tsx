@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { promised } from "../../test/browser";
 import type { Outcome } from "./app";
 import { MediaToolkitOptions } from "./Options";
-import type { Reached, SiteStanding } from "./send";
+import type { Reached, SiteStanding, Unfinished } from "./send";
 import * as settings from "./settings";
 import { when } from "./words";
 
@@ -512,4 +512,28 @@ describe("What the session the app keeps of a site lacks of its page", () => {
       await vi.waitFor(() => expect(screen.queryByText(COULD_NOT)).toBeNull());
     });
   });
+});
+
+it("says of a sending that did not finish which of its sites the app took", async () => {
+  await settings.token.setValue("the token of the test");
+  const AT = Date.UTC(2026, 11, 21, 9, 30);
+  vi.spyOn(promised.runtime, "sendMessage").mockImplementation(async (message) => {
+    const { ask } = message as { ask: string };
+    if (ask === "unfinished")
+      return {
+        at: AT,
+        sites: ["onlyfans.com", "patreon.com"],
+        taken: ["onlyfans.com"],
+      } satisfies Unfinished;
+    if (ask === "status") return { address: ADDRESS, kind: "done", value: null };
+    return { address: ADDRESS, kind: "done", value: [onlyfans] };
+  });
+
+  render(<MediaToolkitOptions />);
+
+  expect(
+    await screen.findByText(
+      `The last sending did not finish: it began ${when(AT / 1000)}, with onlyfans.com and patreon.com. The app took onlyfans.com, and not patreon.com.`,
+    ),
+  ).toBeVisible();
 });

@@ -99,7 +99,7 @@ it("ends a sending from the popup that was closed, and the popup says it when op
   expect(await lastSentText(driver)).toMatch(/^Last sent .*: 1 of 1 site sent\.$/);
 });
 
-it("says a sending that was cut off all the same as not finished", async () => {
+it("says a sending that was cut off all the same as not finished, and how far it got", async () => {
   const { driver } = toolkit;
   app.happened.length = 0;
   await driver.get(toolkit.page("options.html"));
@@ -116,15 +116,17 @@ it("says a sending that was cut off all the same as not finished", async () => {
   const unfinished = By.xpath(
     "//p[span[starts-with(text(), 'The last sending did not finish')]]",
   );
+  // The app had taken the site's session: it was cut off during the check.
+  const cutOff =
+    /^The last sending did not finish: it began .+, with localhost, and the app took it\.$/;
   const said = await driver.wait(until.elementLocated(unfinished), 10_000);
-  expect(await said.getText()).toMatch(
-    /^The last sending did not finish: it began .+, with localhost\.$/,
-  );
+  expect(await said.getText()).toMatch(cutOff);
   expect(checks()).toEqual(["dropped"]);
 
   // The popup says it too, next to the last sending that went through.
   await driver.get(toolkit.page("popup.html"));
-  await driver.wait(until.elementLocated(unfinished), 10_000);
+  const told = await driver.wait(until.elementLocated(unfinished), 10_000);
+  expect(await told.getText()).toMatch(cutOff);
   expect(await lastSentText(driver)).toMatch(/^Last sent .*: 1 of 1 site sent\.$/);
 });
 

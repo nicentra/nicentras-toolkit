@@ -195,10 +195,27 @@ export function keptAnswersWords(
   return `Could not tell who is signed in ${of}`;
 }
 
-/** A sending that began and was never through, and the sites it was to send. */
-export function unfinishedWords(begun: Begun): string {
-  const sites = begun.sites.length ? list(begun.sites) : "no site";
-  return `The last sending did not finish: it began ${when(begun.at / 1000)}, with ${sites}.`;
+/**
+ * A sending that began and was never through, the sites it was to send, and
+ * which of them the app took before it was cut off, where the app could be
+ * asked (`taken`); where it could not, or a page holds the sending as it was
+ * written down, the sites alone.
+ */
+export function unfinishedWords({
+  at,
+  sites,
+  taken,
+}: Begun & { taken?: readonly string[] | null }): string {
+  const began = `The last sending did not finish: it began ${when(at / 1000)}`;
+  if (!sites.length) return `${began}, with no site.`;
+  const all = `${began}, with ${list(sites)}`;
+  if (!taken) return `${all}.`;
+  const one = sites.length === 1;
+  const left = sites.filter((site) => !taken.includes(site));
+  if (!left.length) return `${all}, and the app took ${one ? "it" : "each of them"}.`;
+  if (left.length === sites.length)
+    return `${all}, and the app ${one ? "did not take it" : "took none of them"}.`;
+  return `${all}. The app took ${list(sites.filter((site) => taken.includes(site)))}, and not ${list(left)}.`;
 }
 
 /** How many sites of a sending went through, as the popup says it. */
