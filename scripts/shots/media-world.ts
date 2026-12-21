@@ -32,8 +32,17 @@ type MadeUpSite = {
 
 const listed = (
   site: string,
-  { wanted = true, checks = true, storage = [] as string[] } = {},
-): ListedSite => ({ site, wanted, saved: null, storage, checks });
+  {
+    wanted = true,
+    checks = true,
+    storage = [] as string[],
+    saved = null as number | null,
+    missing = [] as string[],
+  } = {},
+): ListedSite => ({ site, wanted, saved, storage, missing, checks });
+
+/** When the app got the session it keeps of a site before: yesterday, in seconds. */
+const YESTERDAY = Date.now() / 1000 - 26 * 60 * 60;
 
 /** The sites, in the order the app lists them, each with what comes of sending it. */
 export const MADE_UP_SITES: readonly MadeUpSite[] = [
@@ -72,9 +81,15 @@ export const MADE_UP_SITES: readonly MadeUpSite[] = [
   },
   // Sent, and the app cannot check it.
   { listed: listed("art.example", { checks: false }), signedIn: true },
-  // Sent, but its page has no value the app wants.
+  // Sent, but its page has no value the app wants; the session the app kept
+  // of it before, which it got yesterday, came without it too.
   {
-    listed: listed("boards.example", { checks: false, storage: ["deviceId"] }),
+    listed: listed("boards.example", {
+      checks: false,
+      storage: ["deviceId"],
+      saved: YESTERDAY,
+      missing: ["deviceId"],
+    }),
     signedIn: true,
   },
   // Sent, but its page did not load to be read for a value.

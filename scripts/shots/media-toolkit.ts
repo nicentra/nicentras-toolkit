@@ -104,21 +104,31 @@ async function sentAndReopened(scene: Scene): Promise<void> {
   await listed(scene);
 }
 
-/** A sending that began four minutes ago and was cut off, as one that is left says. */
+/**
+ * A sending of clips.example and fans.example that was cut off once the app
+ * had taken the first, as one that is left says: clips.example is sent from
+ * the options page, which the app lists as taken since the sending began, and
+ * the sending is then kept as begun and never through.
+ */
 async function keepUnfinished(scene: Scene): Promise<void> {
-  await keepConnection(scene);
+  await signIn(scene);
+  await connectOptions(scene);
+  const at = Date.now();
+  await sendOne(scene, "clips.example");
   await scene.keep({
-    "mediaToolkit.begun": {
-      at: Date.now() - 4 * 60_000,
-      sites: ["clips.example", "fans.example"],
-    },
+    "mediaToolkit.begun": { at, sites: ["clips.example", "fans.example"] },
+    "mediaToolkit.lastSent": null,
   });
 }
 
+/** The line of the sending that did not finish, once it says what the app took. */
 const unfinishedSaid = (scene: Scene) =>
   scene.waitFor(
-    By.xpath("//*[starts-with(normalize-space(), 'The last sending did not finish')]"),
-    "The sending that did not finish",
+    By.xpath(
+      "//*[starts-with(normalize-space(), 'The last sending did not finish')]" +
+        "[contains(., 'The app took clips.example')]",
+    ),
+    "The sending that did not finish, and what the app took of it,",
   );
 
 export const MEDIA_TOOLKIT_STATES: State[] = [
@@ -225,7 +235,6 @@ export const MEDIA_TOOLKIT_STATES: State[] = [
     name: "unfinished",
     page: "popup",
     reach: async (scene) => {
-      await openPopup(scene);
       await keepUnfinished(scene);
       await openPopup(scene);
       await unfinishedSaid(scene);
@@ -236,7 +245,6 @@ export const MEDIA_TOOLKIT_STATES: State[] = [
     name: "unfinished",
     page: "options",
     reach: async (scene) => {
-      await openOptions(scene);
       await keepUnfinished(scene);
       await openOptions(scene);
       await listed(scene);
