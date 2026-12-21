@@ -1,8 +1,8 @@
 import { By, until } from "selenium-webdriver";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { startFirefox, type Toolkit } from "./firefox";
-import { button, field, type } from "./pages";
-import { type AppStandIn, type StandIn, standInApp, standInSite } from "./stand-ins";
+import { startFirefox, type Toolkit } from "./firefox.ts";
+import { button, field, type } from "./pages.ts";
+import { type AppStandIn, type StandIn, standInApp, standInSite } from "./stand-ins.ts";
 
 const TOKEN = "the token of the test";
 const COOKIE = { name: "session", value: "the session of the test" };

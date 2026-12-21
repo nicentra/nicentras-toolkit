@@ -4,8 +4,8 @@ import { fakeBrowser } from "wxt/testing/fake-browser";
 import contentScript from "../../entrypoints/eh-nhanced.content";
 import { promised } from "../../test/browser";
 import { GALLERY, gdataAnswer, TORRENTS, torrentFile } from "../../test/e-hentai";
+import { fakeTransmission } from "../../test/fake-transmission";
 import { fakePorts } from "../../test/ports";
-import { fakeTransmission } from "../../test/transmission";
 import {
   artistsIn,
   ask,

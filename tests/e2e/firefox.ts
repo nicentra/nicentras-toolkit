@@ -8,8 +8,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { Builder, type WebDriver } from "selenium-webdriver";
-import { Context, Options, ServiceBuilder } from "selenium-webdriver/firefox";
-import { proxyPreferences, type Sites, startProxy } from "./proxy";
+import { Context, Options, ServiceBuilder } from "selenium-webdriver/firefox.js";
+import { proxyPreferences, type Sites, startProxy } from "./proxy.ts";
 
 /** Where `pnpm run build` puts the extension. */
 const BUILT = resolve(import.meta.dirname, "../../.output/firefox-mv3");

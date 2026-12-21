@@ -1,6 +1,6 @@
 import { By, until } from "selenium-webdriver";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { builtManifest, startFirefox, type Toolkit } from "./firefox";
+import { builtManifest, startFirefox, type Toolkit } from "./firefox.ts";
 
 let toolkit: Toolkit;
 

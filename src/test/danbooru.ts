@@ -5,7 +5,7 @@
 // `https://danbooru.donmai.us/` (`tests/e2e/danbooru.ts`), so that both see
 // the same page. Its posts are `POSTS`, which `danbooru-api.ts` answers the
 // site's API with.
-import { showPage } from "./show-page";
+import { showPage } from "./show-page.ts";
 
 /** Who the page says is signed in; null for nobody. */
 export type DanbooruUser = { id: number; name: string } | null;

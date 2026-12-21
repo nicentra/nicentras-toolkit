@@ -104,11 +104,16 @@ Every command is a script in `package.json`, run as `pnpm run <script>`.
 | Lint the built extension as Mozilla's add-on site does (web-ext; see below)            | `pnpm run lint:ext`       |
 | Lint, types and unit tests                                                             | `pnpm run check`          |
 | All of the above                                                                       | `pnpm run test:all`       |
+| Build, then take pictures of the pages in the states worth looking at (see below)      | `pnpm run shots`          |
 
 ## Trying it in Firefox
 
 - `pnpm run dev` opens a separate Firefox with an empty profile and the extension in it. An edit reaches an open page of the extension without a reload.
 - In your own Firefox: `pnpm run build`, then open `about:debugging`, choose "This Firefox" and "Load Temporary Add-on…", and pick `.output/firefox-mv3/manifest.json`. A temporary add-on is gone when Firefox restarts. A release Firefox keeps only add-ons that Mozilla signed, which is what a release has (see "Releases").
+
+## Pictures of the pages
+
+`pnpm run shots` builds the extension and takes pictures of its pages in the states worth looking at before a change to how they look is merged: Media Toolkit's popup and section of the options page (not connected, connected, a sending under way and what came of one, the kept answers, a check under way, a sending that did not finish), Danbooru nHanced's and EH nHanced's sections, and their parts on the sites' pages. It brings each state about in a Firefox of its own against the browser tests' stand-ins, and writes the pictures into `.output/shots`, one file for each state and width. `pnpm run shots -- preview` takes only the states a word names (a tool, a state, a page, or a pattern of their ids such as `'*.preview*'`); `pnpm run shots -- --list` lists them. It asserts nothing, and is no part of `pnpm run test:all`.
 
 ## web-ext's lint
 

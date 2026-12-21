@@ -15,18 +15,18 @@ import { randomBytes } from "node:crypto";
 import type { IncomingMessage, RequestListener, ServerResponse } from "node:http";
 import { By, until, type WebDriver } from "selenium-webdriver";
 import {
+  type Answer,
+  type DanbooruApi,
+  danbooruApi,
+} from "../../src/test/danbooru-api.ts";
+import {
   DANBOORU_USER,
   type DanbooruUser,
   POSTS,
   postPage,
   postsPage,
-} from "../../src/test/danbooru";
-import {
-  type Answer,
-  type DanbooruApi,
-  danbooruApi,
-} from "../../src/test/danbooru-api";
-import { png, wav } from "./media";
+} from "../../src/test/danbooru.ts";
+import { png, wav } from "./media.ts";
 
 export const DANBOORU = "danbooru.donmai.us";
 export const CDN = "cdn.donmai.us";

@@ -21,6 +21,7 @@
     "test:e2e": "pnpm run build && vitest run --config vitest.e2e.config.ts",
     "check": "pnpm run lint && pnpm run typecheck && pnpm run test",
     "test:all": "pnpm run check && pnpm run test:e2e && pnpm run lint:ext",
+    "shots": "node scripts/shots/main.ts",
     "firefox-mcp": "firefox-mcp",
     "postinstall": "wxt prepare",
     "prepare": "husky"

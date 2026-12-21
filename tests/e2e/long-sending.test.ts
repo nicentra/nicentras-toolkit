@@ -4,9 +4,9 @@
 // being kept awake, a check that the app answers late is cut off.
 import { By, until, type WebDriver } from "selenium-webdriver";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { type BackgroundChange, startFirefox, type Toolkit } from "./firefox";
-import { button, connect } from "./pages";
-import { type AppStandIn, type StandIn, standInApp, standInSite } from "./stand-ins";
+import { type BackgroundChange, startFirefox, type Toolkit } from "./firefox.ts";
+import { button, connect } from "./pages.ts";
+import { type AppStandIn, type StandIn, standInApp, standInSite } from "./stand-ins.ts";
 
 const IDLE = 3_000;
 /** Longer than two idle times, so that no one reset of the timer covers it. */

@@ -8,7 +8,8 @@ import {
   TORRENTS,
   torrentFile,
 } from "../../test/e-hentai";
-import { fakeTransmission, type TransmissionOptions } from "../../test/transmission";
+import { fakeTransmission } from "../../test/fake-transmission";
+import type { TransmissionOptions } from "../../test/transmission";
 import * as settings from "./settings";
 import {
   decodeEntities,

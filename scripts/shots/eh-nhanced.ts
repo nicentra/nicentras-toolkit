@@ -1,0 +1,191 @@
+// EH nHanced's states: its section of the options page with lists, scores
+// and Transmission's settings, and on the stand-in E-Hentai the query
+// builder, the artists the site's API suggests, and a gallery's torrents with
+// a line of each kind: a step under way, an end, and what stood in the way.
+import { By } from "selenium-webdriver";
+import { GALLERY } from "../../src/test/e-hentai.ts";
+import { EHENTAI, TRACKER_COOKIE } from "../../tests/e2e/e-hentai.ts";
+import { inExtension } from "../../tests/e2e/pages.ts";
+import type { Scene, State } from "./scene.ts";
+
+const tool = "eh-nhanced";
+
+/** Made-up lists, and how often each tag was searched. */
+const KEPT = {
+  "ehNhanced.artists": ["made-up artist", "stand-in artist", "artist of the tests"],
+  "ehNhanced.content": [
+    "f:glasses",
+    "f:ponytail",
+    "f:twintails",
+    "m:beard",
+    "m:glasses",
+    "x:group",
+    "p:original",
+  ],
+  "ehNhanced.formats": ["full color", "webtoon", "artbook"],
+  "ehNhanced.languages": ["english", "japanese", "translated"],
+  "ehNhanced.counts": {
+    "f:glasses": 12,
+    "f:ponytail": 3,
+    "m:beard": 1,
+    "o:full color": 7,
+    "l:english": 20,
+    "l:translated": 9,
+  },
+};
+
+const USERNAME = "the owner";
+const PASSWORD = "a made up password";
+
+/** Transmission's settings, as the options page keeps them. */
+function transmissionAt(url: string, password = PASSWORD) {
+  return {
+    "ehNhanced.transmission": {
+      url,
+      username: USERNAME,
+      password,
+      downloadDir: "/downloads/galleries",
+    },
+  };
+}
+
+/** The search, with a query typed, and the builder's button drawn. */
+async function search(scene: Scene): Promise<void> {
+  await scene.keep(KEPT);
+  await scene.driver.get(
+    `https://${EHENTAI}/?f_search=${encodeURIComponent('f:glasses l:english "lighthouse"')}`,
+  );
+  await scene.waitFor(By.id("nexh_qb_btn"), "The query builder's button");
+}
+
+async function builder(scene: Scene): Promise<void> {
+  await search(scene);
+  await scene.driver.findElement(By.id("nexh_qb_btn")).click();
+  await scene.waitFor(By.css("dialog#nexh_panel[open]"), "The query builder");
+}
+
+/**
+ * A gallery's torrents, after the first torrent's button was clicked with
+ * Transmission at `first` and the second's with Transmission at `second`,
+ * each line saying what is `said`.
+ */
+async function torrents(
+  scene: Scene,
+  [first, second]: [Record<string, unknown>, Record<string, unknown>],
+  said: [RegExp, RegExp],
+): Promise<void> {
+  const { driver } = scene;
+  // The owner is signed in to the tracker, outside containers.
+  await driver.get(scene.page("popup.html"));
+  await inExtension(
+    driver,
+    `await browser.cookies.set({
+       url: "https://ehtracker.org/", name: args[0], value: args[1],
+       secure: true, storeId: "firefox-default",
+     });`,
+    TRACKER_COOKIE.name,
+    TRACKER_COOKIE.value,
+  );
+  await driver.get(
+    `https://${EHENTAI}/gallerytorrents.php?gid=${GALLERY.gid}&t=${GALLERY.token}`,
+  );
+  const buttons = By.css("input.nexh-tr-btn");
+  const lines = By.css(".nexh-tr-status");
+  await scene.waitUntil(
+    async () => (await driver.findElements(buttons)).length === 2,
+    "The torrents' buttons",
+  );
+  for (const [at, settings] of [first, second].entries()) {
+    await scene.keep(settings);
+    await (await driver.findElements(buttons))[at]?.click();
+    await scene.waitUntil(
+      async () => {
+        const line = (await driver.findElements(lines))[at];
+        return said[at]?.test((await line?.getText()) ?? "") ?? false;
+      },
+      `The line of torrent ${at + 1} saying ${said[at]}`,
+      60_000,
+    );
+  }
+}
+
+export const EH_NHANCED_STATES: State[] = [
+  {
+    tool,
+    name: "section",
+    page: "options",
+    reach: async (scene) => {
+      await scene.driver.get(scene.page("options.html"));
+      await scene.keep({
+        ...KEPT,
+        ...transmissionAt("http://127.0.0.1:9091/transmission/rpc"),
+      });
+      await scene.driver.navigate().refresh();
+      await scene.waitFor(
+        By.xpath("//h3[normalize-space()='Content (7)']"),
+        "The list of content tags",
+      );
+    },
+  },
+  { tool, name: "builder", page: "site", reach: builder },
+  {
+    tool,
+    name: "artist-suggestions",
+    page: "site",
+    reach: async (scene) => {
+      await builder(scene);
+      await scene.driver
+        .findElement(By.css('input[aria-label="Other artist…"]'))
+        .sendKeys("ar");
+      await scene.waitFor(
+        By.css('dialog#nexh_panel [role="listbox"]:not([hidden]) [role="option"]'),
+        "The artists the API suggests",
+      );
+    },
+  },
+  {
+    // The first torrent added and renamed; the second under way, as
+    // Transmission takes its time to add it.
+    tool,
+    name: "torrents-sent",
+    page: "site",
+    reach: async (scene) => {
+      const quick = await scene.transmission({
+        username: USERNAME,
+        password: PASSWORD,
+      });
+      const slow = await scene.transmission({
+        username: USERNAME,
+        password: PASSWORD,
+        addAfter: 10 * 60_000,
+      });
+      await torrents(
+        scene,
+        [transmissionAt(quick.rpc), transmissionAt(slow.rpc)],
+        [/^Added as /, /^Adding to Transmission…$/],
+      );
+    },
+  },
+  {
+    // The first torrent with a wrong password; the second where nothing answers.
+    tool,
+    name: "torrents-failed",
+    page: "site",
+    reach: async (scene) => {
+      const guarded = await scene.transmission({
+        username: USERNAME,
+        password: PASSWORD,
+      });
+      const gone = await scene.transmission();
+      await gone.close();
+      await torrents(
+        scene,
+        [transmissionAt(guarded.rpc, "not the password"), transmissionAt(gone.rpc)],
+        [
+          /^Transmission rejected the username or password\.$/,
+          /^Could not reach Transmission\.$/,
+        ],
+      );
+    },
+  },
+];

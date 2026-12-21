@@ -5,8 +5,8 @@ import {
   type DanbooruStandIn,
   openDanbooru,
   standInDanbooru,
-} from "./danbooru";
-import { startFirefox, type Toolkit } from "./firefox";
+} from "./danbooru.ts";
+import { startFirefox, type Toolkit } from "./firefox.ts";
 
 let toolkit: Toolkit;
 let danbooru: DanbooruStandIn;
