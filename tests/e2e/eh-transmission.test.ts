@@ -47,6 +47,18 @@ beforeAll(async () => {
     sites: ehentai.sites,
     preferences: { "extensions.background.idle.timeout": IDLE },
   });
+  // The owner is signed in to the tracker, outside containers.
+  const { driver } = toolkit;
+  await driver.get(toolkit.page("options.html"));
+  await inExtension(
+    driver,
+    `await browser.cookies.set({
+       url: "https://ehtracker.org/", name: args[0], value: args[1],
+       secure: true, storeId: "firefox-default",
+     });`,
+    TRACKER_COOKIE.name,
+    TRACKER_COOKIE.value,
+  );
 });
 
 afterAll(async () => {
@@ -126,16 +138,6 @@ it("sends a gallery's torrent from its button to Transmission, into the folder s
     password: PASSWORD,
     folder: FOLDER,
   });
-  // The owner is signed in to the tracker, outside containers.
-  await inExtension(
-    driver,
-    `await browser.cookies.set({
-       url: "https://ehtracker.org/", name: args[0], value: args[1],
-       secure: true, storeId: "firefox-default",
-     });`,
-    TRACKER_COOKIE.name,
-    TRACKER_COOKIE.value,
-  );
 
   const said = await sendFromPage(driver, 0);
 
