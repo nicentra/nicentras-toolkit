@@ -13,7 +13,7 @@ import {
   type TransmissionOptions,
   type TransmissionStandIn,
   standInTransmission as transmissionAnswering,
-} from "../../src/test/transmission";
+} from "../../src/test/transmission.ts";
 
 export type Arrival = {
   method: string;

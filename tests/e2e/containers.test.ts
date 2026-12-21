@@ -4,15 +4,15 @@
 // page, and a cookie is put into it there.
 import { By, until, type WebDriver } from "selenium-webdriver";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
-import { startFirefox, type Toolkit } from "./firefox";
-import { button, connect, connected, inExtension, whatIsThere } from "./pages";
+import { startFirefox, type Toolkit } from "./firefox.ts";
+import { button, connect, connected, inExtension, whatIsThere } from "./pages.ts";
 import {
   type AppStandIn,
   marked,
   type StandIn,
   standInApp,
   standInSite,
-} from "./stand-ins";
+} from "./stand-ins.ts";
 
 const TOKEN = "the token of the test";
 const COOKIE = { name: "session", value: "the session of the test" };

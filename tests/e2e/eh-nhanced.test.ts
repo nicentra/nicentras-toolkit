@@ -1,14 +1,14 @@
 import { By, Key, until, type WebDriver } from "selenium-webdriver";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { GALLERY } from "../../src/test/e-hentai";
+import { GALLERY } from "../../src/test/e-hentai.ts";
 import {
   EHENTAI,
   type EHentaiStandIn,
   EXHENTAI,
   standInEHentai,
   SUGGESTED,
-} from "./e-hentai";
-import { startFirefox, type Toolkit } from "./firefox";
+} from "./e-hentai.ts";
+import { startFirefox, type Toolkit } from "./firefox.ts";
 
 let toolkit: Toolkit;
 let ehentai: EHentaiStandIn;

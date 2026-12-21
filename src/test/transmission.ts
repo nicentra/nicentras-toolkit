@@ -1,11 +1,12 @@
 // A stand-in Transmission's RPC, as the unit tests' fake in place of `fetch`
-// (`fakeTransmission`) and the browser tests' server on 127.0.0.1
-// (`tests/e2e/transmission.ts`) answer: the 409 that hands out the session
-// id, Basic authentication, and the protocol of its version, JSON-RPC 2.0
-// from the RPC's version 6 (Transmission 4.1) and the old one with its
-// kebab-case names before. It answers `session_get`, `torrent_add` and
-// `torrent_rename_path`, and writes down what arrived.
-import { vi } from "vitest";
+// (`fakeTransmission` of `fake-transmission.ts`) and the browser tests'
+// server on 127.0.0.1 (`standInTransmission` of `tests/e2e/stand-ins.ts`)
+// answer: the 409 that hands out the session id, Basic authentication, and
+// the protocol of its version, JSON-RPC 2.0 from the RPC's version 6
+// (Transmission 4.1) and the old one with its kebab-case names before. It
+// answers `session_get`, `torrent_add` and `torrent_rename_path`, and writes
+// down what arrived. It needs no test runner: the browser tests' server and
+// `pnpm run shots` run it in Node as it is.
 
 /** What it is started with. */
 export type TransmissionOptions = {
@@ -192,35 +193,4 @@ export function standInTransmission(
       });
     },
   };
-}
-
-/**
- * Put a stand-in Transmission at `url` in place of `fetch` for the test.
- * What is asked of another address is `others`'s to answer, or refused as
- * by a network that has no such host.
- */
-export function fakeTransmission(
-  url: string,
-  options: TransmissionOptions = {},
-  others: (address: string, init: RequestInit) => Promise<Response> | Response = () => {
-    throw new TypeError("NetworkError when attempting to fetch resource.");
-  },
-): TransmissionStandIn & { requests: { address: string; init: RequestInit }[] } {
-  const transmission = standInTransmission(options);
-  const requests: { address: string; init: RequestInit }[] = [];
-  vi.stubGlobal("fetch", async (input: URL | string, init: RequestInit = {}) => {
-    const address = String(input);
-    requests.push({ address, init });
-    if (address !== url) return others(address, init);
-    const headers = new Headers(init.headers);
-    const answered = await transmission.answer({
-      header: (name) => headers.get(name),
-      body: typeof init.body === "string" ? init.body : "",
-    });
-    return new Response(answered.body, {
-      status: answered.status,
-      headers: answered.headers,
-    });
-  });
-  return Object.assign(transmission, { requests });
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { promised } from "../../test/browser";
-import { fakeTransmission } from "../../test/transmission";
+import { fakeTransmission } from "../../test/fake-transmission";
 import { type Transmission, TRANSMISSION_DEFAULTS } from "./settings";
 import {
   bytesToBase64,

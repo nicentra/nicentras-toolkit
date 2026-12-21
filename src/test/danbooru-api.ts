@@ -10,7 +10,7 @@ import {
   PAGES,
   POSTS,
   type StandInPost,
-} from "./danbooru";
+} from "./danbooru.ts";
 
 /** An answer: its status, and its body as JSON (none for 204). */
 export type Answer = { status: number; body?: unknown };

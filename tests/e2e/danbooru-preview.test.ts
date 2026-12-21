@@ -11,9 +11,9 @@ import {
   openDanbooru,
   standInCdn,
   standInDanbooru,
-} from "./danbooru";
-import { startFirefox, type Toolkit } from "./firefox";
-import { inExtension } from "./pages";
+} from "./danbooru.ts";
+import { startFirefox, type Toolkit } from "./firefox.ts";
+import { inExtension } from "./pages.ts";
 
 const ORIGIN = `https://${DANBOORU}`;
 

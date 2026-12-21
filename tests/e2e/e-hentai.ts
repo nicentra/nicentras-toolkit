@@ -18,7 +18,7 @@ import {
   TORRENTS,
   torrentFile,
   torrentsPage,
-} from "../../src/test/e-hentai";
+} from "../../src/test/e-hentai.ts";
 
 export const EHENTAI = "e-hentai.org";
 export const EXHENTAI = "exhentai.org";
