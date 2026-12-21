@@ -1,22 +1,38 @@
-// The stand-in E-Hentai, ExHentai and the site's API, which the tests' proxy
-// answers `https://e-hentai.org/`, `https://exhentai.org/` and
-// `https://api.e-hentai.org/` with (`startFirefox({ sites })`). The sites'
-// pages are the unit tests' (`src/test/e-hentai.ts`): built after the real
-// markup, with the site's own `search_presubmit`, a made-up gallery and
-// made-up torrents. The API answers `tagsuggest` in its real shape (see
+// The stand-in E-Hentai, ExHentai, the site's API and its tracker, which the
+// tests' proxy answers `https://e-hentai.org/`, `https://exhentai.org/`,
+// `https://api.e-hentai.org/` and `https://ehtracker.org/` with
+// (`startFirefox({ sites })`). The sites' pages are the unit tests'
+// (`src/test/e-hentai.ts`): built after the real markup, with the site's own
+// `search_presubmit`, a made-up gallery and made-up torrents. The API
+// answers `tagsuggest` and `gdata` in their real shape (see
 // eh-real/NOTES.md), with made-up artists whose ids are not in the order of
-// its ranking.
+// its ranking, and the gallery's made-up titles. The tracker serves a
+// made-up torrent only to a browser signed in to it.
 import type { IncomingMessage, RequestListener, ServerResponse } from "node:http";
 import {
   type EHentaiHost,
+  GALLERY,
   galleryPage,
+  gdataAnswer,
   searchPage,
+  TORRENTS,
+  torrentFile,
   torrentsPage,
 } from "../../src/test/e-hentai";
 
 export const EHENTAI = "e-hentai.org";
 export const EXHENTAI = "exhentai.org";
 export const EH_API = "api.e-hentai.org";
+export const TRACKER = "ehtracker.org";
+
+/** The tracker's cookie of a signed-in browser, which a test puts into the browser. */
+export const TRACKER_COOKIE = {
+  name: "stand_in_member",
+  value: "signed-in-for-the-test",
+};
+
+/** A download the tracker was asked for: which torrent, and whether the browser was signed in. */
+export type Download = { path: string; signedIn: boolean };
 
 /** A page that was asked for: its host and path, and what it searched, if anything. */
 export type Visit = { host: EHentaiHost; path: string; search: string | null };
@@ -41,6 +57,8 @@ export type EHentaiStandIn = {
   visited: Visit[];
   /** Every request the API had, in the order it came. */
   asked: ApiAsk[];
+  /** Every torrent the tracker was asked for, in the order it was. */
+  downloads: Download[];
 };
 
 function send(response: ServerResponse, status: number, type: string, body: string) {
@@ -98,6 +116,12 @@ function api(asked: ApiAsk[]): RequestListener {
         } catch {
           method = null;
         }
+        if (method === "gdata") {
+          const { gidlist } = JSON.parse(body) as { gidlist?: [number, string][] };
+          const [[gid, token] = [0, ""]] = gidlist ?? [];
+          send(response, 200, "application/json", gdataAnswer(gid, token));
+          return;
+        }
         if (method !== "tagsuggest") {
           send(response, 200, "application/json", '{"error":"Invalid API call."}');
           return;
@@ -112,16 +136,48 @@ function api(asked: ApiAsk[]): RequestListener {
   };
 }
 
+/**
+ * What answers the tracker: a torrent of the gallery, at
+ * `/get/<gid>/<key>/<hash>.torrent`, to a browser that sends its cookie of
+ * the sign-in; to any other, a page that is no torrent, as a site answers
+ * one that is not signed in.
+ */
+function tracker(downloads: Download[]): RequestListener {
+  return (request, response) => {
+    const path = new URL(request.url ?? "/", `https://${TRACKER}`).pathname;
+    const torrent = TORRENTS.find(
+      ({ key, hash }) => path === `/get/${GALLERY.gid}/${key}/${hash}.torrent`,
+    );
+    if (!torrent) {
+      send(response, 404, "text/plain", "Not Found");
+      return;
+    }
+    const signedIn = (request.headers.cookie ?? "")
+      .split(/;\s*/)
+      .includes(`${TRACKER_COOKIE.name}=${TRACKER_COOKIE.value}`);
+    downloads.push({ path, signedIn });
+    if (!signedIn) {
+      send(response, 200, "text/html", "<html><body>Please log in.</body></html>");
+      return;
+    }
+    response.writeHead(200, { "Content-Type": "application/x-bittorrent" });
+    response.end(Buffer.from(torrentFile(torrent.name)));
+  };
+}
+
 export function standInEHentai(): EHentaiStandIn {
   const visited: Visit[] = [];
   const asked: ApiAsk[] = [];
+  const downloads: Download[] = [];
   return {
     sites: {
       [EHENTAI]: site(EHENTAI, visited),
       [EXHENTAI]: site(EXHENTAI, visited),
       [EH_API]: api(asked),
+      [TRACKER]: tracker(downloads),
     },
     visited,
     asked,
+    downloads,
   };
 }

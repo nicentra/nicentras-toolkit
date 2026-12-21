@@ -1,6 +1,7 @@
 // Stand-ins on this machine for what the extension talks to: Media Toolkit's
-// routes for the extension (media-toolkit#387, protocol 1), and a site that a
-// browser signs in to. No test reaches the real app or a real site.
+// routes for the extension (media-toolkit#387, protocol 1), a site that a
+// browser signs in to, and Transmission's RPC. No test reaches the real app,
+// a real site or a real Transmission.
 import {
   createServer,
   type IncomingMessage,
@@ -8,6 +9,11 @@ import {
   type ServerResponse,
 } from "node:http";
 import type { AddressInfo } from "node:net";
+import {
+  type TransmissionOptions,
+  type TransmissionStandIn,
+  standInTransmission as transmissionAnswering,
+} from "../../src/test/transmission";
 
 export type Arrival = {
   method: string;
@@ -167,6 +173,50 @@ export async function standInSite({
 <script>localStorage.setItem(${JSON.stringify(storage.name)}, ${JSON.stringify(kept)});</script>
 <p>Signed in.</p>`);
   });
+}
+
+export type TransmissionServer = StandIn &
+  Pick<TransmissionStandIn, "arrived" | "added" | "renamed"> & {
+    /** Its RPC's address, as the options page is given it. */
+    rpc: string;
+  };
+
+/**
+ * Transmission's RPC on 127.0.0.1, at `/transmission/rpc`, as the unit tests'
+ * stand-in answers it (`src/test/transmission.ts`): the session id's 409,
+ * Basic authentication, and the protocol of the version it is started with.
+ */
+export async function standInTransmission(
+  options: TransmissionOptions = {},
+): Promise<TransmissionServer> {
+  const transmission = transmissionAnswering(options);
+  const server = createServer(async (request, response) => {
+    const chunks: Buffer[] = [];
+    for await (const chunk of request) chunks.push(chunk as Buffer);
+    if (request.method !== "POST" || request.url !== "/transmission/rpc") {
+      response.writeHead(404);
+      response.end();
+      return;
+    }
+    const answered = await transmission.answer({
+      header: (name) => {
+        const value = request.headers[name.toLowerCase()];
+        return typeof value === "string" ? value : null;
+      },
+      body: Buffer.concat(chunks).toString("utf8"),
+    });
+    if (response.destroyed) return;
+    response.writeHead(answered.status, answered.headers);
+    response.end(answered.body);
+  });
+  const standIn = await listen(server, "127.0.0.1");
+  return {
+    ...standIn,
+    rpc: `${standIn.url}/transmission/rpc`,
+    arrived: transmission.arrived,
+    added: transmission.added,
+    renamed: transmission.renamed,
+  };
 }
 
 /** A value of the stand-in site as `?as=<mark>` sets it. */
