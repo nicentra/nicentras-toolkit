@@ -27,6 +27,7 @@ It holds three tools so far:
 | Lint the built extension as Mozilla's add-on site does one its owner hands out, known warnings aside | `pnpm run lint:ext`                                                              |
 | Lint, types and unit tests                                                                           | `pnpm run check`                                                                 |
 | The same plus the browser tests and the built extension's lint                                       | `pnpm run test:all`                                                              |
+| Build, then pictures of the pages in their states, or of some (see "Pictures of the pages")          | `pnpm run shots`, `pnpm run shots -- <state>…`                                   |
 | Pack the build and its sources into zip files                                                        | `pnpm run zip`                                                                   |
 | Have Mozilla sign the build, which a release's run does (see "Releases")                             | `pnpm run sign`                                                                  |
 | Name the signed build and write the update manifest of a release                                     | `pnpm run release:files`                                                         |
@@ -46,7 +47,7 @@ It holds three tools so far:
 - `src/test/`: what the unit tests share (see "Tests").
 - `public/`: files copied into the extension as they are (the icon). It is at the root, not in `src/`.
 - `tests/e2e/`: the browser tests, `firefox.ts`, which starts the Firefox they run in, `stand-ins.ts`, the servers on this machine that stand in for what the extension talks to, `proxy.ts`, which puts stand-ins at a real site's address, one file for each such stand-in (`danbooru.ts`, `e-hentai.ts`), `media.ts`, the pictures and the sound a stand-in serves, and `pages.ts`, what the tests do on the extension's pages.
-- `scripts/`: the repository's own scripts, TypeScript that Node runs as it is. `scripts/lint-ext/` is `pnpm run lint:ext` (see "web-ext's lint" below), `scripts/release/` is `pnpm run release:files` (see "Releases").
+- `scripts/`: the repository's own scripts, TypeScript that Node runs as it is. `scripts/lint-ext/` is `pnpm run lint:ext` (see "web-ext's lint" below), `scripts/release/` is `pnpm run release:files` (see "Releases"), `scripts/shots/` is `pnpm run shots` (see "Pictures of the pages").
 - `.oxfmtrc.json` and `.oxlintrc.json`: how Oxfmt formats and what Oxlint lints (see "Conventions").
 - `patches/`: changes to a dependency's own code, which pnpm applies as it installs it (`patchedDependencies` of `pnpm-workspace.yaml`). `react-dom.patch` is the one (see "Conventions").
 - `.github/workflows/ci.yml`: what a pull request has to pass, and the build kept when one is merged.
@@ -292,6 +293,18 @@ Every change to code comes with tests in the same pull request, and a test is th
 - A pull request passes `pnpm run test:all`, which is what CI runs.
   - CI on the pull request's head is the check that counts, and is read before a merge. A run on Windows doesn't stand in for it: #14 passed every time on Windows and failed twice in CI on Linux, each time on a race in a browser test (a click before the sites were listed, typing before the page had filled its fields).
   - A browser test that fails in CI prints what the page showed (`whatIsThere` of `tests/e2e/pages.ts`). Making the first test fail on purpose reproduced the second's failure on Windows.
+
+## Pictures of the pages
+
+A change to how a page looks is looked at before it is merged (#19). `pnpm run shots` (`scripts/shots/main.ts`) builds the extension and takes pictures of its pages in the states worth looking at, into `.output/shots`. It is no test and no part of `pnpm run test:all`: it asserts nothing of a picture.
+
+- **A state** is a tool, a name, a page (`popup`, `options` or `site`) and what brings the page into it (`State` of `scene.ts`), in its tool's file (`media-toolkit.ts`, `danbooru-nhanced.ts`, `eh-nhanced.ts`), which `states.ts` lists. A state is reached as the owner reaches it, or by keeping what a tool keeps (`keep`, from a page of the extension), never with a value of a real session. A new one is a few lines in its tool's file.
+- **Each state has a scene of its own** (`openScene`): the browser tests' Firefox (`startFirefox`), with an empty profile and `ui.prefersReducedMotion`, so that nothing is pictured as it moves into place, and every stand-in of the browser tests, fresh. Media Toolkit's app lists a made-up site for each kind of outcome of a sending (`media-world.ts`), at an address under `.example` that the tests' proxy answers; Danbooru with its CDN, and E-Hentai with its API and its tracker, are the browser tests'; a Transmission is started where a state asks for one. Every server listens on `127.0.0.1`.
+- **What is pictured**: the popup's `<body>`, at the popup's own width; the tool's section of the options page, with the page around it as far as the main column's padding, at a narrow width (640, where a row's control stands below its label) and a wide one (1280); a site's page as the window shows it, at 1280 by 900. Firefox pictures no more of an element than the viewport shows, so the viewport is made as tall as the page first (`picture` of `scene.ts`).
+- **The files** are named `<tool>.<state>.<page>[-<width>].png` (`fileOf` of `pick.ts`), so that they sort by tool, then by state. A run replaces the pictures of the states it takes, and keeps the others'. They are in `.output/`, which git ignores, beside the build they are of: WXT's build empties `.output/firefox-mv3` alone.
+- **Some states**: `pnpm run shots -- <word>…` takes the states of which a word names the tool, the name or the page, or whose id it matches with `*` for anything (`pick` of `pick.ts`, which its tests say): `media-toolkit`, `sent`, `popup`, `'*.preview*'`. A word that names none is refused before anything is built; `pnpm run shots -- --list` lists the ids.
+- It says what it wrote, state by state, and goes on where a state fails: it says why, writes what the window showed (`<id>.failed.png`), and fails at the end.
+- The stand-in sites have what a tool reads and little else: Danbooru's thumbnails are blank boxes, and each site's style is the few colours a tool takes from it. A tool's parts look as they do on the site; the page around them does not.
 
 ## web-ext's lint
 
