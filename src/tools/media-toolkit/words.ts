@@ -1,9 +1,9 @@
 // What the owner reads of each answer of the app. The app's own `detail` is
 // shown as it is; nothing here ever holds a value of a session.
-import type { Checked, Outcome, Problem } from "./app";
+import type { Checked, ListedSite, Outcome, Problem } from "./app";
 import type { SiteResult } from "./send";
 import type { PageRead } from "./session";
-import type { Begun } from "./settings";
+import type { Begun, Missed } from "./settings";
 import type { Stores } from "./stores";
 
 /** What stands between the extension and the app at `address`. */
@@ -88,6 +88,33 @@ export function missingWords(
       // Not asked of the page: the app wants a value the extension did not know of.
       return `Open ${site} in ${tab} and send again: the app also wants ${list(missing)} from its page.`;
   }
+}
+
+/**
+ * What a site's row says the session the app keeps lacks of the page, or
+ * nothing. The app's list says whether anything lacks, and what (#37). Where
+ * the last sending of the site kept why, of that same session and those same
+ * values, it is said in that sending's words (`missingWords`); else by the
+ * app's names alone. An app that does not say it (one older than the field)
+ * leaves it to what the last sending kept.
+ */
+export function lackingWords(
+  listed: ListedSite,
+  missed: Missed | undefined,
+): string | null {
+  // Kept of the session the app keeps now, not one it got from elsewhere since.
+  const kept =
+    missed && listed.saved !== null && missed.saved === listed.saved ? missed : null;
+  const missing = listed.missing ?? kept?.missing ?? [];
+  if (!missing.length) return null;
+  if (kept && sameNames(kept.missing, missing))
+    return missingWords(listed.site, missing, kept.page, kept.container);
+  return keptLacksWords(listed.site, missing);
+}
+
+/** That the session the app keeps of a site lacks values of its page, by the app's word alone. */
+function keptLacksWords(site: string, missing: readonly string[]): string {
+  return `The session the app keeps of ${site} came without ${list(missing)} of its page: open ${site} in a tab, sign in there, then send again.`;
 }
 
 /** A cookie store, by its container's name: `the container "Work"`, or `no container`. */
@@ -179,4 +206,9 @@ export function count(n: number, thing: string): string {
 function list(names: readonly string[]): string {
   if (names.length < 2) return names.join("");
   return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+}
+
+/** Whether two lists name the same values, in any order. */
+function sameNames(one: readonly string[], other: readonly string[]): boolean {
+  return one.length === other.length && one.every((name) => other.includes(name));
 }
