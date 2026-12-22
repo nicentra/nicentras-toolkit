@@ -10,11 +10,17 @@
 // reposts and follows (`share`); one on a pressed button takes the like and
 // the repost back (`undo`), and copies nothing. What came of it is said in
 // the tool's toast.
+//
+// What it reads of each bar is also written down (#81, `record.ts`): the
+// post liked, retweeted, or neither, for Danbooru nHanced's preview. Once
+// the tool's own steps are through, that is written at once.
 import { h, iconElement } from "@/page/h";
 import { SHARE_ICON } from "../icon";
 import { postLink } from "../link";
+import type { Recorder } from "../seen";
 import type { Settings } from "../settings";
 import { sharedWords, undoneWords } from "../words";
+import { noteBar } from "./record";
 import { share, TIMES, type Times, undo } from "./steps";
 import { say } from "./toast";
 import { barOf, buttonOf, isPressed, lookOf, ownStatus, postsIn, wrapperOf } from "./x";
@@ -53,12 +59,15 @@ export function installShareButtons({
   root = document,
   copy = (text) => navigator.clipboard.writeText(text),
   times = TIMES,
+  recorder,
 }: {
   kept: Settings;
   root?: Document | HTMLElement;
   /** Put the link on the clipboard: the browser's, or a test's. */
   copy?: (text: string) => Promise<void>;
   times?: Times;
+  /** What writes down each post's bar as it is read (#81). */
+  recorder?: Recorder;
 }): ShareButtons {
   const busy = new WeakSet<Element>();
 
@@ -103,6 +112,10 @@ export function installShareButtons({
       busy.delete(button);
       button.removeAttribute("aria-busy");
       render(article, button);
+      if (recorder) {
+        noteBar(recorder, article);
+        void recorder.flush();
+      }
     }
   };
 
@@ -157,6 +170,7 @@ export function installShareButtons({
     for (const article of postsIn(root)) {
       const button = buttonFor(article);
       if (button) render(article, button);
+      if (recorder) noteBar(recorder, article);
     }
   };
 
