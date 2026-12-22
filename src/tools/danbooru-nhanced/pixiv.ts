@@ -254,6 +254,9 @@ const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 /** The work's page on pixiv, which the tab opens. */
 const ORIGIN = "https://www.pixiv.net";
 
+/** The leave the script in the work's page needs: a host permission of the manifest. */
+export const PIXIV_ORIGINS = [`${ORIGIN}/*`];
+
 const isOnPixiv = (url: string | undefined) => {
   try {
     return !!url && new URL(url).origin === ORIGIN;

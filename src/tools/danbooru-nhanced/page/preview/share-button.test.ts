@@ -1,6 +1,7 @@
 import { fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeBrowser } from "wxt/testing/fake-browser";
+import { promised } from "../../../../test/browser";
 import { postsPage, showDanbooru } from "../../../../test/danbooru";
 import { danbooruApi } from "../../../../test/danbooru-api";
 import { stubDanbooru } from "../../../../test/danbooru-fetch";
@@ -14,7 +15,10 @@ import { SITE } from "../../site";
 import { start } from "../main";
 
 vi.mock("../../../twitter-nhanced/on-x", () => ({ shareOnX: vi.fn() }));
-vi.mock("../../pixiv", () => ({ shareOnPixiv: vi.fn() }));
+vi.mock("../../pixiv", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../pixiv")>()),
+  shareOnPixiv: vi.fn(),
+}));
 
 const FROM_DANBOORU = {
   id: fakeBrowser.runtime.id,
@@ -29,6 +33,8 @@ beforeEach(() => {
   stop = new AbortController();
   sessionStorage.clear();
   localStorage.clear();
+  // Firefox lets the extension into pixiv.
+  vi.spyOn(promised.permissions, "contains").mockResolvedValue(true);
   writeText = vi.fn(async () => undefined);
   vi.spyOn(navigator, "clipboard", "get").mockReturnValue({
     writeText,

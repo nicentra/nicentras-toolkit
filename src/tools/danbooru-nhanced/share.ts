@@ -9,9 +9,10 @@
 // act as the account signed in in Firefox's default cookie store, so only a
 // tab outside containers and private windows asks.
 
+import { browser } from "wxt/browser";
 import { shareOnX } from "../twitter-nhanced/on-x";
 import { sharedWords, undoneWords } from "../twitter-nhanced/words";
-import { type PixivEnd, type PixivOutcome, shareOnPixiv } from "./pixiv";
+import { PIXIV_ORIGINS, type PixivEnd, type PixivOutcome, shareOnPixiv } from "./pixiv";
 import * as settings from "./settings";
 import { SITE } from "./site";
 import { sourceKind } from "./source";
@@ -78,6 +79,13 @@ export async function sharePost(
     };
   }
   if (kind.kind === "pixiv") {
+    // Where the owner took the leave back (in about:addons), the tab would
+    // show a page the extension may not read: that is said instead.
+    if (!(await browser.permissions.contains({ origins: PIXIV_ORIGINS })))
+      throw failed(
+        undo,
+        "Firefox does not let the extension into pixiv, so nothing was done there: allow it in the extension's permissions, in about:addons.",
+      );
     step(undo ? "Taking the bookmark back on pixiv…" : "Bookmarking on pixiv…");
     const follow = await settings.get("followOnPixiv");
     const onPixiv = await shareOnPixiv(kind.id, { undo, follow });

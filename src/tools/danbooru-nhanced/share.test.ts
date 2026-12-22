@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { promised } from "../../test/browser";
 import { danbooruApi } from "../../test/danbooru-api";
 import { stubDanbooru } from "../../test/danbooru-fetch";
 import { shareOnX } from "../twitter-nhanced/on-x";
@@ -7,7 +8,10 @@ import * as settings from "./settings";
 import { pixivEnd, sharePost } from "./share";
 
 vi.mock("../twitter-nhanced/on-x", () => ({ shareOnX: vi.fn() }));
-vi.mock("./pixiv", () => ({ shareOnPixiv: vi.fn() }));
+vi.mock("./pixiv", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./pixiv")>()),
+  shareOnPixiv: vi.fn(),
+}));
 
 const ON_PIXIV = 1001;
 const ON_X = 1002;
@@ -15,6 +19,8 @@ const ELSEWHERE = 2001;
 const OUTSIDE = "firefox-default";
 
 beforeEach(() => {
+  // Firefox lets the extension into pixiv.
+  vi.spyOn(promised.permissions, "contains").mockResolvedValue(true);
   vi.mocked(shareOnX).mockResolvedValue({
     shared: {
       signedOut: false,
@@ -134,6 +140,17 @@ describe("a post's source shared from the preview", () => {
       shared: true,
     });
     expect(steps.at(-1)).toBe("Bookmarking on pixiv…");
+  });
+
+  it("does nothing on pixiv where Firefox does not let the extension in, and says so", async () => {
+    stubDanbooru();
+    const asked = vi.spyOn(promised.permissions, "contains").mockResolvedValue(false);
+
+    await expect(shared(ON_PIXIV)).rejects.toThrow(
+      "Copied the link. Firefox does not let the extension into pixiv, so nothing was done there: allow it in the extension's permissions, in about:addons.",
+    );
+    expect(asked).toHaveBeenCalledWith({ origins: ["https://www.pixiv.net/*"] });
+    expect(shareOnPixiv).not.toHaveBeenCalled();
   });
 
   it("shares nothing of a source elsewhere", async () => {
