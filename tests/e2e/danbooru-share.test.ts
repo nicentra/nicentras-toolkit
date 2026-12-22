@@ -5,7 +5,9 @@
 // pixiv is bookmarked and its artist followed, by a script in the work's
 // page, in a tab of its own as well. A second click takes each back. The
 // background script asks Danbooru for the source itself, without cookies.
-import { By, type WebDriver } from "selenium-webdriver";
+// A post liked and retweeted by hand on the stand-in X shows in the preview
+// as Twitter nHanced remembers it (#81).
+import { By, until, type WebDriver } from "selenium-webdriver";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { PIXIV_SESSION, PIXIV_WORK } from "../../src/test/pixiv.ts";
 import { X_POSTS } from "../../src/test/x.ts";
@@ -187,4 +189,80 @@ it("shares a post's source on pixiv, and takes it back", async () => {
   expect(pixiv.done.slice(2)).toEqual([{ action: "unbookmark", id: PIXIV_WORK.id }]);
   expect(pixiv.following).toContain(PIXIV_WORK.userId);
   expect(await tabs(driver)).toBe(1);
+});
+
+/** Wait until Twitter nHanced remembers the post `id` liked and retweeted, as the extension's own page reads it. */
+async function remembered(driver: WebDriver, id: string) {
+  const tab = await driver.getWindowHandle();
+  await driver.switchTo().newWindow("tab");
+  try {
+    await driver.get(toolkit.page("options.html"));
+    await driver.wait(
+      async () => {
+        const seen = await inExtension<{ liked?: boolean; retweeted?: boolean } | null>(
+          driver,
+          "return (await browser.storage.local.get(args[0]))[args[0]] ?? null;",
+          `twitterNhanced.seen.${id}`,
+        );
+        return !!seen?.liked && !!seen.retweeted;
+      },
+      5_000,
+      `Twitter nHanced does not remember post ${id} liked and retweeted.`,
+    );
+  } finally {
+    await driver.close();
+    await driver.switchTo().window(tab);
+  }
+}
+
+it("shows on Danbooru a post liked and retweeted by hand on Twitter, with the share button pressed", async () => {
+  const { driver } = toolkit;
+  // On Twitter, by Twitter's own buttons, not by the share button.
+  await driver.get(`https://${X}/${POST.user}/status/${POST.id}`);
+  const like = await driver.wait(
+    until.elementLocated(By.css('article button[data-testid="like"]')),
+    10_000,
+  );
+  await like.click();
+  await driver.wait(
+    until.elementLocated(By.css('article button[data-testid="unlike"]')),
+    5_000,
+  );
+  await driver.findElement(By.css('article button[data-testid="retweet"]')).click();
+  const repost = await driver.wait(
+    until.elementLocated(By.css('[role="menu"] [data-testid="retweetConfirm"]')),
+    5_000,
+  );
+  await repost.click();
+  await driver.wait(
+    until.elementLocated(By.css('article button[data-testid="unretweet"]')),
+    5_000,
+  );
+  expect(x.done.slice(-2)).toEqual([
+    { action: "like", id: POST.id },
+    { action: "repost", id: POST.id },
+  ]);
+  await remembered(driver, POST.id);
+
+  // Later, on Danbooru: the post whose source it is.
+  await openDanbooru(driver, "/posts?tags=red_scarf");
+  // The pointer is taken off the thumbnail a test before may have left it on.
+  await driver.actions().move({ x: 1, y: 1 }).perform();
+  await openAt(driver, 1002);
+
+  const badge = await driver.findElement(By.css(".dbx-lb.dbx-open .dbx-lb-site"));
+  await driver.wait(
+    async () =>
+      (await badge.getAttribute("aria-label")).startsWith(
+        "On Twitter: seen liked and retweeted, ",
+      ),
+    5_000,
+    "The badge does not say the post was seen liked and retweeted.",
+  );
+  expect(await badge.getText()).toBe("Twitter");
+  const button = await shareButton(driver);
+  expect(await button.getAttribute("aria-pressed")).toBe("true");
+  expect(await button.getAttribute("aria-label")).toBe(
+    "Take back the like and the repost on X",
+  );
 });
