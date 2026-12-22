@@ -48,16 +48,24 @@ async function bodyOf(request: IncomingMessage): Promise<string> {
   return Buffer.concat(chunks).toString("utf8");
 }
 
-/** The stand-in's script in the page, with what the owner follows: it tells the server what it did. */
+/**
+ * The stand-in's script in the page, with what the owner follows: it tells
+ * the server what it did, one report after the other, so that the server
+ * hears them in the order they were done (two requests at once may arrive
+ * either way round).
+ */
 function scriptOf(following: Set<string>): string {
   const behaviour = JSON.stringify({ following: [...following] });
   return `<script>
 (() => {
-  const report = (done) => fetch("/stand-in/done", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(done),
-  });
+  let reported = Promise.resolve();
+  const report = (done) => {
+    reported = reported.then(() => fetch("/stand-in/done", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(done),
+    })).catch(() => undefined);
+  };
   (${xScript.toString()})(document, report, ${behaviour});
 })();
 </script>`;
