@@ -6,7 +6,7 @@ import { shareOnX } from "./on-x";
 
 const TAB = 77;
 const ID = "1870000000000000001";
-const TIMES = { come: 100, answer: 100, every: 5 };
+const TIMES = { come: 100, answer: 100, every: 5, settle: 60 };
 const SHARED: ShareAnswer = {
   shared: {
     signedOut: false,
@@ -95,6 +95,42 @@ describe("a post shared on X for another tool", () => {
     expect(await shareOnX(ID, false, TIMES)).toEqual({ notShown: true });
     expect(sendMessage).toHaveBeenCalledTimes(2);
   });
+
+  it.each([
+    ["it did something", SHARED, true],
+    [
+      "it did nothing",
+      {
+        shared: {
+          signedOut: false,
+          like: "already",
+          repost: "already",
+          follow: "off",
+          name: "made_up_artist",
+        },
+      } satisfies ShareAnswer,
+      false,
+    ],
+    ["X was signed out", { shared: { signedOut: true } } satisfies ShareAnswer, false],
+  ])(
+    "keeps the tab open a moment where %s, so that X's requests go through",
+    async (_, answer, waits) => {
+      let answered = 0;
+      const { remove } = tab(async () => {
+        answered = Date.now();
+        return answer;
+      });
+      let closed = 0;
+      remove.mockImplementation(async () => {
+        closed = Date.now();
+      });
+
+      await shareOnX(ID, false, TIMES);
+
+      if (waits) expect(closed - answered).toBeGreaterThanOrEqual(TIMES.settle - 5);
+      else expect(closed - answered).toBeLessThan(TIMES.settle - 5);
+    },
+  );
 
   it("is no error where the owner closed its tab first", async () => {
     const { remove } = tab(async () => SHARED);

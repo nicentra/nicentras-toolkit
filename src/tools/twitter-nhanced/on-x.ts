@@ -20,11 +20,29 @@ const DEFAULT_STORE = "firefox-default";
 /**
  * How long the page may take, in ms: to come (`come`), looked for every
  * `every`, and to answer once it is there (`answer`): X to show the post,
- * and three steps of 8 seconds at most, the follow's a few looks more.
+ * and three steps of 8 seconds at most, the follow's a few looks more. Once
+ * it did something, the tab stays open a while longer (`settle`): X shows a
+ * like as its request goes, and a tab closed at once could cut it off.
  */
-export type OnXTimes = { come: number; answer: number; every: number };
+export type OnXTimes = { come: number; answer: number; every: number; settle: number };
 
-export const ON_X_TIMES: OnXTimes = { come: 30_000, answer: 60_000, every: 500 };
+export const ON_X_TIMES: OnXTimes = {
+  come: 30_000,
+  answer: 60_000,
+  every: 500,
+  settle: 3_000,
+};
+
+/** Whether the page did anything: a step done now. */
+function didSomething(answer: OnX): boolean {
+  const outcomes =
+    "shared" in answer && !answer.shared.signedOut
+      ? [answer.shared.like, answer.shared.repost, answer.shared.follow]
+      : "undone" in answer && !answer.undone.signedOut
+        ? [answer.undone.like, answer.undone.repost]
+        : [];
+  return outcomes.includes("done");
+}
 
 /** What came of it: the page's answer, or that the page did not answer in time. */
 export type OnX = ShareAnswer | { slow: true };
@@ -50,7 +68,9 @@ export async function shareOnX(
   const tabId = (await browser.tabs.create(properties)).id;
   if (tabId === undefined) return { slow: true };
   try {
-    return await askPage(tabId, id, undo, times);
+    const answer = await askPage(tabId, id, undo, times);
+    if (didSomething(answer)) await pause(times.settle);
+    return answer;
   } finally {
     // Gone already where the owner closed it: no error.
     await browser.tabs.remove(tabId).catch(() => undefined);
