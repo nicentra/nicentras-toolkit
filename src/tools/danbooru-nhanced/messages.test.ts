@@ -113,6 +113,14 @@ const SHARED_ON_X = {
   },
 } as const;
 
+/** Share on X as Twitter nHanced does, its turn come at once in the hidden tab. */
+function sharesOnX() {
+  vi.mocked(shareOnX).mockImplementation(async (_, __, turn) => {
+    turn?.begins?.();
+    return SHARED_ON_X;
+  });
+}
+
 /**
  * Connect to the background script from `sender` and send `message` on the
  * port: what came back over it, and whether the background script closed it.
@@ -141,7 +149,7 @@ async function overPort(message: unknown, sender: object = FROM_PAGE) {
 describe("a share over a port", () => {
   it("is shared where Danbooru says the source is, each step said, then what came of it", async () => {
     stubDanbooru();
-    vi.mocked(shareOnX).mockResolvedValue(SHARED_ON_X);
+    sharesOnX();
 
     const { heard } = await overPort(SHARE);
 
@@ -153,12 +161,16 @@ describe("a share over a port", () => {
         shared: true,
       },
     ]);
-    expect(shareOnX).toHaveBeenCalledExactlyOnceWith("1870000000000000001", false);
+    expect(shareOnX).toHaveBeenCalledExactlyOnceWith(
+      "1870000000000000001",
+      false,
+      expect.anything(),
+    );
   });
 
   it("is said to the page as the steps come, and ends with what came of it", async () => {
     stubDanbooru();
-    vi.mocked(shareOnX).mockResolvedValue(SHARED_ON_X);
+    sharesOnX();
     listen();
     fakePorts(FROM_PAGE);
     const steps: string[] = [];

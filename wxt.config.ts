@@ -40,7 +40,13 @@ export default defineConfig({
     // (`entrypoints/<tool>.content.ts`), which Firefox asks the owner for
     // when the extension is installed or updated to a version that first has
     // them.
-    permissions: ["storage", "cookies", "scripting", "contextualIdentities"],
+    //
+    // Danbooru nHanced: sharing a post's source from the preview works in one
+    // tab of the background script's, which Firefox keeps out of the tab
+    // strip (`tabHide`, `src/background/hidden-tab.ts`). Firefox names it at
+    // install, "Hide and show browser tabs", and asks the owner for it at the
+    // update that brings it.
+    permissions: ["storage", "cookies", "scripting", "contextualIdentities", "tabHide"],
     host_permissions: [
       // Media Toolkit: the app is called on this machine only (`address.ts`).
       // With these, the browser hands its answers over without CORS. EH

@@ -140,7 +140,7 @@ describe("the preview's share button", () => {
     await said(
       "Copied the link, liked and reposted on X, and followed @made_up_artist.",
     );
-    expect(shareOnX).toHaveBeenCalledExactlyOnceWith(X_POST, false);
+    expect(shareOnX).toHaveBeenCalledExactlyOnceWith(X_POST, false, expect.anything());
     // The background script asked Danbooru for the source, without the browser's cookies.
     expect(asked).toEqual([
       expect.objectContaining({ method: "GET", credentials: "omit" }),
@@ -164,7 +164,7 @@ describe("the preview's share button", () => {
         "false",
       ),
     );
-    expect(shareOnX).toHaveBeenLastCalledWith(X_POST, true);
+    expect(shareOnX).toHaveBeenLastCalledWith(X_POST, true, expect.anything());
     expect(writeText).not.toHaveBeenCalled();
   });
 
@@ -188,14 +188,48 @@ describe("the preview's share button", () => {
       "https://www.pixiv.net/artworks/9001",
     );
     await said("Copied the link, bookmarked on pixiv, and followed Made-up Painter.");
-    expect(shareOnPixiv).toHaveBeenCalledExactlyOnceWith(9001, {
-      undo: false,
-      follow: true,
-    });
+    expect(shareOnPixiv).toHaveBeenCalledExactlyOnceWith(
+      9001,
+      { undo: false, follow: true },
+      undefined,
+      expect.anything(),
+    );
     expect(button("Take back the bookmark on pixiv")).toHaveAttribute(
       "aria-pressed",
       "true",
     );
+  });
+
+  it("keeps each toast of two shares in a row, one above the other", async () => {
+    await openAt(1002);
+    let xDone: () => void = () => undefined;
+    vi.mocked(shareOnX).mockImplementation(async () => {
+      await new Promise<void>((resolve) => {
+        xDone = resolve;
+      });
+      return { shared: { signedOut: true } };
+    });
+    fireEvent.click(button("Copy the link, like and repost on X"));
+    fireEvent.keyDown(window, { key: "ArrowLeft" });
+    await vi.waitFor(() =>
+      expect(document.querySelector(".dbx-lb-media")).toHaveAttribute(
+        "data-post-id",
+        "1001",
+      ),
+    );
+
+    fireEvent.click(button("Copy the link and bookmark on pixiv"));
+    await said("Copied the link, bookmarked on pixiv");
+    xDone();
+    await said("X is signed out");
+
+    // One stack, the first share's toast above the second's, so that neither hides the other.
+    const stacks = document.querySelectorAll(".dbx-toasts");
+    expect(stacks).toHaveLength(1);
+    expect([...(stacks[0]?.children ?? [])].map((toast) => toast.textContent)).toEqual([
+      expect.stringContaining("X is signed out"),
+      expect.stringContaining("bookmarked on pixiv"),
+    ]);
   });
 
   it("copies a source elsewhere, and asks nothing more", async () => {
@@ -284,7 +318,7 @@ describe("the badge of the source's site, and the button's state", () => {
     fireEvent.click(pressed);
 
     await said("Took back the like and the repost on X.");
-    expect(shareOnX).toHaveBeenCalledExactlyOnceWith(X_POST, true);
+    expect(shareOnX).toHaveBeenCalledExactlyOnceWith(X_POST, true, expect.anything());
     expect(writeText).not.toHaveBeenCalled();
     expect(badge()).toHaveAccessibleName(
       "On Twitter: not seen liked or retweeted in this browser",
@@ -305,7 +339,7 @@ describe("the badge of the source's site, and the button's state", () => {
     fireEvent.click(button("Copy the link, like and repost on X"));
 
     await said("Copied the link, liked and reposted on X");
-    expect(shareOnX).toHaveBeenCalledExactlyOnceWith(X_POST, false);
+    expect(shareOnX).toHaveBeenCalledExactlyOnceWith(X_POST, false, expect.anything());
     expect(badge()).toHaveAccessibleName(
       "On Twitter: seen liked and retweeted, just now",
     );

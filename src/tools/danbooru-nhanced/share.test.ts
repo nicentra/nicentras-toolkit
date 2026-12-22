@@ -5,7 +5,7 @@ import { stubDanbooru } from "../../test/danbooru-fetch";
 import { shareOnX } from "../twitter-nhanced/on-x";
 import { shareOnPixiv } from "./pixiv";
 import * as settings from "./settings";
-import { pixivEnd, sharePost } from "./share";
+import { pixivEnd, sharePost, WAITING } from "./share";
 
 vi.mock("../twitter-nhanced/on-x", () => ({ shareOnX: vi.fn() }));
 vi.mock("./pixiv", async (importOriginal) => ({
@@ -21,21 +21,27 @@ const OUTSIDE = "firefox-default";
 beforeEach(() => {
   // Firefox lets the extension into pixiv.
   vi.spyOn(promised.permissions, "contains").mockResolvedValue(true);
-  vi.mocked(shareOnX).mockResolvedValue({
-    shared: {
-      signedOut: false,
-      like: "done",
-      repost: "done",
-      follow: "done",
-      name: "made_up_artist",
-    },
+  // Each share's turn comes at once in the hidden tab.
+  vi.mocked(shareOnX).mockImplementation(async (_, __, turn) => {
+    turn?.begins?.();
+    return {
+      shared: {
+        signedOut: false,
+        like: "done",
+        repost: "done",
+        follow: "done",
+        name: "made_up_artist",
+      },
+    };
   });
-  vi.mocked(shareOnPixiv).mockResolvedValue({
-    bookmark: "done",
-    follow: "done",
-    artist: "Made-up Painter",
+  vi.mocked(shareOnPixiv).mockImplementation(async (_, __, ___, turn) => {
+    turn?.begins?.();
+    return { bookmark: "done", follow: "done", artist: "Made-up Painter" };
   });
 });
+
+/** What a share says of its turn in the hidden tab. */
+const TURN = { waiting: expect.any(Function), begins: expect.any(Function) };
 
 /** Share `post` from a tab of `store`: what came of it, and each step said. */
 async function shared(
@@ -72,7 +78,11 @@ describe("a post's source shared from the preview", () => {
 
     await shared(ON_X);
 
-    expect(shareOnX).toHaveBeenCalledExactlyOnceWith("1870000000000000042", false);
+    expect(shareOnX).toHaveBeenCalledExactlyOnceWith(
+      "1870000000000000042",
+      false,
+      TURN,
+    );
   });
 
   it("shares a post on X through Twitter nHanced, and says each step", async () => {
@@ -86,20 +96,43 @@ describe("a post's source shared from the preview", () => {
       },
       steps: ["Asking Danbooru for the post's source…", "Liking and reposting on X…"],
     });
-    expect(shareOnX).toHaveBeenCalledExactlyOnceWith("1870000000000000001", false);
+    expect(shareOnX).toHaveBeenCalledExactlyOnceWith(
+      "1870000000000000001",
+      false,
+      TURN,
+    );
+  });
+
+  it("says that it waits for the share before it, then what it does once its turn comes", async () => {
+    stubDanbooru();
+    vi.mocked(shareOnX).mockImplementation(async (_, __, turn) => {
+      turn?.waiting?.();
+      turn?.begins?.();
+      return { shared: { signedOut: true } };
+    });
+
+    const { steps } = await shared(ON_X);
+
+    expect(steps).toEqual([
+      "Asking Danbooru for the post's source…",
+      WAITING,
+      "Liking and reposting on X…",
+    ]);
+    expect(WAITING).toBe("Waiting for the share before it…");
   });
 
   it("takes a share on X back", async () => {
     stubDanbooru();
-    vi.mocked(shareOnX).mockResolvedValue({
-      undone: { signedOut: false, like: "done", repost: "done" },
+    vi.mocked(shareOnX).mockImplementation(async (_, __, turn) => {
+      turn?.begins?.();
+      return { undone: { signedOut: false, like: "done", repost: "done" } };
     });
 
     const { end, steps } = await shared(ON_X, { undo: true });
 
     expect(end.shared).toBe(false);
     expect(steps.at(-1)).toBe("Taking the share back on X…");
-    expect(shareOnX).toHaveBeenCalledExactlyOnceWith("1870000000000000001", true);
+    expect(shareOnX).toHaveBeenCalledExactlyOnceWith("1870000000000000001", true, TURN);
   });
 
   it.each([
@@ -131,10 +164,12 @@ describe("a post's source shared from the preview", () => {
 
     const { end, steps } = await shared(ON_PIXIV);
 
-    expect(shareOnPixiv).toHaveBeenCalledExactlyOnceWith(9001, {
-      undo: false,
-      follow: false,
-    });
+    expect(shareOnPixiv).toHaveBeenCalledExactlyOnceWith(
+      9001,
+      { undo: false, follow: false },
+      undefined,
+      TURN,
+    );
     expect(end).toEqual({
       words: "Copied the link, bookmarked on pixiv, and followed Made-up Painter.",
       shared: true,

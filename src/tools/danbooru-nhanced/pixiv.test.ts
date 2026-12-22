@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Browser } from "wxt/browser";
+import { type HiddenJob, inHiddenTab } from "@/background/hidden-tab";
 import { promised } from "../../test/browser";
 import {
   PIXIV_SESSION,
@@ -11,7 +12,16 @@ import {
   standInPixiv,
 } from "../../test/pixiv";
 import { showPage } from "../../test/show-page";
-import { type OnPixiv, onPixiv, type PixivAsk, shareOnPixiv } from "./pixiv";
+import {
+  isWorkPage,
+  type OnPixiv,
+  onPixiv,
+  type PixivAsk,
+  type PixivEnd,
+  shareOnPixiv,
+} from "./pixiv";
+
+vi.mock("@/background/hidden-tab", () => ({ inHiddenTab: vi.fn() }));
 
 const ASK: PixivAsk = {
   id: PIXIV_WORK.id,
@@ -170,26 +180,35 @@ describe("the script in a work's page", () => {
   });
 });
 
-describe("the tab the work is opened in", () => {
+describe("the work's page in the hidden tab", () => {
   const TAB = 901;
   const TIMES = { load: 200, answer: 200, every: 5, step: 50, settle: 60 };
+  const WORK_PAGE = `https://www.pixiv.net/artworks/${PIXIV_WORK.id}`;
 
-  /** The browser's tabs: the work's, which loads as `looks` say, and is closed. */
-  function tabs(looks: Partial<Browser.tabs.Tab>[] = [{ status: "complete" }]) {
-    const create = vi
-      .spyOn(promised.tabs, "create")
-      .mockResolvedValue({ id: TAB } as Browser.tabs.Tab);
+  beforeEach(() => {
+    // The hidden tab, at the work's page: the work runs in it at once.
+    vi.mocked(inHiddenTab).mockImplementation(async (_, work) => ({
+      value: await work(TAB),
+    }));
+  });
+
+  /** How the share asked the hidden tab: its address, and its way in it. */
+  function asked(): { url: string; job: HiddenJob<PixivEnd> } {
+    const [url = "", , job] = vi.mocked(inHiddenTab).mock.calls[0] ?? [];
+    return { url, job: job as HiddenJob<PixivEnd> };
+  }
+
+  /** The tab as Firefox shows it, look by look as the page loads. */
+  function loads(looks: Partial<Browser.tabs.Tab>[] = [{ status: "complete" }]) {
     let looked = 0;
-    vi.spyOn(promised.tabs, "get").mockImplementation(
+    return vi.spyOn(promised.tabs, "get").mockImplementation(
       async () =>
         ({
           id: TAB,
-          url: `https://www.pixiv.net/artworks/${PIXIV_WORK.id}`,
+          url: WORK_PAGE,
           ...looks[Math.min(looked++, looks.length - 1)],
         }) as Browser.tabs.Tab,
     );
-    const remove = vi.spyOn(promised.tabs, "remove").mockResolvedValue(undefined);
-    return { create, remove };
   }
 
   const script = (run: () => Promise<OnPixiv>) =>
@@ -202,18 +221,17 @@ describe("the tab the work is opened in", () => {
           >,
       );
 
-  it("is opened in the background, outside containers, at the work, and closed", async () => {
-    const { create, remove } = tabs();
+  it("is opened at the work, and the script is run there once it has loaded", async () => {
+    loads([{ status: "loading" }, { status: "loading" }, { status: "complete" }]);
     const ran = script(async () => ({ bookmark: "done", follow: "done", artist: "A" }));
+    const turn = { waiting: vi.fn(), begins: vi.fn() };
 
     expect(
-      await shareOnPixiv(PIXIV_WORK.id, { undo: false, follow: true }, TIMES),
+      await shareOnPixiv(PIXIV_WORK.id, { undo: false, follow: true }, TIMES, turn),
     ).toEqual({ bookmark: "done", follow: "done", artist: "A" });
-    expect(create).toHaveBeenCalledExactlyOnceWith({
-      url: `https://www.pixiv.net/artworks/${PIXIV_WORK.id}`,
-      active: false,
-      cookieStoreId: "firefox-default",
-    });
+    const { url, job } = asked();
+    expect(url).toBe(WORK_PAGE);
+    expect(job).toMatchObject({ ...turn, come: TIMES.load });
     expect(ran).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({
         target: { tabId: TAB },
@@ -223,28 +241,61 @@ describe("the tab the work is opened in", () => {
         ],
       }),
     );
-    expect(remove).toHaveBeenCalledExactlyOnceWith(TAB);
   });
 
-  it("waits for the work's page, past the blank page a new tab is at first", async () => {
-    const { remove } = tabs([
-      { status: "complete", url: undefined },
-      { status: "complete", url: "about:blank" },
-      { status: "loading", url: undefined },
-      { status: "complete" },
-    ]);
-    const ran = script(async () => ({ bookmark: "done", follow: "off", artist: "A" }));
+  it("takes the work's page, in pixiv's English too, and no other page", async () => {
+    loads();
+    script(async () => ({ bookmark: "done", follow: "off", artist: "A" }));
+    await shareOnPixiv(PIXIV_WORK.id, { undo: false, follow: false }, TIMES);
+    const { arrived } = asked().job;
+
+    expect(arrived(WORK_PAGE)).toBe(true);
+    expect(arrived(`https://www.pixiv.net/en/artworks/${PIXIV_WORK.id}`)).toBe(true);
+    expect(arrived("https://www.pixiv.net/artworks/9002")).toBe(false);
+    expect(arrived(`https://www.pixiv.net/artworks/${PIXIV_WORK.id}0`)).toBe(false);
+    expect(arrived("https://accounts.pixiv.net/login")).toBe(false);
+    expect(arrived(`https://pixiv.net.example/artworks/${PIXIV_WORK.id}`)).toBe(false);
+    expect(isWorkPage("not an address", PIXIV_WORK.id)).toBe(false);
+  });
+
+  it("stays on the page a moment once the page's Follow button was clicked, and no longer otherwise", async () => {
+    loads();
+    script(async () => ({ bookmark: "done", follow: "done", artist: "A" }));
+    await shareOnPixiv(PIXIV_WORK.id, { undo: false, follow: true }, TIMES);
+    const { settle } = asked().job;
+
+    expect(settle?.({ bookmark: "done", follow: "done", artist: "A" })).toBe(
+      TIMES.settle,
+    );
+    expect(settle?.({ bookmark: "done", follow: "already", artist: "A" })).toBe(0);
+    expect(settle?.({ bookmark: "done", follow: "off", artist: "A" })).toBe(0);
+    expect(settle?.({ slow: true })).toBe(0);
+  });
+
+  it("says the next job cannot count on a page that did not load, or whose script did not answer", async () => {
+    loads();
+    script(async () => ({ bookmark: "done", follow: "done", artist: "A" }));
+    await shareOnPixiv(PIXIV_WORK.id, { undo: false, follow: true }, TIMES);
+    const { keeps } = asked().job;
+
+    expect(keeps?.({ slow: true })).toBe(false);
+    expect(keeps?.({ unread: true })).toBe(true);
+    expect(keeps?.({ elsewhere: true })).toBe(true);
+    expect(keeps?.({ bookmark: "done", follow: "done", artist: "A" })).toBe(true);
+  });
+
+  it("is given up, and nothing is run, where the tab did not begin to load the work's page", async () => {
+    vi.mocked(inHiddenTab).mockResolvedValue({ notThere: true });
+    const ran = script(async () => ({ signedOut: true }));
 
     expect(
-      await shareOnPixiv(PIXIV_WORK.id, { undo: false, follow: false }, TIMES),
-    ).toEqual({ bookmark: "done", follow: "off", artist: "A" });
-    expect(ran).toHaveBeenCalledOnce();
-    expect(remove).toHaveBeenCalledExactlyOnceWith(TAB);
+      await shareOnPixiv(PIXIV_WORK.id, { undo: false, follow: true }, TIMES),
+    ).toEqual({ slow: true });
+    expect(ran).not.toHaveBeenCalled();
   });
 
-  it("is closed, and nothing is run, where it loaded a page whose address is not shown", async () => {
-    const { remove } = tabs([
-      { status: "complete", url: undefined },
+  it("runs nothing where the page loaded at an address it is not shown", async () => {
+    loads([
       { status: "loading", url: undefined },
       { status: "complete", url: undefined },
     ]);
@@ -252,84 +303,57 @@ describe("the tab the work is opened in", () => {
 
     expect(
       await shareOnPixiv(PIXIV_WORK.id, { undo: false, follow: true }, TIMES),
-    ).toEqual({
-      elsewhere: true,
-    });
+    ).toEqual({ elsewhere: true });
     expect(ran).not.toHaveBeenCalled();
-    expect(remove).toHaveBeenCalledExactlyOnceWith(TAB);
   });
 
-  it("stays open a moment once the page's Follow button was clicked, and no longer otherwise", async () => {
-    const { remove } = tabs();
-    const answers: OnPixiv[] = [
-      { bookmark: "done", follow: "done", artist: "A" },
-      { bookmark: "done", follow: "already", artist: "A" },
-    ];
-    let answered = 0;
-    script(async () => {
-      answered = Date.now();
-      return answers.shift() ?? { gone: true };
-    });
+  it("runs nothing where pixiv led to another site", async () => {
+    loads([{ status: "complete", url: "https://accounts.pixiv.net/login" }]);
+    const ran = script(async () => ({ signedOut: true }));
 
-    await shareOnPixiv(PIXIV_WORK.id, { undo: false, follow: true }, TIMES);
-    const followed = Date.now() - answered;
-    await shareOnPixiv(PIXIV_WORK.id, { undo: false, follow: true }, TIMES);
-    const notFollowed = Date.now() - answered;
-
-    expect(followed).toBeGreaterThanOrEqual(TIMES.settle - 5);
-    expect(notFollowed).toBeLessThan(TIMES.settle - 5);
-    expect(remove).toHaveBeenCalledTimes(2);
+    expect(
+      await shareOnPixiv(PIXIV_WORK.id, { undo: false, follow: true }, TIMES),
+    ).toEqual({ elsewhere: true });
+    expect(ran).not.toHaveBeenCalled();
   });
 
-  it("is closed where the script fails", async () => {
-    const { remove } = tabs();
+  it("runs nothing where the page does not load in time", async () => {
+    loads([{ status: "loading" }]);
+    const ran = script(async () => ({ signedOut: true }));
+
+    expect(
+      await shareOnPixiv(PIXIV_WORK.id, { undo: false, follow: true }, TIMES),
+    ).toEqual({ slow: true });
+    expect(ran).not.toHaveBeenCalled();
+  });
+
+  it("runs nothing where the owner closed the tab", async () => {
+    vi.spyOn(promised.tabs, "get").mockRejectedValue(
+      new Error(`Invalid tab ID: ${TAB}`),
+    );
+    const ran = script(async () => ({ signedOut: true }));
+
+    expect(
+      await shareOnPixiv(PIXIV_WORK.id, { undo: false, follow: true }, TIMES),
+    ).toEqual({ slow: true });
+    expect(ran).not.toHaveBeenCalled();
+  });
+
+  it("says the page could not be read where the script fails", async () => {
+    loads();
     script(() => Promise.reject(new Error("No script runs in an error page.")));
 
     expect(
       await shareOnPixiv(PIXIV_WORK.id, { undo: true, follow: true }, TIMES),
-    ).toEqual({
-      unread: true,
-    });
-    expect(remove).toHaveBeenCalledExactlyOnceWith(TAB);
+    ).toEqual({ unread: true });
   });
 
-  it("is closed where the page does not load in time, and nothing is run", async () => {
-    const { remove } = tabs([{ status: "loading" }]);
-    const ran = script(async () => ({ signedOut: true }));
-
-    expect(
-      await shareOnPixiv(PIXIV_WORK.id, { undo: false, follow: true }, TIMES),
-    ).toEqual({
-      slow: true,
-    });
-    expect(ran).not.toHaveBeenCalled();
-    expect(remove).toHaveBeenCalledExactlyOnceWith(TAB);
-  });
-
-  it("is closed where the script does not answer in time", async () => {
-    const { remove } = tabs();
+  it("is given up where the script does not answer in time", async () => {
+    loads();
     script(() => new Promise(() => undefined));
 
     expect(
       await shareOnPixiv(PIXIV_WORK.id, { undo: false, follow: true }, TIMES),
-    ).toEqual({
-      slow: true,
-    });
-    expect(remove).toHaveBeenCalledExactlyOnceWith(TAB);
-  });
-
-  it("is closed, and nothing is run, where pixiv led to another site", async () => {
-    const { remove } = tabs([
-      { status: "complete", url: "https://accounts.pixiv.net/login" },
-    ]);
-    const ran = script(async () => ({ signedOut: true }));
-
-    expect(
-      await shareOnPixiv(PIXIV_WORK.id, { undo: false, follow: true }, TIMES),
-    ).toEqual({
-      elsewhere: true,
-    });
-    expect(ran).not.toHaveBeenCalled();
-    expect(remove).toHaveBeenCalledExactlyOnceWith(TAB);
+    ).toEqual({ slow: true });
   });
 });
