@@ -1,11 +1,11 @@
 // EH nHanced's states: its page of the options page with lists, scores
-// and Transmission's settings, and on the stand-in E-Hentai the query
+// and Transmission's settings, as it is and with its lists searched, and on the stand-in E-Hentai the query
 // builder, the artists the site's API suggests, and a gallery's torrents with
 // a line of each kind: a step under way, an end, and what stood in the way.
 import { By } from "selenium-webdriver";
 import { GALLERY } from "../../src/test/e-hentai.ts";
 import { EHENTAI, TRACKER_COOKIE } from "../../tests/e2e/e-hentai.ts";
-import { inExtension } from "../../tests/e2e/pages.ts";
+import { inExtension, type } from "../../tests/e2e/pages.ts";
 import type { Scene, State } from "./scene.ts";
 
 const tool = "eh-nhanced";
@@ -109,21 +109,38 @@ async function torrents(
   }
 }
 
+/** The tool's page of the options page, with the lists and Transmission's settings kept. */
+async function optionsPage(scene: Scene): Promise<void> {
+  await scene.driver.get(scene.page("options.html#eh-nhanced"));
+  await scene.keep({
+    ...KEPT,
+    ...transmissionAt("http://127.0.0.1:9091/transmission/rpc"),
+  });
+  await scene.driver.navigate().refresh();
+  await scene.waitFor(
+    By.xpath("//h3[normalize-space()='Content (7)']"),
+    "The list of content tags",
+  );
+}
+
 export const EH_NHANCED_STATES: State[] = [
+  { tool, name: "page", page: "options", reach: optionsPage },
   {
     tool,
-    name: "page",
+    name: "search",
     page: "options",
     reach: async (scene) => {
-      await scene.driver.get(scene.page("options.html#eh-nhanced"));
-      await scene.keep({
-        ...KEPT,
-        ...transmissionAt("http://127.0.0.1:9091/transmission/rpc"),
-      });
-      await scene.driver.navigate().refresh();
-      await scene.waitFor(
-        By.xpath("//h3[normalize-space()='Content (7)']"),
-        "The list of content tags",
+      await optionsPage(scene);
+      await type(
+        scene.driver,
+        scene.driver.findElement(By.css("input[aria-label='Filter the settings']")),
+        "glass",
+      );
+      await scene.waitUntil(
+        async () =>
+          (await scene.driver.findElements(By.xpath("//h3[not(ancestor::*[@hidden])]")))
+            .length === 1,
+        "The content tags found, and nothing else",
       );
     },
   },

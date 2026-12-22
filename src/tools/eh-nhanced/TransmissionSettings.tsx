@@ -3,8 +3,8 @@ import { type KeyboardEvent, useEffect, useId, useState } from "react";
 import { browser } from "wxt/browser";
 import { Button } from "@/ui/button";
 import { FieldReason } from "@/ui/field-reason";
+import { FoundSettingsRow } from "@/ui/found-rows";
 import { Input } from "@/ui/input";
-import { SettingsRow } from "@/ui/section-card";
 import { Problem, Standing, type Tone } from "@/ui/standing";
 import { ToolGroup } from "@/ui/tool-group";
 import { tw } from "@/ui/utils";
@@ -139,6 +139,7 @@ export function TransmissionSettings({ say }: { say: Say }) {
       id="transmission"
       title="Transmission"
       blurb="Where the ⤓ button beside each torrent of a gallery's torrents page sends it: the torrent is added there, and renamed to the gallery's title."
+      saying={tested?.tone === "danger"}
     >
       {reach.granted === false && (
         <div className="space-y-3 px-5 py-4">
@@ -151,7 +152,7 @@ export function TransmissionSettings({ say }: { say: Say }) {
           </Button>
         </div>
       )}
-      <SettingsRow
+      <FoundSettingsRow
         labelId={`${ids}-url-label`}
         htmlFor={`${ids}-url`}
         label="RPC address"
@@ -171,8 +172,8 @@ export function TransmissionSettings({ say }: { say: Say }) {
         <FieldReason id={`${ids}-url-reason`} size="sm">
           {refusal}
         </FieldReason>
-      </SettingsRow>
-      <SettingsRow
+      </FoundSettingsRow>
+      <FoundSettingsRow
         labelId={`${ids}-username-label`}
         htmlFor={`${ids}-username`}
         label="User name"
@@ -184,8 +185,8 @@ export function TransmissionSettings({ say }: { say: Say }) {
           spellCheck={false}
           autoComplete="off"
         />
-      </SettingsRow>
-      <SettingsRow
+      </FoundSettingsRow>
+      <FoundSettingsRow
         labelId={`${ids}-password-label`}
         htmlFor={`${ids}-password`}
         label="Password"
@@ -198,8 +199,8 @@ export function TransmissionSettings({ say }: { say: Say }) {
           autoComplete="new-password"
           placeholder="Only if authentication is enabled"
         />
-      </SettingsRow>
-      <SettingsRow
+      </FoundSettingsRow>
+      <FoundSettingsRow
         labelId={`${ids}-dir-label`}
         htmlFor={`${ids}-downloadDir`}
         label="Download folder"
@@ -213,7 +214,7 @@ export function TransmissionSettings({ say }: { say: Say }) {
           autoComplete="off"
           className={MONO}
         />
-      </SettingsRow>
+      </FoundSettingsRow>
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-4">
         <div aria-live="polite" className="min-w-0 flex-1">
           {testing && <Standing tone="busy">Connecting…</Standing>}

@@ -4,8 +4,8 @@ import { Button } from "@/ui/button";
 import { ChoiceSelect } from "@/ui/choice-select";
 import { FieldReason } from "@/ui/field-reason";
 import { FilePick } from "@/ui/file-pick";
+import { FoundSettingsRow } from "@/ui/found-rows";
 import { Label } from "@/ui/label";
-import { SettingsRow } from "@/ui/section-card";
 import { Standing } from "@/ui/standing";
 import { Textarea } from "@/ui/textarea";
 import { ToolGroup } from "@/ui/tool-group";
@@ -58,7 +58,7 @@ export function ScriptImport({
       title="From the user script"
       blurb="What the EH nHanced user script kept, brought over once: its lists, the scores, its options and its Transmission settings. Turn the script off in Tampermonkey then, or the search page gets both."
     >
-      <SettingsRow
+      <FoundSettingsRow
         labelId={`${ids}-label`}
         htmlFor={`${ids}-values`}
         label="Tampermonkey's values"
@@ -103,7 +103,7 @@ export function ScriptImport({
             )}
           </FilePick>
         </div>
-      </SettingsRow>
+      </FoundSettingsRow>
       {found && (
         <ImportFound
           found={found}
@@ -119,7 +119,7 @@ export function ScriptImport({
           onCancel={() => setFound(null)}
         />
       )}
-      <SettingsRow
+      <FoundSettingsRow
         labelId={`${ids}-export-label`}
         label="The script's file"
         help="The lists, the scores, the options and the Transmission settings but the password, in the file the user script's Export writes and its Import reads."
@@ -128,7 +128,7 @@ export function ScriptImport({
           <Download />
           Export
         </Button>
-      </SettingsRow>
+      </FoundSettingsRow>
     </ToolGroup>
   );
 }

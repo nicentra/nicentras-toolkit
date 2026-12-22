@@ -6,6 +6,7 @@ import {
   useArranging,
   useHandleHelp,
 } from "@/ui/arrange";
+import { Found } from "@/ui/search";
 import { ToolGroup } from "@/ui/tool-group";
 import { cn } from "@/ui/utils";
 import { movedTo } from "./arranged";
@@ -17,6 +18,9 @@ const labelOf = (id: ToolbarId) => known(id)?.label ?? id;
 /**
  * The filter bar's controls, in the order the bar shows them, each with its
  * handle and its switch: arranged as the app arranges its Dashboard's cards.
+ * The page's search finds them as one, by what each is called and says: the
+ * order is the whole bar's, and a part of it would be moved among the others
+ * unseen.
  */
 export function BarControls({
   items,
@@ -34,6 +38,10 @@ export function BarControls({
     onMove: (id, to) => onChange(movedTo(items, ids.indexOf(id), to)),
   });
   const handle = useHandleHelp();
+  const words = items.flatMap(({ id }) => {
+    const item = known(id);
+    return [labelOf(id), item && "hint" in item ? item.hint : undefined];
+  });
 
   return (
     <ToolGroup
@@ -41,7 +49,7 @@ export function BarControls({
       title="Filter bar"
       blurb="The controls under Danbooru's search, in their order, and which of them it shows. Drag one by its handle, or move it with the arrow keys."
     >
-      <div>
+      <Found words={words}>
         <ul
           aria-label="The filter bar's controls"
           className="divide-y divide-line-soft"
@@ -93,7 +101,7 @@ export function BarControls({
         {handle.help}
         <LandingLine at={arranging.line} />
         <ArrangeSaid said={arranging.said} />
-      </div>
+      </Found>
     </ToolGroup>
   );
 }

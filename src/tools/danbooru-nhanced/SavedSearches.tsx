@@ -21,8 +21,9 @@ import { ConfirmDialog } from "@/ui/confirm-dialog";
 import { RemoveButton } from "@/ui/controls";
 import { FieldReason } from "@/ui/field-reason";
 import { FilePick } from "@/ui/file-pick";
+import { FoundSettingsRow } from "@/ui/found-rows";
 import { Input } from "@/ui/input";
-import { SettingsRow } from "@/ui/section-card";
+import { DIVIDED_SHOWN, Found, useFound } from "@/ui/search";
 import { Tip } from "@/ui/tip";
 import { ToolGroup } from "@/ui/tool-group";
 import { cn } from "@/ui/utils";
@@ -55,7 +56,8 @@ const NEW_SEARCH = "New saved search";
  * The saved searches, in the order of the bar's menu: each renamed and
  * edited where it stands, copied right below itself, deleted after a
  * question, and moved by its handle; and a new one added at the end. Below
- * them, the user script's own file of them, imported and exported.
+ * them, the user script's own file of them, imported and exported. The
+ * page's search finds a search by its name and its query.
  */
 export function SavedSearches({
   searches,
@@ -185,9 +187,9 @@ export function SavedSearches({
       title="Saved searches"
       blurb="Those of the filter bar's menu, in its order. A name is given once; a search without one is called by its query."
     >
-      <div>
+      <Found words={[]}>
         {shown.length ? (
-          <ul aria-label="Saved searches" className="divide-y divide-line-soft">
+          <ul aria-label="Saved searches" className={DIVIDED_SHOWN}>
             {shown.map((row, at) => (
               <SearchRow
                 key={row.key}
@@ -241,9 +243,9 @@ export function SavedSearches({
             Add a saved search
           </Button>
         </div>
-      </div>
+      </Found>
 
-      <SettingsRow
+      <FoundSettingsRow
         labelId={`${ids}-file-label`}
         label="The user script's file"
         help="The saved searches as the user script exported them: a list of names and queries."
@@ -276,7 +278,7 @@ export function SavedSearches({
             Export
           </Button>
         </div>
-      </SettingsRow>
+      </FoundSettingsRow>
       {file && (
         <ImportFound
           said={`${file.searches.length} saved ${file.searches.length === 1 ? "search" : "searches"} in ${file.name}`}
@@ -333,6 +335,10 @@ type RowIs =
  *
  * A row just added is kept the same way once its query is given, and goes
  * again where it is left without one, or on Escape: nothing of it is kept.
+ *
+ * While something is typed into the page's search, it has no handle: the
+ * order is the whole list's, of which the search shows a part, and it would
+ * be moved among searches that are hidden.
  */
 function SearchRow({
   row,
@@ -354,6 +360,12 @@ function SearchRow({
   const [name, setName] = useState(search.name);
   const [query, setQuery] = useState(search.query);
   const [refusal, setRefusal] = useState<string | null>(null);
+  const { searching, shown: found } = useFound({
+    said: is.fresh ? [] : [search.name, search.query],
+    saying: refusal !== null,
+    // The row just added and the copy just made, which the owner types into next.
+    added: is.fresh || is.copy,
+  });
   // What is kept, changed here or elsewhere, is what the fields show.
   const [was, setWas] = useState(search);
   if (was.name !== search.name || was.query !== search.query) {
@@ -424,14 +436,16 @@ function SearchRow({
       ref={is.fresh ? undefined : arranging.itemRef(key)}
       style={arranging.itemStyle(key)}
       aria-label={shown}
+      hidden={!found}
       onBlur={left}
       className={cn(
         "relative grid grid-cols-[auto_minmax(0,1fr)_minmax(0,2fr)_auto] items-center gap-x-2 gap-y-1.5 px-5 py-2.5",
         arranging.lifted === key && "rounded-xl bg-popover shadow-float-lg",
       )}
     >
-      {is.fresh ? (
-        // Not kept, it is not moved yet: room for the handle it gets then.
+      {is.fresh || searching ? (
+        // Not kept, it is not moved yet, nor while the search shows a part of
+        // the list: room for the handle it has then.
         <span aria-hidden className="size-6" />
       ) : (
         <ArrangeHandle

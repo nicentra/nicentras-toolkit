@@ -4,7 +4,9 @@ import { browser } from "wxt/browser";
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { FieldReason } from "@/ui/field-reason";
+import { FoundSettingsRow } from "@/ui/found-rows";
 import { Input } from "@/ui/input";
+import { DIVIDED_SHOWN, Found } from "@/ui/search";
 import { SettingsRow } from "@/ui/section-card";
 import {
   Select,
@@ -273,8 +275,11 @@ export function MediaToolkitOptions() {
   return (
     <ToolSection tool={MEDIA_TOOLKIT} ready={sites !== null}>
       <form onSubmit={connect}>
-        <ToolGroup id="connection">
-          <SettingsRow
+        <ToolGroup
+          id="connection"
+          saying={standing.tone === "danger" || standing.tone === "warn"}
+        >
+          <FoundSettingsRow
             labelId={`${ids}-address-label`}
             htmlFor={`${ids}-address`}
             label="Address of the app"
@@ -287,8 +292,8 @@ export function MediaToolkitOptions() {
               spellCheck={false}
               className={MONO}
             />
-          </SettingsRow>
-          <SettingsRow
+          </FoundSettingsRow>
+          <FoundSettingsRow
             labelId={`${ids}-token-label`}
             htmlFor={`${ids}-token`}
             label="Token"
@@ -301,7 +306,7 @@ export function MediaToolkitOptions() {
               autoComplete="off"
               className={MONO}
             />
-          </SettingsRow>
+          </FoundSettingsRow>
           <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-4">
             <Standing as="output" tone={standing.tone} className="min-w-0 flex-1">
               {standing.words}
@@ -349,7 +354,7 @@ export function MediaToolkitOptions() {
       )}
       {sites?.kind === "done" && (
         <ToolGroup id="another-site">
-          <SettingsRow
+          <FoundSettingsRow
             labelId={`${ids}-another-label`}
             htmlFor={`${ids}-another`}
             label="Another site"
@@ -374,7 +379,7 @@ export function MediaToolkitOptions() {
             <FieldReason id={`${ids}-another-reason`} size="sm">
               {typedNote}
             </FieldReason>
-          </SettingsRow>
+          </FoundSettingsRow>
         </ToolGroup>
       )}
 
@@ -417,14 +422,15 @@ function SiteList({
 }) {
   const ids = useId();
   return (
-    <ul className="divide-y divide-line-soft">
+    <ul className={DIVIDED_SHOWN}>
       {sites.map((site) => {
         const busy = checking.includes(site.site);
         const answer = answers[site.site];
         const note = notes[site.site];
         const lacks = lackingWords(site, missed[site.site]);
         return (
-          <li key={site.site}>
+          // The page's search finds a site by its name.
+          <Found as="li" key={site.site} words={[site.site]}>
             {/* A row named by its site, which has several controls. */}
             <SettingsRow
               labelId={`${ids}-${site.site}`}
@@ -495,7 +501,7 @@ function SiteList({
                 Send
               </Button>
             </SettingsRow>
-          </li>
+          </Found>
         );
       })}
     </ul>

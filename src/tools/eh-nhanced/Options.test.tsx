@@ -148,17 +148,39 @@ describe("the lists", () => {
     );
   });
 
-  it("are filtered all at once by what is typed", async () => {
+  it("are filtered all at once by the page's search, as by the script's filter", async () => {
     await shown();
 
-    fireEvent.change(screen.getByRole("textbox", { name: "Filter all lists" }), {
+    fireEvent.change(screen.getByRole("textbox", { name: "Filter the settings" }), {
       target: { value: "GLASS" },
     });
 
     expect(entries("Content")).toEqual(["m:glasses1, searched 1 time"]);
+    expect(group("content")).toBeVisible();
+    expect(
+      screen
+        .getAllByRole("heading", { level: 3 })
+        .map((heading) => heading.textContent),
+    ).toEqual(["Content (3)"]);
     expect(screen.queryByRole("list", { name: "Artists" })).not.toBeInTheDocument();
-    expect(screen.getAllByText("No matches.")).toHaveLength(2);
-    expect(screen.getByText("Empty.")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("textbox", { name: "Filter all lists" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("show an entry added while the page's search holds something", async () => {
+    await shown();
+    fireEvent.change(screen.getByRole("textbox", { name: "Filter the settings" }), {
+      target: { value: "glass" },
+    });
+    const field = within(group("content")).getByRole("textbox");
+
+    fireEvent.change(field, { target: { value: "x:incest" } });
+    fireEvent.keyDown(field, { key: "Enter" });
+
+    await vi.waitFor(() =>
+      expect(entries("Content")).toEqual(["m:glasses1, searched 1 time", "x:incest"]),
+    );
   });
 
   it("reset the scores of one list after a question, and leave the others'", async () => {
