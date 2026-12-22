@@ -46,6 +46,12 @@ beforeEach(async () => {
   await settings.address.setValue(ADDRESS);
 });
 
+/** Type into the page's search. */
+const filter = (typed: string) =>
+  fireEvent.change(screen.getByRole("textbox", { name: "Filter the settings" }), {
+    target: { value: typed },
+  });
+
 it("asks leave to read a wanted site from the click itself, before anything is awaited", async () => {
   await settings.token.setValue("the token of the test");
   const sendMessage = background([onlyfans]);
@@ -102,6 +108,57 @@ it("says under the field why what was typed is no site, and sends nothing", asyn
   expect(sendMessage).not.toHaveBeenCalledWith(
     expect.objectContaining({ ask: "send" }),
   );
+});
+
+describe("The page's search", () => {
+  beforeEach(async () => {
+    await settings.token.setValue("the token of the test");
+  });
+
+  it("finds a site by its name, in the group it is in", async () => {
+    background([
+      onlyfans,
+      { ...onlyfans, site: "patreon.com" },
+      { ...onlyfans, site: "pixiv.net", wanted: false },
+    ]);
+    render(<MediaToolkitOptions />);
+    await screen.findByText("onlyfans.com");
+
+    filter("PATREON");
+
+    expect(screen.getByRole("group", { name: "patreon.com" })).toBeVisible();
+    expect(screen.queryByRole("group", { name: "onlyfans.com" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "pixiv.net" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Send sessions" })).toBeVisible();
+    expect(screen.queryByRole("group", { name: "Address of the app" })).toBeNull();
+    expect(
+      screen.queryByRole("heading", { name: "Other sites the app can use" }),
+    ).toBeNull();
+
+    filter("pixiv");
+
+    expect(screen.getByRole("group", { name: "pixiv.net" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Send sessions" })).toBeNull();
+  });
+
+  it("says that the app does not answer whatever is typed, and that nothing holds it", async () => {
+    vi.spyOn(promised.runtime, "sendMessage").mockImplementation(async (message) => {
+      const { ask } = message as { ask: string };
+      if (ask === "status")
+        return { address: ADDRESS, kind: "problem", problem: { kind: "unreachable" } };
+      return null;
+    });
+    render(<MediaToolkitOptions />);
+    const status = await screen.findByRole("status");
+    await vi.waitFor(() => expect(status).toHaveTextContent("Nothing answers at"));
+
+    filter("patreon");
+
+    expect(status).toBeVisible();
+    expect(screen.getByRole("button", { name: "Connect" })).toBeVisible();
+    expect(screen.queryByRole("group", { name: "Token" })).toBeNull();
+    expect(screen.getByText("Nothing on this page holds “patreon”.")).toBeVisible();
+  });
 });
 
 describe("Check", () => {
