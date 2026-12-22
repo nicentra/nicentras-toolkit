@@ -27,13 +27,22 @@ My user script "Danbooru nHanced", brought over in parts. This part is what it d
 - **Saved searches**: the menu filters them as you type and marks the one you are on. "Save current…" saves the search under a name; "Manage…" opens the tool's settings.
 - **+ and −** beside the sidebar's tags search with the tag added or left out; a shift-click only edits the search.
 - **The gear** at the top right of the page opens the tool's settings, in the tab where the options page is open already, if it is.
-- **The preview**: rest the pointer on a thumbnail (a second, by default) and the post is shown over the page; or choose "Gallery" in the sidebar's Mode and click one. ← and → go from post to post, and on to the next or the previous page at the end of one; Esc or ↓ closes it, T shows the tags, Enter opens the post, F favourites it, W and S vote, M turns a video's sound on or off and Space plays or pauses it. Its source has a button that copies the link. The two toggles in the filter bar turn the hover and the sound on and off.
+- **The preview**: rest the pointer on a thumbnail (a second, by default) and the post is shown over the page; or choose "Gallery" in the sidebar's Mode and click one. ← and → go from post to post, and on to the next or the previous page at the end of one; Esc or ↓ closes it, T shows the tags, Enter opens the post, F favourites it, W and S vote, M turns a video's sound on or off and Space plays or pauses it. Its source has a button that copies the link, and the share button beside it (below). The two toggles in the filter bar turn the hover and the sound on and off.
 
-Its settings are on the tool's page of the extension's options page, and a change there shows in an open Danbooru tab at once: which controls the filter bar shows and in which order, the tags' buttons on or off, the preview's and its videos' settings, and the saved searches, added, renamed, edited, duplicated, deleted, put in order, and exported or imported as the script's file of saved searches.
+- **The share button** in the preview, beside the source's copy button. Where the source is a post on X, one click copies its link (at the address Twitter nHanced's settings say) and has Twitter nHanced like it, repost it and follow its poster on X, in a tab the extension opens in the background and closes again. Where it is a work on pixiv, one click copies the work's link, bookmarks it and follows its artist there, the same way. Elsewhere it copies the source, and that is all. A note above the preview's bar says each step and what came of it. A second click, on the button shown pressed, takes the like and the repost, or the bookmark, back; a follow stays. It works from tabs outside containers and private windows, as it acts as the accounts signed in to X and pixiv there.
 
-Firefox asks for leave to run on danbooru.donmai.us when it installs the extension, or the update that brings this tool. Where that leave is taken back (in `about:addons`), the tool's page says so, and asks for it again from a button.
+Its settings are on the tool's page of the extension's options page, and a change there shows in an open Danbooru tab at once: which controls the filter bar shows and in which order, the tags' buttons on or off, the preview's and its videos' settings (whether a share on pixiv follows the artist among them; a share on X goes by Twitter nHanced's settings), and the saved searches, added, renamed, edited, duplicated, deleted, put in order, and exported or imported as the script's file of saved searches.
 
-The extension sends nothing of Danbooru anywhere. The preview asks Danbooru itself, as its own page does, with your session there: for the posts, your favourites and votes of them, and the favourite or the vote you give.
+Firefox asks for leave to run on danbooru.donmai.us when it installs the extension, or the update that brings this tool, and for leave to run on www.pixiv.net at the update that brings the share button. Where the leave for Danbooru is taken back (in `about:addons`), the tool's page says so, and asks for it again from a button; where the one for pixiv is, a share on pixiv says so and does nothing there.
+
+The preview asks Danbooru itself, as its own page does, with your session there: for the posts, your favourites and votes of them, and the favourite or the vote you give. The share button sends a post's or a work's number to X or pixiv, as the address of the page it opens there; the like, the repost, the bookmark and the follow are those sites' own, made in their own pages.
+
+The share button is built and tested against stand-ins of Danbooru, X and pixiv. On the real sites, signed in to X and pixiv outside containers, these are still to be tried from Danbooru's preview:
+
+1. A post whose source is a post on X: one click, then the note's words, the like, the repost and the follow on X, the link pasted somewhere, and no tab left open. Then a second click: the like and the repost are gone, the follow stays.
+2. A post whose source is on pixiv: one click, then the bookmark and the follow on pixiv, and the work's link pasted. Then a second click: the bookmark is gone. Once more on a work of an artist you follow: the note says so, and nothing is unfollowed. Once with "Follow the artist on pixiv when sharing" off.
+3. A post whose source is elsewhere (a picture of `pbs.twimg.com`, another site): the source is copied, and nothing else happens.
+4. The same from a Danbooru tab in a container: the link is copied, and the note says that sharing works from tabs outside containers.
 
 ### Bringing over what the user script kept
 
@@ -97,6 +106,8 @@ It is built and tested against a stand-in of X, made after X's page as it was se
 3. The three addresses of the link, each pasted into Discord: x.com, fixupx.com and fixvx.com.
 4. A post in the timeline, and one that quotes another: the link is the post's own.
 
+Danbooru nHanced's share button has Twitter nHanced share a post on X too, by its settings: see "Danbooru nHanced".
+
 ## Set-up
 
 A machine needs [pnpm](https://pnpm.io) and Firefox. The install downloads the Node that `package.json` names.
@@ -134,7 +145,7 @@ Every command is a script in `package.json`, run as `pnpm run <script>`.
 
 ## Pictures of the pages
 
-`pnpm run shots` builds the extension and takes pictures of its pages in the states worth looking at before a change to how they look is merged: Media Toolkit's popup and page of the options page (not connected, connected, a sending under way and what came of one, the kept answers, a check under way, a sending that did not finish), Danbooru nHanced's page as it is, with some of its groups folded and searched (rows found, saved searches found in a folded group, nothing found), EH nHanced's page as it is and with its lists searched, Twitter nHanced's page, the options page's sidebar open over a narrow window and folded in a wide one, and the tools' parts on the sites' pages. It brings each state about in a Firefox of its own against the browser tests' stand-ins, and writes the pictures into `.output/shots`, one file for each state and width. `pnpm run shots -- preview` takes only the states a word names (a tool, a state, a page, or a pattern of their ids such as `'*.preview*'`); `pnpm run shots -- --list` lists them. It asserts nothing, and is no part of `pnpm run test:all`.
+`pnpm run shots` builds the extension and takes pictures of its pages in the states worth looking at before a change to how they look is merged: Media Toolkit's popup and page of the options page (not connected, connected, a sending under way and what came of one, the kept answers, a check under way, a sending that did not finish), Danbooru nHanced's page as it is, with some of its groups folded and searched (rows found, saved searches found in a folded group, nothing found), EH nHanced's page as it is and with its lists searched, Twitter nHanced's page, the options page's sidebar open over a narrow window and folded in a wide one, and the tools' parts on the sites' pages, Danbooru's preview with a source shared among them. It brings each state about in a Firefox of its own against the browser tests' stand-ins, and writes the pictures into `.output/shots`, one file for each state and width. `pnpm run shots -- preview` takes only the states a word names (a tool, a state, a page, or a pattern of their ids such as `'*.preview*'`); `pnpm run shots -- --list` lists them. It asserts nothing, and is no part of `pnpm run test:all`.
 
 ## web-ext's lint
 
