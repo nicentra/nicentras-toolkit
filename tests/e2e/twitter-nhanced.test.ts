@@ -22,7 +22,7 @@ afterAll(async () => {
 
 const POST = X_POSTS.fresh;
 
-it("shares a post on X in one click, and takes the like and the repost back in a second", async () => {
+it("shares a post on Twitter in one click, and takes the like and the retweet back in a second", async () => {
   const { driver } = toolkit;
   await driver.get(`https://${X}/${POST.user}/status/${POST.id}`);
   const button = await driver.wait(
@@ -30,7 +30,7 @@ it("shares a post on X in one click, and takes the like and the repost back in a
     10_000,
   );
   expect(await button.getAttribute("aria-label")).toBe(
-    `Copy the link, like, repost and follow @${POST.user}`,
+    `Copy the link, like, retweet and follow @${POST.user}`,
   );
 
   /** Wait for the toast to say `words`. */
@@ -62,7 +62,7 @@ it("shares a post on X in one click, and takes the like and the repost back in a
     );
 
   await button.click();
-  await toastSays(`Copied the link, liked, reposted and followed @${POST.user}.`);
+  await toastSays(`Copied the link, liked, retweeted and followed @${POST.user}.`);
   await heard(3);
   expect(x.done).toEqual([
     { action: "like", id: POST.id },
@@ -72,7 +72,7 @@ it("shares a post on X in one click, and takes the like and the repost back in a
   expect(await button.getAttribute("aria-pressed")).toBe("true");
 
   await button.click();
-  await toastSays("Took back the like and the repost.");
+  await toastSays("Took back the like and the retweet.");
   await heard(5);
   expect(x.done.slice(3)).toEqual([
     { action: "unlike", id: POST.id },

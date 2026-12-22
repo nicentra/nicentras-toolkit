@@ -155,9 +155,9 @@ describe("a share over a port", () => {
 
     expect(heard).toEqual([
       { step: "Asking Danbooru for the post's source…" },
-      { step: "Liking and reposting on X…" },
+      { step: "Liking and retweeting on Twitter…" },
       {
-        done: "Copied the link, liked and reposted on X, and followed @made_up_artist.",
+        done: "Copied the link, liked and retweeted on Twitter, and followed @made_up_artist.",
         shared: true,
       },
     ]);
@@ -178,12 +178,13 @@ describe("a share over a port", () => {
     const end = await askShare({ post: 1002, undo: false }, (step) => steps.push(step));
 
     expect(end).toEqual({
-      words: "Copied the link, liked and reposted on X, and followed @made_up_artist.",
+      words:
+        "Copied the link, liked and retweeted on Twitter, and followed @made_up_artist.",
       shared: true,
     });
     expect(steps).toEqual([
       "Asking Danbooru for the post's source…",
-      "Liking and reposting on X…",
+      "Liking and retweeting on Twitter…",
     ]);
   });
 

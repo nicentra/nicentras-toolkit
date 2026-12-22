@@ -13,14 +13,14 @@ import { useSettings } from "./use-settings";
 
 /** What each address of the link is, and what it is for. */
 const LINK_HOSTS: Record<LinkHost, string> = {
-  "x.com": "x.com: the post on X",
-  "fixupx.com": "fixupx.com: pictures and videos in Discord",
-  "fixvx.com": "fixvx.com: pictures and videos in Discord",
+  "x.com": "x.com: the post on Twitter",
+  "fixupx.com": "fixupx.com: the Twitter post, its pictures and videos in Discord",
+  "fixvx.com": "fixvx.com: the Twitter post, its pictures and videos in Discord",
 };
 
 /**
  * Twitter nHanced's section of the options page. Its settings are the
- * browser's own: a change counts at once, in every tab of X that is open,
+ * browser's own: a change counts at once, in every tab of Twitter that is open,
  * and there is nothing to save.
  */
 export function TwitterNhancedOptions() {
@@ -38,11 +38,11 @@ export function TwitterNhancedOptions() {
       {leave === false && (
         <ToolPart>
           <Problem tone="warn">
-            Firefox does not let the extension into x.com, so there is no share button
-            there: it was taken away in the extension's permissions.
+            Firefox does not let the extension into Twitter (x.com), so there is no
+            share button there: it was taken away in the extension's permissions.
           </Problem>
           <Button size="sm" onClick={askLeave}>
-            Allow it on X
+            Allow it on Twitter
           </Button>
         </ToolPart>
       )}
@@ -50,11 +50,11 @@ export function TwitterNhancedOptions() {
         <ToolGroup
           id="share-button"
           title="Share button"
-          blurb="A button in each post's bar on X, after Like: one click copies the post's link, likes it, reposts it and follows the poster; a second click takes the like and the repost back. The follow stays."
+          blurb="A button in each post's bar on Twitter, after Like: one click copies the post's link, likes it, retweets it and follows the poster; a second click takes the like and the retweet back. The follow stays."
         >
           <FoundChoice
             label="Link's address"
-            help="Where the copied link goes: the post on X, or the same post on a site that Discord shows with all of its pictures and videos."
+            help="Where the copied link goes: the post on Twitter, or the same post on a site that Discord shows with all of its pictures and videos."
             items={LINK_HOSTS}
             chosen={kept.linkHost}
             onChange={(linkHost) => keep({ linkHost })}
@@ -80,7 +80,7 @@ export function TwitterNhancedOptions() {
 }
 
 /**
- * Whether Firefox lets the content script into X, which the owner can take
+ * Whether Firefox lets the content script into Twitter, which the owner can take
  * away in `about:addons`, as it stands now; and what asks for it again, from
  * a click, before anything is awaited, as Firefox asks the owner only then.
  */

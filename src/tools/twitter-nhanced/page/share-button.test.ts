@@ -109,14 +109,14 @@ describe("the share button", () => {
 
     expect(
       screen.getByRole("button", {
-        name: "Copy the link, like, repost and follow @made_up_artist",
+        name: "Copy the link, like, retweet and follow @made_up_artist",
       }),
     ).toHaveAttribute(
       "title",
-      "Copy the link, like, repost and follow @made_up_artist",
+      "Copy the link, like, retweet and follow @made_up_artist",
     );
     expect(
-      screen.getByRole("button", { name: "Take back the like and the repost" }),
+      screen.getByRole("button", { name: "Take back the like and the retweet" }),
     ).toBeInTheDocument();
   });
 
@@ -132,7 +132,7 @@ describe("the share button", () => {
       "https://fixupx.com/stand_in_poster/status/1870000000000000002",
     );
 
-    await says("Copied the link, liked, reposted and followed @stand_in_poster.");
+    await says("Copied the link, liked, retweeted and followed @stand_in_poster.");
     expect(done.map(({ action }) => action)).toEqual(["like", "repost", "follow"]);
     expect(button).toHaveAttribute("aria-pressed", "true");
     expect(toast()).toHaveAttribute("role", "status");
@@ -142,12 +142,12 @@ describe("the share button", () => {
     const { done, copy } = onX(xPostPage(X_POSTS.fresh));
     const button = firstButton();
     fireEvent.click(button);
-    await says("Copied the link, liked, reposted and followed @made_up_artist.");
+    await says("Copied the link, liked, retweeted and followed @made_up_artist.");
     expect(button).toHaveAttribute("aria-pressed", "true");
 
     fireEvent.click(button);
 
-    await says("Took back the like and the repost.");
+    await says("Took back the like and the retweet.");
     expect(copy).toHaveBeenCalledOnce();
     expect(done.map(({ action }) => action)).toEqual([
       "like",
@@ -188,10 +188,10 @@ describe("the share button", () => {
     buttons.refresh();
 
     const button = screen.getByRole("button", {
-      name: "Copy the link, like and repost",
+      name: "Copy the link, like and retweet",
     });
     fireEvent.click(button);
-    await says("Copied the link, liked and reposted.");
+    await says("Copied the link, liked and retweeted.");
     expect(done.map(({ action }) => action)).toEqual(["like", "repost"]);
   });
 

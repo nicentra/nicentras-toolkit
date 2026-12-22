@@ -64,8 +64,8 @@ export default defineConfig({
       "https://api.e-hentai.org/*",
       "https://ehtracker.org/*",
       // Danbooru nHanced: a post's source shared on pixiv from the preview,
-      // by a script the background script runs in the work's page, in a tab
-      // of its own (`danbooru-nhanced/pixiv.ts`). X needs none: Twitter
+      // by a script the background script runs in the work's page, in its
+      // hidden tab (`danbooru-nhanced/pixiv.ts`). Twitter needs none: Twitter
       // nHanced's content script does the share there.
       "https://www.pixiv.net/*",
     ],
@@ -103,10 +103,10 @@ export default defineConfig({
         //   Transmission, which may be on another machine, when the owner
         //   clicks the torrent's button: what the site serves, its content.
         // - Danbooru nHanced sends the post or the work a post's source names
-        //   (its id, read from Danbooru's answer) to X or to pixiv, as the
+        //   (its id, read from Danbooru's answer) to Twitter or to pixiv, as the
         //   address of the page it opens there, when the owner clicks the
         //   preview's share button: what Danbooru's page shows, its content.
-        //   The like, the repost, the bookmark and the follow are X's and
+        //   The like, the retweet, the bookmark and the follow are Twitter's and
         //   pixiv's own requests on their own pages, as the owner's are.
         // Nothing else is collected.
         data_collection_permissions: {

@@ -71,7 +71,7 @@ export function PreviewSettings({
         />
         <FoundFlag
           label="Follow the artist on pixiv when sharing"
-          help="The share button beside the source's copies the link and bookmarks the work on pixiv, and follows its artist where this is on. A source on X goes by Twitter nHanced's settings: the link's address, and whether the poster is followed."
+          help="The share button beside the source's copies the link and bookmarks the work on pixiv, and follows its artist where this is on. A source on Twitter goes by Twitter nHanced's settings: the link's address, and whether the poster is followed."
           on={kept.followOnPixiv}
           onChange={(followOnPixiv) => keep({ followOnPixiv })}
         />

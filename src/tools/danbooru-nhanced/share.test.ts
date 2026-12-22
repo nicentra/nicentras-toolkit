@@ -85,16 +85,19 @@ describe("a post's source shared from the preview", () => {
     );
   });
 
-  it("shares a post on X through Twitter nHanced, and says each step", async () => {
+  it("shares a post on Twitter through Twitter nHanced, and says each step", async () => {
     stubDanbooru();
 
     expect(await shared(ON_X)).toEqual({
       end: {
         words:
-          "Copied the link, liked and reposted on X, and followed @made_up_artist.",
+          "Copied the link, liked and retweeted on Twitter, and followed @made_up_artist.",
         shared: true,
       },
-      steps: ["Asking Danbooru for the post's source…", "Liking and reposting on X…"],
+      steps: [
+        "Asking Danbooru for the post's source…",
+        "Liking and retweeting on Twitter…",
+      ],
     });
     expect(shareOnX).toHaveBeenCalledExactlyOnceWith(
       "1870000000000000001",
@@ -116,12 +119,12 @@ describe("a post's source shared from the preview", () => {
     expect(steps).toEqual([
       "Asking Danbooru for the post's source…",
       WAITING,
-      "Liking and reposting on X…",
+      "Liking and retweeting on Twitter…",
     ]);
     expect(WAITING).toBe("Waiting for the share before it…");
   });
 
-  it("takes a share on X back", async () => {
+  it("takes a share on Twitter back", async () => {
     stubDanbooru();
     vi.mocked(shareOnX).mockImplementation(async (_, __, turn) => {
       turn?.begins?.();
@@ -131,27 +134,27 @@ describe("a post's source shared from the preview", () => {
     const { end, steps } = await shared(ON_X, { undo: true });
 
     expect(end.shared).toBe(false);
-    expect(steps.at(-1)).toBe("Taking the share back on X…");
+    expect(steps.at(-1)).toBe("Taking the share back on Twitter…");
     expect(shareOnX).toHaveBeenCalledExactlyOnceWith("1870000000000000001", true, TURN);
   });
 
   it.each([
     [
       { slow: true } as const,
-      "X did not show the post in time, so nothing was done there.",
+      "Twitter did not show the post in time, so nothing was done there.",
     ],
     [
       { notShown: true } as const,
-      "X did not show the post: it may be gone, or hidden from you. Nothing was done there.",
+      "Twitter did not show the post: it may be gone, or hidden from you. Nothing was done there.",
     ],
-  ])("says where X did not do it (%o)", async (answer, words) => {
+  ])("says where Twitter did not do it (%o)", async (answer, words) => {
     stubDanbooru();
     vi.mocked(shareOnX).mockResolvedValue(answer);
 
     await expect(shared(ON_X)).rejects.toThrow(`Copied the link. ${words}`);
   });
 
-  it("is not pressed where X is signed out", async () => {
+  it("is not pressed where Twitter is signed out", async () => {
     stubDanbooru();
     vi.mocked(shareOnX).mockResolvedValue({ shared: { signedOut: true } });
 
@@ -192,7 +195,7 @@ describe("a post's source shared from the preview", () => {
     stubDanbooru();
 
     await expect(shared(ELSEWHERE)).rejects.toThrow(
-      "Copied the link. The post's source is on neither X nor pixiv: there is nothing to share.",
+      "Copied the link. The post's source is on neither Twitter nor pixiv: there is nothing to share.",
     );
     expect(shareOnX).not.toHaveBeenCalled();
     expect(shareOnPixiv).not.toHaveBeenCalled();
