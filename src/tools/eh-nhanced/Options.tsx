@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { browser } from "wxt/browser";
 import { Button } from "@/ui/button";
-import { Flag } from "@/ui/rows";
+import { FoundFlag } from "@/ui/found-rows";
 
 import { Problem, Standing, type Tone } from "@/ui/standing";
 import { ToolGroup } from "@/ui/tool-group";
@@ -95,7 +95,7 @@ export function EhNhancedOptions() {
       {kept ? (
         <>
           <ToolGroup id="search" title="Search">
-            <Flag
+            <FoundFlag
               label="Sort tags by how often you searched them"
               help="When off, tags are sorted alphabetically. Selected tags always come first, and searches are still counted."
               on={kept.options.scoreSorting}

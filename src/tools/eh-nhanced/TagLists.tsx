@@ -4,10 +4,10 @@ import { Button } from "@/ui/button";
 import { ConfirmDialog } from "@/ui/confirm-dialog";
 import { RemoveButton } from "@/ui/controls";
 import { FieldReason } from "@/ui/field-reason";
-import { FilterField } from "@/ui/filter-field";
+import { FoundSettingsRow } from "@/ui/found-rows";
 import { Input } from "@/ui/input";
 import { ScrollArea } from "@/ui/scroll-area";
-import { SettingsRow } from "@/ui/section-card";
+import { useFound } from "@/ui/search";
 import { ToolGroup } from "@/ui/tool-group";
 import {
   byNsThenValue,
@@ -18,7 +18,7 @@ import {
   LISTS,
   type ListName,
   listNamespaces,
-  matches,
+  normalizeEntry,
   refusalOf,
   resetIn,
   type Scores,
@@ -61,9 +61,10 @@ const BLURB: Record<ListName, string> = {
 
 /**
  * The four lists of the query builder, as the script's settings show them:
- * one filter over all of them, and every score reset at once; then each
- * list, its entries added and taken out, its scores reset and the list
- * emptied, each of those after a question.
+ * every score reset at once; then each list, its entries added and taken
+ * out, its scores reset and the list emptied, each of those after a
+ * question. The script's filter over all of them is the page's search, which
+ * finds an entry by its tag.
  */
 export function TagLists({
   kept,
@@ -74,7 +75,6 @@ export function TagLists({
   keep: (values: Partial<Settings>) => void;
   say: Say;
 }) {
-  const [filter, setFilter] = useState("");
   const [asking, setAsking] = useState<Asking | null>(null);
   const scored = Object.keys(kept.counts).length;
 
@@ -100,8 +100,7 @@ export function TagLists({
         title="Lists"
         blurb="What the query builder offers beside the tags of the search. Each search counts its content tags, formats and languages, and the builder shows those searched most first."
       >
-        <div className="flex flex-wrap items-center gap-2 px-5 py-4">
-          <FilterField value={filter} onChange={setFilter} label="Filter all lists" />
+        <div className="px-5 py-4">
           <Button
             variant="outline"
             size="sm"
@@ -119,7 +118,6 @@ export function TagLists({
           list={list}
           kept={kept[list]}
           scores={kept.counts}
-          filter={filter}
           onChange={(next) => keep({ [list]: next })}
           onAsk={setAsking}
           say={say}
@@ -151,15 +149,15 @@ export function TagLists({
 
 /**
  * A list: what it is called and how many it holds, its field that adds
- * entries by the script's rules, its own reset and emptying, and its
- * entries, by namespace and value, each with its score and a button that
- * takes it out.
+ * entries by the script's rules, its own reset and emptying, and below them
+ * its entries, by namespace and value, each with its score and a button that
+ * takes it out. The page's search finds the row by its entries too, and
+ * shows those it finds.
  */
 function List({
   list,
   kept,
   scores,
-  filter,
   onChange,
   onAsk,
   say,
@@ -167,7 +165,6 @@ function List({
   list: ListName;
   kept: readonly string[];
   scores: Scores;
-  filter: string;
   onChange: (next: string[]) => void;
   onAsk: (asking: Asking) => void;
   say: Say;
@@ -175,11 +172,11 @@ function List({
   const ids = useId();
   const [typed, setTyped] = useState("");
   const [refusal, setRefusal] = useState<string | null>(null);
+  // What was added last, which the page's search shows whatever is typed.
+  const [added, setAdded] = useState<readonly string[]>([]);
   const { title, ns } = LISTS[list];
   const entries = entriesOf(list, kept);
-  const shown = entries
-    .toSorted(byNsThenValue)
-    .filter((entry) => matches(entry, filter));
+  const shown = entries.toSorted(byNsThenValue);
   const withScores =
     isScored(list) &&
     Object.keys(resetIn(scores, listNamespaces(list))).length <
@@ -193,9 +190,10 @@ function List({
     }
     setRefusal(null);
     if (!items.length) return;
-    const { list: next, added } = withAdded(list, kept, items);
+    const { list: next, added: count } = withAdded(list, kept, items);
     setTyped("");
-    if (added) onChange(next);
+    setAdded(items.flatMap((item) => normalizeEntry(list, item)?.key ?? []));
+    if (count) onChange(next);
     else
       say(
         "warn",
@@ -216,7 +214,7 @@ function List({
       label={title}
       blurb={BLURB[list]}
     >
-      <SettingsRow
+      <FoundSettingsRow
         labelId={`${ids}-label`}
         htmlFor={`${ids}-add`}
         label={`Add to ${named(list)}`}
@@ -226,6 +224,40 @@ function List({
             : "Several at once, separated by commas, each with its namespace."
         }
         controlClassName="space-y-2"
+        after={
+          shown.length ? (
+            <ScrollArea
+              className="max-h-72 border-t border-line-soft"
+              contentClassName="px-5 py-3"
+            >
+              <ul
+                aria-label={title}
+                className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-x-4 gap-y-0.5"
+              >
+                {shown.map((entry) => (
+                  <EntryRow
+                    key={entry.key}
+                    entry={entry}
+                    added={added.includes(entry.key)}
+                    bare={ns !== null}
+                    score={isScored(list) ? scoreOf(scores, entry.key) : 0}
+                    onRemove={() => {
+                      onChange(without(list, kept, entry.key));
+                      say(
+                        "ok",
+                        `Removed ${entry.ns}:${entry.value} from the ${named(list)} list.`,
+                      );
+                    }}
+                  />
+                ))}
+              </ul>
+            </ScrollArea>
+          ) : (
+            <p className="border-t border-line-soft px-5 py-4 text-sm text-muted-foreground">
+              Empty.
+            </p>
+          )
+        }
       >
         <div className="flex gap-2">
           <Input
@@ -268,54 +300,34 @@ function List({
             Clear list
           </Button>
         </div>
-      </SettingsRow>
-      {shown.length ? (
-        <ScrollArea className="max-h-72" contentClassName="px-5 py-3">
-          <ul
-            aria-label={title}
-            className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-x-4 gap-y-0.5"
-          >
-            {shown.map((entry) => (
-              <EntryRow
-                key={entry.key}
-                entry={entry}
-                bare={ns !== null}
-                score={isScored(list) ? scoreOf(scores, entry.key) : 0}
-                onRemove={() => {
-                  onChange(without(list, kept, entry.key));
-                  say(
-                    "ok",
-                    `Removed ${entry.ns}:${entry.value} from the ${named(list)} list.`,
-                  );
-                }}
-              />
-            ))}
-          </ul>
-        </ScrollArea>
-      ) : (
-        <p className="px-5 py-4 text-sm text-muted-foreground">
-          {filter.trim() && entries.length ? "No matches." : "Empty."}
-        </p>
-      )}
+      </FoundSettingsRow>
     </ToolGroup>
   );
 }
 
-/** An entry: its value (with its namespace in the content list), its score where it has one, and its button that takes it out. */
+/**
+ * An entry: its value (with its namespace in the content list), its score
+ * where it has one, and its button that takes it out. The page's search
+ * finds it by its tag, its namespace and its value (`f:glasses`).
+ */
 function EntryRow({
   entry,
+  added,
   bare,
   score,
   onRemove,
 }: {
   entry: Entry;
+  /** Whether it was just added, which shows it while the page's search holds something. */
+  added: boolean;
   bare: boolean;
   score: number;
   onRemove: () => void;
 }) {
   const tag = `${entry.ns}:${entry.value}`;
+  const { shown } = useFound({ said: [tag], added });
   return (
-    <li className="flex min-w-0 items-center gap-2 py-0.5">
+    <li hidden={!shown} className="flex min-w-0 items-center gap-2 py-0.5">
       <RemoveButton
         label={`Remove ${tag}`}
         tip="Remove from list"
