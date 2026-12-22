@@ -33,6 +33,18 @@ async function shown() {
 const search = (name: string) => screen.getByRole("listitem", { name });
 const kept = () => settings.getAll();
 
+/** Type into the page's search. */
+const filter = (typed: string) =>
+  fireEvent.change(screen.getByRole("textbox", { name: "Filter the settings" }), {
+    target: { value: typed },
+  });
+
+/** The saved searches shown, by their names. */
+const searchesShown = () =>
+  within(screen.getByRole("list", { name: "Saved searches" }))
+    .getAllByRole("listitem")
+    .map((item) => item.getAttribute("aria-label"));
+
 /** A file the owner picks in the system's dialog, for the file input `label`. */
 function pickFile(label: string, text: string, name = "picked.json") {
   const input = screen.getByLabelText(label, { selector: "input" });
@@ -62,6 +74,24 @@ describe("the filter bar's controls", () => {
       "Sound toggle",
       "Saved searches",
     ]);
+  });
+
+  it("are found by the page's search as one, by what any of them is called or says", async () => {
+    await shown();
+
+    filter("pushes");
+
+    expect(
+      within(
+        screen.getByRole("list", { name: "The filter bar's controls" }),
+      ).getAllByRole("listitem"),
+    ).toHaveLength(8);
+
+    filter("lighthouse");
+
+    expect(
+      screen.queryByRole("list", { name: "The filter bar's controls" }),
+    ).not.toBeInTheDocument();
   });
 
   it("hides one", async () => {
@@ -127,6 +157,48 @@ describe("the saved searches", () => {
     expect(
       within(search("Scarves")).getByRole("textbox", { name: "Query" }),
     ).toHaveValue("red_scarf");
+  });
+
+  it("are found by the page's search by their names and their queries", async () => {
+    await shown();
+
+    filter("HARBOUR");
+
+    expect(searchesShown()).toEqual(["Harbour"]);
+
+    filter("rating:g");
+
+    expect(searchesShown()).toEqual(["lighthouse rating:g"]);
+
+    filter("red scarf");
+
+    expect(searchesShown()).toEqual(["Scarves"]);
+  });
+
+  it("keep one in sight while it is changed, and are not moved, while the page's search holds something", async () => {
+    await shown();
+    filter("scarf");
+    const query = within(search("Scarves")).getByRole("textbox", { name: "Query" });
+
+    fireEvent.change(query, { target: { value: "blue_hat" } });
+    fireEvent.blur(query);
+
+    await vi.waitFor(async () =>
+      expect((await kept()).savedSearches[0]).toEqual({
+        name: "Scarves",
+        query: "blue_hat",
+      }),
+    );
+    expect(searchesShown()).toEqual(["Scarves"]);
+    expect(
+      within(search("Scarves")).queryByRole("button", { name: "Move Scarves" }),
+    ).not.toBeInTheDocument();
+
+    filter("");
+
+    expect(
+      within(search("Scarves")).getByRole("button", { name: "Move Scarves" }),
+    ).toBeInTheDocument();
   });
 
   it("are renamed where they stand, once the field is left", async () => {
@@ -224,6 +296,31 @@ describe("the saved searches", () => {
       ]),
     );
     expect(search("Cats")).toBe(row);
+  });
+
+  it("show one added or duplicated while the page's search holds something, and keep it in sight once it is kept", async () => {
+    await shown();
+    filter("harbour");
+
+    fireEvent.click(screen.getByRole("button", { name: "Add a saved search" }));
+    const query = within(search("New saved search")).getByRole("textbox", {
+      name: "Query",
+    });
+    expect(query).toHaveFocus();
+    fireEvent.change(query, { target: { value: "two_cats" } });
+    fireEvent.blur(query);
+
+    await vi.waitFor(async () =>
+      expect((await kept()).savedSearches).toHaveLength(SEARCHES.length + 1),
+    );
+    expect(searchesShown()).toEqual(["Harbour", "two_cats"]);
+
+    // Shown as it was added, the copy of it as it is made.
+    fireEvent.click(screen.getByRole("button", { name: "Duplicate two_cats" }));
+
+    await vi.waitFor(() =>
+      expect(searchesShown()).toEqual(["Harbour", "two_cats", "two_cats - COPY"]),
+    );
   });
 
   it("keep their rules for a new row: a query, and a name once", async () => {

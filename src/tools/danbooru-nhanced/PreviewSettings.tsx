@@ -1,5 +1,9 @@
-import { NumberRow } from "@/ui/number-row";
-import { AmountRow, Choice, Flag } from "@/ui/rows";
+import {
+  FoundAmountRow,
+  FoundChoice,
+  FoundFlag,
+  FoundNumberRow,
+} from "@/ui/found-rows";
 import { ToolGroup } from "@/ui/tool-group";
 import type { ImageQuality, Settings } from "./settings";
 
@@ -27,13 +31,13 @@ export function PreviewSettings({
         title="Preview"
         blurb="A post over the whole page, from its thumbnail in a list of posts: the arrow keys go from post to post, and Esc closes it."
       >
-        <Flag
+        <FoundFlag
           label="Open when hovering over a thumbnail"
           help="Else it opens with a click in the Gallery mode of the sidebar's Mode. The filter bar's Preview toggle switches this too."
           on={kept.hoverPreview}
           onChange={(hoverPreview) => keep({ hoverPreview })}
         />
-        <NumberRow
+        <FoundNumberRow
           label="Hover delay"
           help="How long the pointer rests on a thumbnail before the preview opens."
           value={kept.hoverDelay}
@@ -43,13 +47,13 @@ export function PreviewSettings({
           unit="ms"
           onChange={(hoverDelay) => keep({ hoverDelay })}
         />
-        <Flag
+        <FoundFlag
           label="Continue to the next or previous page"
           help="At the end of a page, the preview loads the next page, or the previous one at its start, and goes on there."
           on={kept.crossPage}
           onChange={(crossPage) => keep({ crossPage })}
         />
-        <NumberRow
+        <FoundNumberRow
           label="Preload"
           help="The posts around the one shown are loaded ahead, so that they show at once; of their videos, the two nearest."
           value={kept.preloadRange}
@@ -58,7 +62,7 @@ export function PreviewSettings({
           unit="posts in each direction"
           onChange={(preloadRange) => keep({ preloadRange })}
         />
-        <Choice
+        <FoundChoice
           label="Image quality"
           help="Automatic shows the sample unless the screen needs more detail than it has."
           items={QUALITIES}
@@ -67,13 +71,13 @@ export function PreviewSettings({
         />
       </ToolGroup>
       <ToolGroup id="videos" title="Videos">
-        <Flag
+        <FoundFlag
           label="Play with sound"
           help="M in the preview and the filter bar's Sound toggle switch this too. Where Firefox lets a video play only muted, it does, and this stays as it is."
           on={kept.sound}
           onChange={(sound) => keep({ sound })}
         />
-        <AmountRow
+        <FoundAmountRow
           label="Volume"
           help="Where a video starts. A change of it in the preview's video is kept here too."
           value={Math.round(kept.volume * 100)}
@@ -82,7 +86,7 @@ export function PreviewSettings({
           unit="%"
           onChange={(percent) => keep({ volume: percent / 100 })}
         />
-        <Flag
+        <FoundFlag
           label="Loop videos"
           help="A video starts again at its end."
           on={kept.loopVideos}

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { browser } from "wxt/browser";
 import { Button } from "@/ui/button";
-import { Flag } from "@/ui/rows";
+import { FoundFlag } from "@/ui/found-rows";
 
 import { Problem, Standing, type Tone } from "@/ui/standing";
 import { ToolGroup } from "@/ui/tool-group";
@@ -70,7 +70,7 @@ export function DanbooruNhancedOptions() {
             onChange={(toolbarItems) => keep({ toolbarItems })}
           />
           <ToolGroup id="sidebar" title="Sidebar">
-            <Flag
+            <FoundFlag
               label="+ and − beside the tags"
               help="+ adds a tag to the search and − leaves it out, and the search is made; a shift-click only changes the query."
               on={kept.tagButtons}

@@ -3,7 +3,7 @@ import { useId, useState } from "react";
 import { Button } from "@/ui/button";
 import { FieldReason } from "@/ui/field-reason";
 import { FilePick } from "@/ui/file-pick";
-import { SettingsRow } from "@/ui/section-card";
+import { FoundSettingsRow } from "@/ui/found-rows";
 import { Textarea } from "@/ui/textarea";
 import { ToolGroup } from "@/ui/tool-group";
 import { type How, ImportFound } from "./ImportFound";
@@ -46,7 +46,7 @@ export function ScriptImport({
       title="From the user script"
       blurb="What the Danbooru nHanced user script kept in Tampermonkey, brought over once: its saved searches and its settings. Turn the script off in Tampermonkey then, or the page gets both."
     >
-      <SettingsRow
+      <FoundSettingsRow
         labelId={`${ids}-label`}
         htmlFor={`${ids}-values`}
         label="Tampermonkey's values"
@@ -91,7 +91,7 @@ export function ScriptImport({
             )}
           </FilePick>
         </div>
-      </SettingsRow>
+      </FoundSettingsRow>
       {found && (
         <ImportFound
           said={foundWords(found)}
