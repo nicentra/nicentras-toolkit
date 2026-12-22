@@ -13,9 +13,9 @@ import { useSettings } from "./use-settings";
 
 /** What each address of the link is, and what it is for. */
 const LINK_HOSTS: Record<LinkHost, string> = {
-  "x.com": "x.com, the post on X",
-  "fixupx.com": "fixupx.com: Discord shows the post's pictures and videos",
-  "fixvx.com": "fixvx.com: Discord shows the post's pictures and videos",
+  "x.com": "x.com: the post on X",
+  "fixupx.com": "fixupx.com: pictures and videos in Discord",
+  "fixvx.com": "fixvx.com: pictures and videos in Discord",
 };
 
 /**
@@ -54,7 +54,7 @@ export function TwitterNhancedOptions() {
         >
           <FoundChoice
             label="Link's address"
-            help="Where the copied link goes: the post on X, or the same post on a site that Discord shows with all of the post's pictures and videos."
+            help="Where the copied link goes: the post on X, or the same post on a site that Discord shows with all of its pictures and videos."
             items={LINK_HOSTS}
             chosen={kept.linkHost}
             onChange={(linkHost) => keep({ linkHost })}

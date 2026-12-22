@@ -41,7 +41,7 @@ describe("the share button's settings", () => {
     await shown();
 
     expect(screen.getByRole("combobox", { name: "Link's address" })).toHaveTextContent(
-      "fixvx.com: Discord shows the post's pictures and videos",
+      "fixvx.com: pictures and videos in Discord",
     );
     expect(screen.getByRole("switch", { name: "Follow the poster" })).not.toBeChecked();
   });
@@ -49,10 +49,7 @@ describe("the share button's settings", () => {
   it("keep the link's address chosen, each saying what it is for", async () => {
     await shown();
 
-    await choose(
-      "Link's address",
-      "fixupx.com: Discord shows the post's pictures and videos",
-    );
+    await choose("Link's address", "fixupx.com: pictures and videos in Discord");
 
     await vi.waitFor(async () => expect((await kept()).linkHost).toBe("fixupx.com"));
   });
