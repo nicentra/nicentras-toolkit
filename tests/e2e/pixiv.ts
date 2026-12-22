@@ -1,10 +1,14 @@
 // The stand-in pixiv, which the tests' proxy answers `https://www.pixiv.net/`
 // with (`startFirefox({ sites })`). It is the unit tests' (`src/test/pixiv.ts`):
-// a work's page, with the page's own script (`pixivScript`), which sends a
-// follow as pixiv's does; and pixiv's answers to the work, a bookmark added
-// or taken back, and a follow, each write only with the session's cookie
-// (`PIXIV_SESSION`, which a test puts into the default store) and the page's
-// token. What was done is written down (`done`).
+// a work's page, under a language too, with the page's own script
+// (`pixivScript`), which draws Follow as pixiv says the artist is followed,
+// sends a follow or an unfollow and a bookmark of the heart as pixiv's does,
+// and goes to another work without a load; and pixiv's answers to the work,
+// its bookmark, the artist, a bookmark added or taken back, and a follow or
+// an unfollow, each write only with the session's cookie (`PIXIV_SESSION`,
+// which a test puts into the default store) and the page's token. What was
+// done is written down (`done`), and every request, with whether it carried
+// the session (`asked`, and `visited` as the server saw it).
 import type { IncomingMessage, RequestListener } from "node:http";
 import { type PixivStandIn, pixivScript, standInPixiv } from "../../src/test/pixiv.ts";
 
