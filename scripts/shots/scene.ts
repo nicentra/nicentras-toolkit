@@ -26,6 +26,7 @@ import {
   standInTransmission,
   type TransmissionServer,
 } from "../../tests/e2e/stand-ins.ts";
+import { standInX, X, type XStandIn } from "../../tests/e2e/x.ts";
 import { madeUpSites, standInMediaToolkit } from "./media-world.ts";
 import type { Named, PageName } from "./pick.ts";
 
@@ -39,6 +40,8 @@ export type Scene = {
   danbooru: DanbooruStandIn;
   /** The stand-in E-Hentai, ExHentai, their API and the tracker, at their own addresses. */
   ehentai: EHentaiStandIn;
+  /** The stand-in X, at its own address, signed in. */
+  x: XStandIn;
   /** Start a stand-in Transmission on 127.0.0.1, closed with the scene. */
   transmission: (options?: TransmissionOptions) => Promise<TransmissionServer>;
   /**
@@ -82,11 +85,13 @@ export async function openScene(): Promise<Scene & { close(): Promise<void> }> {
     closing.push(app.close);
     const danbooru = standInDanbooru();
     const ehentai = standInEHentai();
+    const x = standInX();
     const toolkit: Toolkit = await startFirefox({
       sites: {
         [DANBOORU]: danbooru.answer,
         [CDN]: standInCdn().answer,
         ...ehentai.sites,
+        [X]: x.answer,
         ...madeUpSites(),
       },
       preferences: {
@@ -118,6 +123,7 @@ export async function openScene(): Promise<Scene & { close(): Promise<void> }> {
       app,
       danbooru,
       ehentai,
+      x,
       transmission: async (options) => {
         const server = await standInTransmission(options);
         closing.push(server.close);

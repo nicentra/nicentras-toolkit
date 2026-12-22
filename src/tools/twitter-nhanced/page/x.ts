@@ -1,0 +1,201 @@
+// Everything the tool reads of X's page, in one place, so that a page that
+// turns out otherwise is put right here in a few lines.
+//
+// Signed in, X serves the owner its classic client (React Native Web,
+// `data-testid` markup), which the owner's own Firefox showed on a post's
+// page (#75: `x-real/SIGNED-IN.md` of the brief, 2026-12-22). That is what
+// this reads:
+// - A post is `article[data-testid="tweet"]`; its bar of actions is its
+//   `div[role="group"]`, each action a `div` holding its button:
+//   `reply`, `retweet`, `like`, `bookmark` by `data-testid`, then "Share
+//   post" (seen).
+// - Its "More" menu opens from `button[data-testid="caret"]` (seen).
+// - Its own link is `a[href="/<user>/status/<id>"]` holding its `<time>`; a
+//   post it quotes is a `div[role="link"]` inside it (seen).
+// - Liked, the like button's testid is `unlike`, and reposted the repost
+//   button's `unretweet`; the repost menu's items are `retweetConfirm`
+//   ("Repost") and `unretweetConfirm` ("Undo repost") beside "Quote"; the
+//   "More" menu has `Follow @<name>` or `Unfollow @<name>`. That is the
+//   classic client as it has long been, and the owner's next captures are
+//   to confirm it.
+//
+// Signed out, X serves its new client instead, which has none of this, and
+// says it is signed out: its signed-out script and its "Log in" link (seen
+// on a post's page in an empty profile).
+import { statusOfPath, type StatusRef } from "../link";
+import { SITE } from "../site";
+
+/** The elements of `article` of a selector, and none of a post inside it. */
+function own<E extends Element>(article: Element, selector: string): E[] {
+  return [...article.querySelectorAll<E>(selector)].filter(
+    (element) => element.closest("article") === article,
+  );
+}
+
+/**
+ * Whether the page is X signed out: the new client's signed-out script or
+ * its "Log in" link (seen), or the classic client's "Log in" button.
+ */
+export function isSignedOut(document: Document): boolean {
+  return !!document.querySelector(
+    [
+      'script[src*="/entry-client-logged-out"]',
+      'a[data-interaction="mobile-top-bar-log-in"]',
+      '[data-testid="loginButton"]',
+    ].join(", "),
+  );
+}
+
+/** The posts in `root` that have a bar of actions. */
+export function postsIn(root: ParentNode): HTMLElement[] {
+  return [...root.querySelectorAll<HTMLElement>('article[data-testid="tweet"]')].filter(
+    (article) => barOf(article),
+  );
+}
+
+/** A post's bar of actions, where it has one. */
+export function barOf(article: Element): HTMLElement | null {
+  return (
+    own<HTMLElement>(article, 'div[role="group"]').find((group) =>
+      group.querySelector(
+        '[data-testid="reply"], [data-testid="like"], [data-testid="unlike"]',
+      ),
+    ) ?? null
+  );
+}
+
+/** The actions of the bar the tool presses or draws after. */
+export type Action = "reply" | "like" | "retweet";
+
+/** The testids of an action's button: as it is, and pressed (liked, reposted). */
+const TESTIDS: Record<Action, [string, string | null]> = {
+  reply: ["reply", null],
+  like: ["like", "unlike"],
+  retweet: ["retweet", "unretweet"],
+};
+
+/** The button of an action in a post's bar. */
+export function buttonOf(article: Element, action: Action): HTMLElement | null {
+  const bar = barOf(article);
+  if (!bar) return null;
+  const selector = TESTIDS[action]
+    .filter(Boolean)
+    .map((id) => `button[data-testid="${id}"]`)
+    .join(", ");
+  // The bar is the post's own: a post it quotes has none.
+  return bar.querySelector<HTMLElement>(selector);
+}
+
+/** Whether X says an action's button is pressed: the post liked (`unlike`), or reposted (`unretweet`). */
+export function isPressed(button: Element | null): boolean {
+  const id = button?.getAttribute("data-testid");
+  return !!id && Object.values(TESTIDS).some(([, pressed]) => pressed === id);
+}
+
+/** The wrapper of an action's button in the bar, which the bar lays out. */
+export function wrapperOf(button: Element, bar: Element): HTMLElement | null {
+  let wrapper: Element | null = button;
+  while (wrapper && wrapper.parentElement !== bar) wrapper = wrapper.parentElement;
+  return wrapper instanceof HTMLElement ? wrapper : null;
+}
+
+/**
+ * How X draws a button of the bar, as its reply button is drawn, which is
+ * never pressed: the classes of its wrapper, of the button, and of what
+ * holds its icon, the grey of that, and the icon's size where the page
+ * says it.
+ */
+export type Look = {
+  wrapper: string;
+  button: string;
+  face: string;
+  colour: string;
+  size: string | null;
+};
+
+export function lookOf(article: Element): Look | null {
+  const bar = barOf(article);
+  const reply = buttonOf(article, "reply");
+  const wrapper = reply && bar && wrapperOf(reply, bar);
+  if (!reply || !wrapper) return null;
+  const face = reply.querySelector<HTMLElement>('div[dir="ltr"]');
+  const svg = reply.querySelector("svg");
+  const width = svg ? getComputedStyle(svg).width : "";
+  return {
+    wrapper: wrapper.className,
+    button: reply.className,
+    face: face?.className ?? "",
+    colour: face?.style.color ?? "",
+    size: /^\d+(\.\d+)?px$/.test(width) && Number.parseFloat(width) > 0 ? width : null,
+  };
+}
+
+/** The post's "More" button, which opens its menu. */
+export function moreButtonOf(article: Element): HTMLElement | null {
+  return own<HTMLElement>(article, 'button[data-testid="caret"]')[0] ?? null;
+}
+
+/** The menu a trigger has open: X draws one at a time, over the page. */
+export function menuOf(trigger: Element): HTMLElement | null {
+  if (trigger.getAttribute("aria-expanded") !== "true") return null;
+  return (
+    [...trigger.ownerDocument.querySelectorAll<HTMLElement>('[role="menu"]')].at(-1) ??
+    null
+  );
+}
+
+/**
+ * The repost menu's item that reposts the post (`retweetConfirm`), or takes
+ * the repost back (`unretweetConfirm`). Never "Quote".
+ */
+export function repostItem(menu: Element, undo: boolean): HTMLElement | null {
+  return menu.querySelector<HTMLElement>(
+    `[data-testid="${undo ? "unretweetConfirm" : "retweetConfirm"}"]`,
+  );
+}
+
+/** What the "More" menu says of the poster: follow them, or they are followed already. */
+export type FollowItem = { item: HTMLElement; follows: boolean; name: string };
+
+/** An item's words. */
+const wordsOf = (item: Element) => (item.textContent ?? "").replace(/\s+/g, " ").trim();
+
+/**
+ * The "More" menu's item of the poster: `Follow @<name>`, or `Unfollow
+ * @<name>` where the owner follows them.
+ */
+export function followItem(menu: Element): FollowItem | null {
+  for (const item of menu.querySelectorAll<HTMLElement>('[role="menuitem"]')) {
+    const match = /^(Unfollow|Follow) @(\w{1,15})$/.exec(wordsOf(item));
+    if (match?.[1] && match[2])
+      return { item, follows: match[1] === "Unfollow", name: match[2] };
+  }
+  return null;
+}
+
+/** Whether an element is in a post that `article` quotes: a `div[role="link"]` in it. */
+function inQuote(article: Element, element: Element): boolean {
+  const quote = element.parentElement?.closest('div[role="link"]');
+  return !!quote && article.contains(quote);
+}
+
+/**
+ * The post's own address: its link that holds its time,
+ * `/<user>/status/<id>`, and none of a post it quotes; else its first link
+ * to a post outside what it quotes.
+ */
+export function ownStatus(article: Element): StatusRef | null {
+  const links = own<HTMLAnchorElement>(article, "a[href]").flatMap((link) => {
+    if (inQuote(article, link)) return [];
+    let url: URL;
+    try {
+      url = new URL(link.getAttribute("href") ?? "", SITE);
+    } catch {
+      return [];
+    }
+    const status = url.origin === SITE ? statusOfPath(url.pathname) : null;
+    return status ? [{ link, status }] : [];
+  });
+  const timed = links.find(({ link }) => link.querySelector("time"));
+  return (timed ?? links[0])?.status ?? null;
+}
