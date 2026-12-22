@@ -50,5 +50,6 @@ export const promised = {
     ): Promise<Browser.tabs.Tab>;
     get(tabId: number): Promise<Browser.tabs.Tab>;
     remove(tabIds: number | number[]): Promise<void>;
+    sendMessage(tabId: number, message: unknown): Promise<unknown>;
   },
 };
