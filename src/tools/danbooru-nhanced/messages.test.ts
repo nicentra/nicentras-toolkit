@@ -6,16 +6,13 @@ import contentScript from "../../entrypoints/danbooru-nhanced.content";
 import { promised } from "../../test/browser";
 import { stubDanbooru } from "../../test/danbooru-fetch";
 import { fakePorts } from "../../test/ports";
+import { shareOnPixiv } from "../pixiv-nhanced/on-pixiv";
 import { shareOnX } from "../twitter-nhanced/on-x";
 import { askShare, type Heard, listen } from "./messages";
-import { shareOnPixiv } from "./pixiv";
 import { SITE } from "./site";
 
 vi.mock("../twitter-nhanced/on-x", () => ({ shareOnX: vi.fn() }));
-vi.mock("./pixiv", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./pixiv")>()),
-  shareOnPixiv: vi.fn(),
-}));
+vi.mock("../pixiv-nhanced/on-pixiv", () => ({ shareOnPixiv: vi.fn() }));
 
 const OPEN = { tool: "danbooru-nhanced", ask: "openOptions" };
 const FROM_DANBOORU = {
@@ -208,7 +205,6 @@ describe("a share over a port", () => {
 
   it("says nothing of an error it does not know but that something went wrong", async () => {
     stubDanbooru();
-    vi.spyOn(promised.permissions, "contains").mockResolvedValue(true);
     vi.mocked(shareOnPixiv).mockRejectedValue(
       new Error("tabs.create: a secret detail"),
     );

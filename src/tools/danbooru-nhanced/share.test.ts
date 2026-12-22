@@ -1,17 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { promised } from "../../test/browser";
 import { danbooruApi } from "../../test/danbooru-api";
 import { stubDanbooru } from "../../test/danbooru-fetch";
+import { shareOnPixiv } from "../pixiv-nhanced/on-pixiv";
 import { shareOnX } from "../twitter-nhanced/on-x";
-import { shareOnPixiv } from "./pixiv";
-import * as settings from "./settings";
-import { pixivEnd, sharePost, WAITING } from "./share";
+import { sharePost, WAITING } from "./share";
 
 vi.mock("../twitter-nhanced/on-x", () => ({ shareOnX: vi.fn() }));
-vi.mock("./pixiv", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./pixiv")>()),
-  shareOnPixiv: vi.fn(),
-}));
+vi.mock("../pixiv-nhanced/on-pixiv", () => ({ shareOnPixiv: vi.fn() }));
 
 const ON_PIXIV = 1001;
 const ON_X = 1002;
@@ -19,8 +14,6 @@ const ELSEWHERE = 2001;
 const OUTSIDE = "firefox-default";
 
 beforeEach(() => {
-  // Firefox lets the extension into pixiv.
-  vi.spyOn(promised.permissions, "contains").mockResolvedValue(true);
   // Each share's turn comes at once in the hidden tab.
   vi.mocked(shareOnX).mockImplementation(async (_, __, turn) => {
     turn?.begins?.();
@@ -34,9 +27,9 @@ beforeEach(() => {
       },
     };
   });
-  vi.mocked(shareOnPixiv).mockImplementation(async (_, __, ___, turn) => {
+  vi.mocked(shareOnPixiv).mockImplementation(async (_, __, turn) => {
     turn?.begins?.();
-    return { bookmark: "done", follow: "done", artist: "Made-up Painter" };
+    return { shared: { bookmark: "done", follow: "done", artist: "Made-up Painter" } };
   });
 });
 
@@ -161,18 +154,12 @@ describe("a post's source shared from the preview", () => {
     expect((await shared(ON_X)).end.shared).toBe(false);
   });
 
-  it("bookmarks a work on pixiv, with the follow as the setting says", async () => {
+  it("bookmarks a work on pixiv through Pixiv nHanced, and says each step in its words", async () => {
     stubDanbooru();
-    await settings.setSome({ followOnPixiv: false });
 
     const { end, steps } = await shared(ON_PIXIV);
 
-    expect(shareOnPixiv).toHaveBeenCalledExactlyOnceWith(
-      9001,
-      { undo: false, follow: false },
-      undefined,
-      TURN,
-    );
+    expect(shareOnPixiv).toHaveBeenCalledExactlyOnceWith("9001", false, TURN);
     expect(end).toEqual({
       words: "Copied the link, bookmarked on pixiv, and followed Made-up Painter.",
       shared: true,
@@ -180,15 +167,64 @@ describe("a post's source shared from the preview", () => {
     expect(steps.at(-1)).toBe("Bookmarking on pixiv…");
   });
 
-  it("does nothing on pixiv where Firefox does not let the extension in, and says so", async () => {
-    stubDanbooru();
-    const asked = vi.spyOn(promised.permissions, "contains").mockResolvedValue(false);
+  it.each([
+    [{ bookmark: "already", follow: "already", artist: "A" } as const, true],
+    [{ bookmark: "refused", follow: "done", artist: "A" } as const, false],
+    [{ signedOut: true } as const, false],
+    [{ gone: true } as const, false],
+  ])(
+    "is pressed on pixiv where the work is bookmarked (%o)",
+    async (answer, isShared) => {
+      stubDanbooru();
+      vi.mocked(shareOnPixiv).mockResolvedValue({ shared: answer });
 
-    await expect(shared(ON_PIXIV)).rejects.toThrow(
-      "Copied the link. Firefox does not let the extension into pixiv, so nothing was done there: allow it in the extension's permissions, in about:addons.",
+      expect((await shared(ON_PIXIV)).end.shared).toBe(isShared);
+    },
+  );
+
+  it.each([
+    [{ bookmark: "done" } as const, "Took back the bookmark on pixiv.", false],
+    [{ bookmark: "already" } as const, "It was not bookmarked on pixiv.", false],
+    [
+      { bookmark: "slow" } as const,
+      "The bookmark was not taken back: pixiv did not answer in time.",
+      true,
+    ],
+  ])("takes a share on pixiv back (%o)", async (answer, words, isShared) => {
+    stubDanbooru();
+    vi.mocked(shareOnPixiv).mockImplementation(async (_, __, turn) => {
+      turn?.begins?.();
+      return { undone: answer };
+    });
+
+    const { end, steps } = await shared(ON_PIXIV, { undo: true });
+
+    expect(end).toEqual({ words, shared: isShared });
+    expect(steps.at(-1)).toBe("Taking the bookmark back on pixiv…");
+    expect(shareOnPixiv).toHaveBeenCalledExactlyOnceWith("9001", true, TURN);
+  });
+
+  it.each([
+    [
+      { noLeave: true } as const,
+      "Firefox does not let the extension into pixiv, so nothing was done there: allow it in the extension's permissions, in about:addons.",
+    ],
+    [
+      { slow: true } as const,
+      "pixiv did not show the work in time, so nothing was done there.",
+    ],
+    [
+      { notShown: true } as const,
+      "pixiv did not show the work: it may be gone, or hidden from you. Nothing was done there.",
+    ],
+  ])("says where pixiv did not do it (%o)", async (answer, words) => {
+    stubDanbooru();
+    vi.mocked(shareOnPixiv).mockResolvedValue(answer);
+
+    await expect(shared(ON_PIXIV)).rejects.toThrow(`Copied the link. ${words}`);
+    await expect(shared(ON_PIXIV, { undo: true })).rejects.toThrow(
+      new RegExp(`^${words.replace(/[.()]/g, "\\$&")}$`),
     );
-    expect(asked).toHaveBeenCalledWith({ origins: ["https://www.pixiv.net/*"] });
-    expect(shareOnPixiv).not.toHaveBeenCalled();
   });
 
   it("shares nothing of a source elsewhere", async () => {
@@ -232,66 +268,5 @@ describe("a post's source shared from the preview", () => {
     await expect(shared(404_404)).rejects.toThrow(
       "Danbooru did not give the post's source",
     );
-  });
-});
-
-describe("what came of it on pixiv", () => {
-  it.each([
-    [
-      { bookmark: "already", follow: "already", artist: "A" } as const,
-      "Copied the link. It was bookmarked on pixiv already. You follow A on pixiv already.",
-      true,
-    ],
-    [
-      { bookmark: "done", follow: "off", artist: "A" } as const,
-      "Copied the link and bookmarked on pixiv.",
-      true,
-    ],
-    [
-      { bookmark: "refused", follow: "done", artist: "A" } as const,
-      "Copied the link and followed A on pixiv. Not bookmarked: pixiv refused it.",
-      false,
-    ],
-    [
-      { bookmark: "done", follow: "unclear", artist: null } as const,
-      "Copied the link and bookmarked on pixiv. The artist was not followed: pixiv's button said neither Follow nor Following, so it was left alone.",
-      true,
-    ],
-  ])("is said in words (%o)", (end, words, isShared) => {
-    expect(pixivEnd(end, false)).toEqual({ words, shared: isShared });
-  });
-
-  it.each([
-    [
-      { bookmark: "done", follow: "off", artist: "A" } as const,
-      "Took back the bookmark on pixiv.",
-      false,
-    ],
-    [
-      { bookmark: "already", follow: "off", artist: "A" } as const,
-      "It was not bookmarked on pixiv.",
-      false,
-    ],
-    [
-      { bookmark: "slow", follow: "off", artist: "A" } as const,
-      "The bookmark was not taken back: pixiv did not answer in time.",
-      true,
-    ],
-  ])("is said in words, taken back (%o)", (end, words, isShared) => {
-    expect(pixivEnd(end, true)).toEqual({ words, shared: isShared });
-  });
-
-  it.each([
-    [{ slow: true } as const, "pixiv did not show the work in time"],
-    [{ elsewhere: true } as const, "pixiv led to another page"],
-    [{ unread: true } as const, "pixiv's page could not be read"],
-    [
-      { signedOut: true } as const,
-      "pixiv is signed out in Firefox's tabs outside containers",
-    ],
-    [{ gone: true } as const, "pixiv shows no such work"],
-  ])("says what stood in the way (%o)", (end, words) => {
-    expect(() => pixivEnd(end, false)).toThrow(`Copied the link. ${words}`);
-    expect(() => pixivEnd(end, true)).toThrow(new RegExp(`^${words}`));
   });
 });

@@ -1,8 +1,8 @@
 // The preview in Danbooru's page: its data, its lightbox, what opens it, and
 // the hand-over from the page before, as the user script starts them.
-import type { LinkHost } from "../../../twitter-nhanced/link";
 import type { User } from "../../query";
 import type { Settings } from "../../settings";
+import type { LinkHosts } from "../../source";
 import { type Ask, api } from "./api";
 import { createLightbox, type Lightbox, visibleArticles } from "./lightbox";
 import { createPagination, takeHandOff } from "./pages";
@@ -18,7 +18,7 @@ export function startPreview({
   keep,
   ask = api,
   navigate,
-  linkHost = () => "x.com",
+  linkHosts = () => ({ x: "x.com", pixiv: "www.pixiv.net" }),
   askShare,
   signal,
 }: {
@@ -30,8 +30,8 @@ export function startPreview({
   ask?: Ask;
   /** Go to another page of the site: a test's stand-in for the browser's. */
   navigate?: (url: string) => void;
-  /** Twitter nHanced's address of a link to X, as it is now, which a share copies. */
-  linkHost?: () => LinkHost;
+  /** Twitter nHanced's and Pixiv nHanced's addresses of a link, as they are now, which a share copies. */
+  linkHosts?: () => LinkHosts;
   /** Ask the background script to share a source: its port, or a test's. */
   askShare?: Parameters<typeof createShareButton>[0]["ask"];
   /** Takes the preview's listeners on the page away once it is aborted: a test's. */
@@ -48,7 +48,7 @@ export function startPreview({
     keep,
     onClosed: () => triggers?.suppressUnderPointer(),
     navigate,
-    share: createShareButton({ linkHost, ask: askShare }),
+    share: createShareButton({ linkHosts, ask: askShare }),
     signal,
   });
   triggers = initTriggers({ kept, lightbox: () => lightbox, store, keep, signal });

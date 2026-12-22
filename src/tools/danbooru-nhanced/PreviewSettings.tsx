@@ -29,7 +29,7 @@ export function PreviewSettings({
       <ToolGroup
         id="preview"
         title="Preview"
-        blurb="A post over the whole page, from its thumbnail in a list of posts: the arrow keys go from post to post, and Esc closes it."
+        blurb="A post over the whole page, from its thumbnail in a list of posts: the arrow keys go from post to post, and Esc closes it. Its share button shares a source on Twitter by Twitter nHanced's settings, and one on pixiv by Pixiv nHanced's."
       >
         <FoundFlag
           label="Open when hovering over a thumbnail"
@@ -68,12 +68,6 @@ export function PreviewSettings({
           items={QUALITIES}
           chosen={kept.imageQuality}
           onChange={(imageQuality) => keep({ imageQuality })}
-        />
-        <FoundFlag
-          label="Follow the artist on pixiv when sharing"
-          help="The share button beside the source's copies the link and bookmarks the work on pixiv, and follows its artist where this is on. A source on Twitter goes by Twitter nHanced's settings: the link's address, and whether the poster is followed."
-          on={kept.followOnPixiv}
-          onChange={(followOnPixiv) => keep({ followOnPixiv })}
         />
       </ToolGroup>
       <ToolGroup id="videos" title="Videos">

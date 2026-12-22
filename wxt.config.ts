@@ -35,11 +35,11 @@ export default defineConfig({
     // permission; it adds no line to the note at install, and it turns
     // container tabs on.
     //
-    // Danbooru nHanced and EH nHanced ask for nothing here: each content
-    // script names its sites in its own `matches`
-    // (`entrypoints/<tool>.content.ts`), which Firefox asks the owner for
-    // when the extension is installed or updated to a version that first has
-    // them.
+    // Danbooru nHanced, EH nHanced, Twitter nHanced and Pixiv nHanced ask
+    // for nothing here: each content script names its sites in its own
+    // `matches` (`entrypoints/<tool>.content.ts`), which Firefox asks the
+    // owner for when the extension is installed or updated to a version that
+    // first has them.
     //
     // Danbooru nHanced: sharing a post's source from the preview works in one
     // tab of the background script's, which Firefox keeps out of the tab
@@ -63,11 +63,10 @@ export default defineConfig({
       // it to Transmission (`eh-nhanced/torrent.ts`).
       "https://api.e-hentai.org/*",
       "https://ehtracker.org/*",
-      // Danbooru nHanced: a post's source shared on pixiv from the preview,
-      // by a script the background script runs in the work's page, in its
-      // hidden tab (`danbooru-nhanced/pixiv.ts`). Twitter needs none: Twitter
-      // nHanced's content script does the share there.
-      "https://www.pixiv.net/*",
+      // Pixiv nHanced needs none to ask pixiv whether a work is bookmarked
+      // from the background script (`pixiv-nhanced/on-pixiv.ts`): its content
+      // script's `matches` is that leave, as Danbooru nHanced's is for the
+      // site's API.
     ],
     // Media Toolkit: leave to read a site is asked for that site, from a click
     // on the options page, never for every site at install. EH nHanced: leave
@@ -104,10 +103,12 @@ export default defineConfig({
         //   tracker, and a name made of the gallery's title to the owner's
         //   Transmission, which may be on another machine, when the owner
         //   clicks the torrent's button: what the site serves, its content.
-        // - Danbooru nHanced sends the post or the work a post's source names
-        //   (its id, read from Danbooru's answer) to Twitter or to pixiv, as the
-        //   address of the page it opens there, when the owner clicks the
-        //   preview's share button: what Danbooru's page shows, its content.
+        // - Danbooru nHanced has the post or the work a post's source names
+        //   (its id, read from Danbooru's answer) sent to Twitter or to pixiv,
+        //   as the address of the page Twitter nHanced or Pixiv nHanced opens
+        //   there, when the owner clicks the preview's share button; and of a
+        //   work, as the address Pixiv nHanced asks whether it is bookmarked,
+        //   as the preview shows it: what Danbooru's page shows, its content.
         //   The like, the retweet, the bookmark and the follow are Twitter's and
         //   pixiv's own requests on their own pages, as the owner's are.
         // Nothing else is collected.

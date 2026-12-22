@@ -1,7 +1,7 @@
 // The one tab the background script works in out of sight (#76): Danbooru
 // nHanced's preview shares a post's source in it, on Twitter (Twitter
-// nHanced's `shareOnX`) and on pixiv (`shareOnPixiv`). It is no tool's own,
-// as `awake.ts` is not.
+// nHanced's `shareOnX`) and on pixiv (Pixiv nHanced's `shareOnPixiv`). It is
+// no tool's own, as `awake.ts` is not.
 //
 // - It is a tab of Firefox's default cookie store, made in the background at
 //   about:blank and hidden at once (`tabs.hide`, the `tabHide` permission),

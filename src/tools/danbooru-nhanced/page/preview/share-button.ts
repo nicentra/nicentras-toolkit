@@ -17,11 +17,10 @@
 // answers. On pixiv it is the page's memory of what it did for each post,
 // until it is left, until Pixiv nHanced (#80) asks pixiv.
 import { SHARE_ICON } from "../../../twitter-nhanced/icon";
-import type { LinkHost } from "../../../twitter-nhanced/link";
 import { getSeen, type Seen, watchSeen } from "../../../twitter-nhanced/seen";
 import { askShare } from "../../messages";
 import type { ShareAsk, ShareEnd } from "../../share";
-import { shareLink, type SourceKind, sourceKind } from "../../source";
+import { type LinkHosts, shareLink, type SourceKind, sourceKind } from "../../source";
 import { h, icon } from "../h";
 import { stepToast } from "../overlays";
 import { type Post, sourceUrl } from "./post";
@@ -58,13 +57,13 @@ export type SeenRecord = {
 type Watched = { id: string; seen: Seen | null | undefined; stop: () => void };
 
 export function createShareButton({
-  linkHost,
+  linkHosts,
   ask = askShare,
   copy = (text) => navigator.clipboard.writeText(text),
   seen = { get: getSeen, watch: watchSeen },
 }: {
-  /** Twitter nHanced's address of a link to X, as it is now. */
-  linkHost: () => LinkHost;
+  /** Twitter nHanced's and Pixiv nHanced's addresses of a link, as they are now. */
+  linkHosts: () => LinkHosts;
   /** Ask the background script to share: its port, or a test's. */
   ask?: (share: ShareAsk, onStep: (words: string) => void) => Promise<ShareEnd>;
   /** Put the link on the clipboard: the browser's, or a test's. */
@@ -163,7 +162,7 @@ export function createShareButton({
     const kind = sourceKind(post);
     const undo = isShared(post, kind);
     // At once, in the click: the clipboard takes it only while the click counts.
-    const copying = undo ? null : copy(shareLink(kind, linkHost(), copied));
+    const copying = undo ? null : copy(shareLink(kind, linkHosts(), copied));
     const said = stepToast();
     busy.add(post.id);
     render(shown);

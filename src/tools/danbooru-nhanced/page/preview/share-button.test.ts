@@ -1,25 +1,22 @@
 import { fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeBrowser } from "wxt/testing/fake-browser";
-import { promised } from "../../../../test/browser";
 import { postsPage, showDanbooru } from "../../../../test/danbooru";
 import { danbooruApi } from "../../../../test/danbooru-api";
 import { stubDanbooru } from "../../../../test/danbooru-fetch";
 import { fakePorts } from "../../../../test/ports";
+import { shareOnPixiv } from "../../../pixiv-nhanced/on-pixiv";
+import * as pixivSettings from "../../../pixiv-nhanced/settings";
 import { shareOnX } from "../../../twitter-nhanced/on-x";
 import { type Sight, writeSeen } from "../../../twitter-nhanced/seen";
 import * as twitterSettings from "../../../twitter-nhanced/settings";
 import { listen } from "../../messages";
-import { shareOnPixiv } from "../../pixiv";
 import * as settings from "../../settings";
 import { SITE } from "../../site";
 import { start } from "../main";
 
 vi.mock("../../../twitter-nhanced/on-x", () => ({ shareOnX: vi.fn() }));
-vi.mock("../../pixiv", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../pixiv")>()),
-  shareOnPixiv: vi.fn(),
-}));
+vi.mock("../../../pixiv-nhanced/on-pixiv", () => ({ shareOnPixiv: vi.fn() }));
 
 const FROM_DANBOORU = {
   id: fakeBrowser.runtime.id,
@@ -34,8 +31,6 @@ beforeEach(() => {
   stop = new AbortController();
   sessionStorage.clear();
   localStorage.clear();
-  // Firefox lets the extension into pixiv.
-  vi.spyOn(promised.permissions, "contains").mockResolvedValue(true);
   writeText = vi.fn(async () => undefined);
   vi.spyOn(navigator, "clipboard", "get").mockReturnValue({
     writeText,
@@ -55,11 +50,11 @@ beforeEach(() => {
           },
         };
   });
-  vi.mocked(shareOnPixiv).mockImplementation(async (_, { undo }) => ({
-    bookmark: "done",
-    follow: undo ? "off" : "done",
-    artist: "Made-up Painter",
-  }));
+  vi.mocked(shareOnPixiv).mockImplementation(async (_, undo) =>
+    undo
+      ? { undone: { bookmark: "done" } }
+      : { shared: { bookmark: "done", follow: "done", artist: "Made-up Painter" } },
+  );
 });
 
 afterEach(() => {
@@ -192,14 +187,38 @@ describe("the preview's share button", () => {
     );
     await said("Copied the link, bookmarked on pixiv, and followed Made-up Painter.");
     expect(shareOnPixiv).toHaveBeenCalledExactlyOnceWith(
-      9001,
-      { undo: false, follow: true },
-      undefined,
+      "9001",
+      false,
       expect.anything(),
     );
     expect(button("Take back the bookmark on pixiv")).toHaveAttribute(
       "aria-pressed",
       "true",
+    );
+  });
+
+  it("copies a work on pixiv at Pixiv nHanced's address, as it changes", async () => {
+    await pixivSettings.setSome({ linkHost: "www.phixiv.net" });
+    await openAt(1001);
+
+    fireEvent.click(button("Copy the link and bookmark on pixiv"));
+    expect(writeText).toHaveBeenLastCalledWith("https://www.phixiv.net/artworks/9001");
+    await said("Copied the link, bookmarked on pixiv");
+    fireEvent.click(button("Take back the bookmark on pixiv"));
+    await said("Took back the bookmark on pixiv.");
+
+    await pixivSettings.setSome({ linkHost: "www.pixiv.net" });
+    await vi.waitFor(async () =>
+      expect(await pixivSettings.get("linkHost")).toBe("www.pixiv.net"),
+    );
+    fireEvent.click(button("Copy the link and bookmark on pixiv"));
+    expect(writeText).toHaveBeenLastCalledWith("https://www.pixiv.net/artworks/9001");
+    // The share ends before the test does.
+    await vi.waitFor(() =>
+      expect(button("Take back the bookmark on pixiv")).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      ),
     );
   });
 
