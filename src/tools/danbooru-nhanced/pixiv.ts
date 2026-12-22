@@ -105,11 +105,13 @@ export async function onPixiv(ask: PixivAsk): Promise<OnPixiv> {
   }
   const self = page.gaUserData?.userId;
   const headers: Record<string, string> = { "x-csrf-token": token };
+  // A content script's `fetch` is given whole addresses, as Danbooru's page asks.
+  const at = (path: string) => new URL(path, location.origin);
   if (self !== undefined && self !== "") headers["x-user-id"] = String(self);
 
   /** The work as pixiv says it is now, or null where it has none. */
   const readWork = async (): Promise<Work | null> => {
-    const response = await fetch(`/ajax/illust/${ask.id}`, {
+    const response = await fetch(at(`/ajax/illust/${ask.id}`), {
       credentials: "same-origin",
       headers,
     });
@@ -119,7 +121,7 @@ export async function onPixiv(ask: PixivAsk): Promise<OnPixiv> {
   /** Whether pixiv took a write: an answer without `error`. */
   const wrote = async (path: string, init: RequestInit): Promise<boolean> => {
     try {
-      const response = await fetch(path, {
+      const response = await fetch(at(path), {
         method: "POST",
         credentials: "same-origin",
         ...init,
@@ -218,14 +220,25 @@ export async function onPixiv(ask: PixivAsk): Promise<OnPixiv> {
   }
 }
 
-/** How long the work's page may take to load, and the script to answer, in ms. */
-export type PixivTimes = { load: number; answer: number; every: number; step: number };
+/**
+ * How long the work's page may take to load, and the script to answer, in
+ * ms; and how long the tab stays open once the page's own Follow button was
+ * clicked (`settle`), so that the request it sends is not cut off.
+ */
+export type PixivTimes = {
+  load: number;
+  answer: number;
+  every: number;
+  step: number;
+  settle: number;
+};
 
 export const PIXIV_TIMES: PixivTimes = {
   load: 30_000,
   answer: 45_000,
   every: 250,
   step: 10_000,
+  settle: 3_000,
 };
 
 /** What came of it: the page's answer, or that the page did not load, or led elsewhere. */
@@ -267,9 +280,17 @@ export async function shareOnPixiv(
   if (tabId === undefined) return { slow: true };
   try {
     const end = Date.now() + times.load;
+    // A tab Firefox has just made is complete, at a blank page whose address
+    // the extension is not shown, until the work's page begins to load
+    // (measured in Firefox 162): it counts once it has loaded, or shows an
+    // address. One that ends where the extension is not shown the address
+    // (pixiv's sign-in, on another host) is elsewhere too.
+    let began = false;
     for (;;) {
       const tab = await browser.tabs.get(tabId);
-      if (tab.status === "complete") {
+      if (tab.status === "loading") began = true;
+      const shown = !!tab.url && tab.url !== "about:blank";
+      if (tab.status === "complete" && (began || shown)) {
         if (!isOnPixiv(tab.url)) return { elsewhere: true };
         break;
       }
@@ -283,10 +304,14 @@ export async function shareOnPixiv(
         ([result]): OnPixiv =>
           (result?.result as OnPixiv | undefined) ?? { unread: true },
       );
-    return await Promise.race([
+    const answered = await Promise.race([
       ran.catch((): PixivEnd => ({ unread: true })),
       pause(times.answer).then((): PixivEnd => ({ slow: true })),
     ]);
+    // The page shows the follow as its request goes: the tab is closed once
+    // that has had time to arrive.
+    if ("follow" in answered && answered.follow === "done") await pause(times.settle);
+    return answered;
   } finally {
     // Gone already where the owner closed it: no error.
     await browser.tabs.remove(tabId).catch(() => undefined);

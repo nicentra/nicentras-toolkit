@@ -37,7 +37,7 @@ function onWorkPage(
     pixivPage(PIXIV_WORK, { signedIn, followed }).replaceAll(PIXIV_TOKEN, token),
   );
   stopScript = pixivScript(document);
-  vi.stubGlobal("fetch", async (input: string, init: RequestInit = {}) => {
+  vi.stubGlobal("fetch", async (input: URL | string, init: RequestInit = {}) => {
     const headers = Object.fromEntries(
       [...new Headers(init.headers)].map(([name, value]) => [
         name.toLowerCase(),
@@ -47,7 +47,7 @@ function onWorkPage(
     if (signedIn) headers.cookie = `${PIXIV_SESSION.name}=${PIXIV_SESSION.value}`;
     const answer = standIn.answer({
       method: init.method ?? "GET",
-      path: input,
+      path: String(input),
       headers,
       body: typeof init.body === "string" ? init.body : "",
     });
@@ -172,7 +172,7 @@ describe("the script in a work's page", () => {
 
 describe("the tab the work is opened in", () => {
   const TAB = 901;
-  const TIMES = { load: 200, answer: 200, every: 5, step: 50 };
+  const TIMES = { load: 200, answer: 200, every: 5, step: 50, settle: 60 };
 
   /** The browser's tabs: the work's, which loads as `looks` say, and is closed. */
   function tabs(looks: Partial<Browser.tabs.Tab>[] = [{ status: "complete" }]) {
@@ -224,6 +224,61 @@ describe("the tab the work is opened in", () => {
       }),
     );
     expect(remove).toHaveBeenCalledExactlyOnceWith(TAB);
+  });
+
+  it("waits for the work's page, past the blank page a new tab is at first", async () => {
+    const { remove } = tabs([
+      { status: "complete", url: undefined },
+      { status: "complete", url: "about:blank" },
+      { status: "loading", url: undefined },
+      { status: "complete" },
+    ]);
+    const ran = script(async () => ({ bookmark: "done", follow: "off", artist: "A" }));
+
+    expect(
+      await shareOnPixiv(PIXIV_WORK.id, { undo: false, follow: false }, TIMES),
+    ).toEqual({ bookmark: "done", follow: "off", artist: "A" });
+    expect(ran).toHaveBeenCalledOnce();
+    expect(remove).toHaveBeenCalledExactlyOnceWith(TAB);
+  });
+
+  it("is closed, and nothing is run, where it loaded a page whose address is not shown", async () => {
+    const { remove } = tabs([
+      { status: "complete", url: undefined },
+      { status: "loading", url: undefined },
+      { status: "complete", url: undefined },
+    ]);
+    const ran = script(async () => ({ signedOut: true }));
+
+    expect(
+      await shareOnPixiv(PIXIV_WORK.id, { undo: false, follow: true }, TIMES),
+    ).toEqual({
+      elsewhere: true,
+    });
+    expect(ran).not.toHaveBeenCalled();
+    expect(remove).toHaveBeenCalledExactlyOnceWith(TAB);
+  });
+
+  it("stays open a moment once the page's Follow button was clicked, and no longer otherwise", async () => {
+    const { remove } = tabs();
+    const answers: OnPixiv[] = [
+      { bookmark: "done", follow: "done", artist: "A" },
+      { bookmark: "done", follow: "already", artist: "A" },
+    ];
+    let answered = 0;
+    script(async () => {
+      answered = Date.now();
+      return answers.shift() ?? { gone: true };
+    });
+
+    await shareOnPixiv(PIXIV_WORK.id, { undo: false, follow: true }, TIMES);
+    const followed = Date.now() - answered;
+    await shareOnPixiv(PIXIV_WORK.id, { undo: false, follow: true }, TIMES);
+    const notFollowed = Date.now() - answered;
+
+    expect(followed).toBeGreaterThanOrEqual(TIMES.settle - 5);
+    expect(notFollowed).toBeLessThan(TIMES.settle - 5);
+    expect(remove).toHaveBeenCalledTimes(2);
   });
 
   it("is closed where the script fails", async () => {

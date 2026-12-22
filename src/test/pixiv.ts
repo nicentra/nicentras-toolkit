@@ -15,11 +15,11 @@
 // reads this file as it is, and `pixivScript` is put into the page as its
 // own source.
 
-/** A made-up work of pixiv's, and its artist. */
+/** A made-up work of pixiv's, and its artist: the source of the stand-in Danbooru's post 1001. */
 export type PixivWork = { id: number; title: string; userId: string; userName: string };
 
 export const PIXIV_WORK: PixivWork = {
-  id: 90_000_001,
+  id: 9001,
   title: "A made-up lighthouse",
   userId: "70000001",
   userName: "Made-up Painter",
