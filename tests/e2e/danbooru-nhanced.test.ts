@@ -1,4 +1,4 @@
-import { By, until } from "selenium-webdriver";
+import { By, Key, until } from "selenium-webdriver";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import {
   DANBOORU,
@@ -146,4 +146,40 @@ it("opens the tool's page of the options page from the gear, in one tab, which i
   await showsTool(driver, "Danbooru nHanced");
   expect(await driver.executeScript("return window.loadedOnce === true;")).toBe(true);
   expect(await driver.getAllWindowHandles()).toHaveLength(tabs + 1);
+});
+
+it("folds a group of the tool's page with the keys, and keeps it folded on the next visit", async () => {
+  const { driver } = toolkit;
+  await driver.get(toolkit.page("options.html#danbooru-nhanced"));
+  const heading = (expanded: boolean) =>
+    By.xpath(
+      `//button[@aria-expanded='${expanded}'][normalize-space()='Saved searches']`,
+    );
+  const unfolded = await driver.wait(until.elementLocated(heading(true)), 10_000);
+
+  await unfolded.sendKeys(Key.ENTER);
+  await driver.wait(
+    until.elementLocated(heading(false)),
+    5_000,
+    "Enter did not fold the group.",
+  );
+
+  await driver.navigate().refresh();
+  const folded = await driver.wait(
+    until.elementLocated(heading(false)),
+    10_000,
+    "The group is not folded on the next visit.",
+  );
+  expect(
+    await driver
+      .findElement(By.xpath("//button[normalize-space()='Add a saved search']"))
+      .isDisplayed(),
+  ).toBe(false);
+
+  await folded.sendKeys(Key.SPACE);
+  await driver.wait(
+    until.elementLocated(heading(true)),
+    5_000,
+    "Space did not unfold the group.",
+  );
 });

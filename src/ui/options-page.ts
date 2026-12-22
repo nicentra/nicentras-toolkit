@@ -12,6 +12,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import type { Folding } from "@/ui/folded";
 import { lessMotion } from "@/ui/hooks";
 
 /** Where the address says the page is: a tool's page, at one of its groups or at its top. */
@@ -134,6 +135,8 @@ export type OptionsPage = Address & {
   /** Go to a tool's page, at one of its groups or at its top. */
   go: (to: Address) => void;
   groups: ShownGroups;
+  /** The groups folded, which the page has read before it draws a tool's page. */
+  folding: Folding;
 };
 
 /** The options page, for its parts; none in the popup and in a tool's own tests. */

@@ -50,7 +50,8 @@ export function useToolOfSection(): string {
  * On the options page it goes where the address says, as the address changes:
  * to the top of the page, or to the group it names (`#<tool>/<group>`) once
  * the section is `ready`, its rows drawn, as the page is too short to go
- * there before they are in. The page is gone to at once where it is arrived
+ * there before they are in, and the group is unfolded where it is folded:
+ * it is gone to to be seen. The page is gone to at once where it is arrived
  * at, and smoothly where a link is followed on it. A group is gone to where
  * it will be once the page has risen into place (`rise`), not where it is
  * while it rises: until then its transform moves it down, and the window
@@ -74,6 +75,7 @@ export function ToolSection({
   const page = useOptionsPage();
   const visit = page?.visit;
   const group = page?.group ?? null;
+  const folding = page?.folding;
   // The move last gone after, and whether the page was here before it.
   const gone = useRef<number | null>(null);
   useEffect(() => {
@@ -87,6 +89,7 @@ export function ToolSection({
     }
     if (!ready) return;
     gone.current = visit;
+    folding?.fold(groupElementId(id, group), false);
     const target = document.getElementById(groupElementId(id, group));
     const rising = section.current;
     if (!target || !rising) return;
@@ -95,7 +98,7 @@ export function ToolSection({
       const margin = Number.parseFloat(getComputedStyle(target).scrollMarginTop) || 0;
       return window.scrollY + target.getBoundingClientRect().top - moved - margin;
     }, arrived);
-  }, [compact, visit, group, ready, id]);
+  }, [compact, visit, group, ready, id, folding]);
   return (
     <ToolOfSection value={id}>
       <section
