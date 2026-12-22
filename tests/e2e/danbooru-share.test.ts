@@ -1,12 +1,16 @@
 // Danbooru nHanced's share button (#76), from the stand-in Danbooru's
-// preview: a post whose source is on the stand-in X is liked, reposted and
-// its poster followed there, by Twitter nHanced's part in X's page, in a tab
-// the extension opens and closes; a post whose source is on the stand-in
-// pixiv is bookmarked and its artist followed, by a script in the work's
-// page, in a tab of its own as well. A second click takes each back. The
-// background script asks Danbooru for the source itself, without cookies.
-import { By, type WebDriver } from "selenium-webdriver";
-import { afterAll, beforeAll, expect, it } from "vitest";
+// preview: a post whose source is on the stand-in Twitter is liked,
+// retweeted and its poster followed there, by Twitter nHanced's part in
+// Twitter's page; a post whose source is on the stand-in pixiv is bookmarked
+// and its artist followed, by a script in the work's page. Both are done in
+// the one tab the background script keeps hidden, one share after the other,
+// and the tab strip shows Danbooru's page alone. A second click takes each
+// back. The background script asks Danbooru for the source itself, without
+// cookies. That the tab is closed once no share has come for 30 seconds is
+// the unit tests' (`src/background/hidden-tab.test.ts`): the built
+// extension's wait cannot be made shorter.
+import { By, Key, type WebDriver } from "selenium-webdriver";
+import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import { PIXIV_SESSION, PIXIV_WORK } from "../../src/test/pixiv.ts";
 import { X_POSTS } from "../../src/test/x.ts";
 import {
@@ -28,6 +32,10 @@ let danbooru: DanbooruStandIn;
 let cdn: CdnStandIn;
 let x: XStandIn;
 let pixiv: PixivServer;
+/** Every word the toasts said in the test, step by step. */
+const seen = new Set<string>();
+/** Where the test's changes of a tab begin, in `tabChanges`. */
+let from = 0;
 
 beforeAll(async () => {
   danbooru = standInDanbooru();
@@ -56,6 +64,11 @@ beforeAll(async () => {
   );
 });
 
+beforeEach(async () => {
+  seen.clear();
+  from = (await toolkit.tabChanges()).length;
+});
+
 afterAll(async () => {
   await toolkit?.quit();
 });
@@ -81,9 +94,8 @@ async function shows(driver: WebDriver, id: number) {
 const shareButton = (driver: WebDriver) =>
   driver.findElement(By.css(".dbx-lb.dbx-open button.dbx-lb-share"));
 
-/** Wait for the share's toast to say `words`, else say what it and the stand-ins said. */
+/** Wait for a toast of the shares to say `words`, else say what they and the stand-ins said. */
 async function toastSays(driver: WebDriver, words: string) {
-  const seen = new Set<string>();
   try {
     await driver.wait(async () => {
       const said = await driver.executeScript<string[]>(
@@ -94,22 +106,64 @@ async function toastSays(driver: WebDriver, words: string) {
     }, 30_000);
   } catch (error) {
     throw new Error(
-      `The toasts said ${JSON.stringify([...seen])}; X was told of ${JSON.stringify(x.done)}, pixiv of ${JSON.stringify(pixiv.done)} (${JSON.stringify(pixiv.visited)})`,
+      `The toasts said ${JSON.stringify([...seen])}; Twitter was told of ${JSON.stringify(x.done)}, pixiv of ${JSON.stringify(pixiv.done)} (${JSON.stringify(pixiv.visited)})`,
       { cause: error },
     );
   }
 }
 
-/** Wait until the stand-in X has heard of `count` things done: its page reports each as it does it. */
+/** Wait until the stand-in Twitter has heard of `count` things done: its page reports each as it does it. */
 const heard = (driver: WebDriver, count: number) =>
   driver.wait(
     () => x.done.length >= count,
     5_000,
-    `X was told of ${JSON.stringify(x.done)}`,
+    `Twitter was told of ${JSON.stringify(x.done)}`,
   );
 
-/** The tabs open: the page's alone, once a share has closed its own. */
-const tabs = async (driver: WebDriver) => (await driver.getAllWindowHandles()).length;
+/** That the tab strip shows Danbooru's page alone. */
+async function onlyDanbooruShown() {
+  expect(await toolkit.shownTabs()).toEqual([
+    expect.stringMatching(new RegExp(`^https://${DANBOORU}/`)),
+  ]);
+}
+
+/**
+ * What the shares did with tabs since the test began, as Firefox's tab strip
+ * saw it: each tab opened was hidden before it went anywhere, soon after it
+ * was opened, and no tab was shown; Twitter's and pixiv's pages were loaded
+ * only in a hidden tab. Answers those pages, in the order they were loaded,
+ * with the tab each was loaded in.
+ */
+async function workedHidden(): Promise<{ tab: string; url: string }[]> {
+  const changes = (await toolkit.tabChanges()).slice(from);
+  const wrong: string[] = [];
+  for (const shown of changes.filter(({ change }) => change === "show"))
+    wrong.push(`${shown.tab} was shown`);
+  for (const opened of changes.filter(({ change }) => change === "open")) {
+    const own = changes.filter(({ tab }) => tab === opened.tab);
+    const hidden = own.findIndex(({ change }) => change === "hide");
+    const away = own.findIndex(
+      ({ change, url }) => change === "load" && url !== "about:blank",
+    );
+    const stood = (own[hidden]?.at ?? Infinity) - opened.at;
+    if (hidden < 0) wrong.push(`${opened.tab} was never hidden`);
+    // In the tab strip for a moment: 1 to 50 ms as a rule, with room for a slow machine.
+    else if (stood >= 1_000)
+      wrong.push(`${opened.tab} stood in the tab strip for ${stood} ms`);
+    if (away >= 0 && (hidden < 0 || hidden > away))
+      wrong.push(`${opened.tab} went to ${own[away]?.url} before it was hidden`);
+  }
+  const worked = changes.filter(
+    ({ change, url }) =>
+      change === "load" &&
+      (url?.startsWith(`https://${X}/`) || url?.startsWith(`https://${PIXIV}/`)),
+  );
+  for (const load of worked)
+    if (!load.hidden) wrong.push(`${load.url} was loaded in a tab that is shown`);
+  if (wrong.length)
+    throw new Error(`${wrong.join("; ")}. The tabs: ${JSON.stringify(changes)}`);
+  return worked.map(({ tab, url }) => ({ tab, url: url ?? "" }));
+}
 
 const POST = X_POSTS.fresh;
 
@@ -135,7 +189,7 @@ it("shares a post's source on Twitter, and takes it back", async () => {
     { action: "follow", user: POST.user },
   ]);
   expect(x.visited).toEqual([{ path: `/i/status/${POST.id}` }]);
-  expect(await tabs(driver)).toBe(1);
+  await onlyDanbooruShown();
   // The background script asked Danbooru for the source, without the session.
   expect(danbooru.requests).toEqual([
     expect.objectContaining({
@@ -155,8 +209,29 @@ it("shares a post's source on Twitter, and takes it back", async () => {
     { action: "unrepost", id: POST.id },
   ]);
   expect(x.following).toContain(POST.user);
-  expect(await tabs(driver)).toBe(1);
+  await onlyDanbooruShown();
   expect(await button.getAttribute("aria-pressed")).toBe("false");
+  // Both in one tab, hidden.
+  const worked = await workedHidden();
+  expect(worked).toHaveLength(2);
+  expect(new Set(worked.map(({ tab }) => tab)).size).toBe(1);
+
+  // The tab waits, hidden, outside containers, on Twitter's page, for the next share.
+  await driver.get(toolkit.page("options.html"));
+  expect(
+    await inExtension(
+      driver,
+      `return (await browser.tabs.query({ hidden: true })).map(
+         ({ url, cookieStoreId, active }) => ({ url, cookieStoreId, active }),
+       );`,
+    ),
+  ).toEqual([
+    {
+      url: `https://${X}/i/status/${POST.id}`,
+      cookieStoreId: "firefox-default",
+      active: false,
+    },
+  ]);
 });
 
 it("shares a post's source on pixiv, and takes it back", async () => {
@@ -179,12 +254,61 @@ it("shares a post's source on pixiv, and takes it back", async () => {
     { action: "follow", userId: PIXIV_WORK.userId },
   ]);
   expect(pixiv.refused).toEqual([]);
-  expect(await tabs(driver)).toBe(1);
+  await onlyDanbooruShown();
   expect(await button.getAttribute("aria-pressed")).toBe("true");
 
   await button.click();
   await toastSays(driver, "Took back the bookmark on pixiv.");
   expect(pixiv.done.slice(2)).toEqual([{ action: "unbookmark", id: PIXIV_WORK.id }]);
   expect(pixiv.following).toContain(PIXIV_WORK.userId);
-  expect(await tabs(driver)).toBe(1);
+  await onlyDanbooruShown();
+  expect(new Set((await workedHidden()).map(({ tab }) => tab)).size).toBe(1);
+});
+
+it("shares two sources in a row in the one hidden tab, the second after the first", async () => {
+  const { driver } = toolkit;
+  const twitterDone = x.done.length;
+  const pixivDone = pixiv.done.length;
+  await openDanbooru(driver, "/posts?tags=red_scarf");
+  await openAt(driver, 1002);
+
+  // One on Twitter, then at once one on pixiv.
+  await (await shareButton(driver)).click();
+  await driver.actions().sendKeys(Key.ARROW_LEFT).perform();
+  await shows(driver, 1001);
+  await (await shareButton(driver)).click();
+
+  // The second waits for the first, its toast under the first's.
+  await toastSays(driver, "Waiting for the share before it…");
+  const boxes = await driver.executeScript<{ top: number; bottom: number }[]>(
+    `return [...document.querySelectorAll(".dbx-toast")].map((toast) => {
+       const { top, bottom } = toast.getBoundingClientRect();
+       return { top, bottom };
+     })`,
+  );
+  expect(boxes).toHaveLength(2);
+  expect(boxes[0]?.bottom).toBeLessThanOrEqual(boxes[1]?.top ?? -Infinity);
+
+  // The like and the retweet were taken back by the first test; the follows stay.
+  await toastSays(
+    driver,
+    `Copied the link, liked and retweeted on Twitter. You follow @${POST.user} already.`,
+  );
+  await toastSays(
+    driver,
+    `Copied the link and bookmarked on pixiv. You follow ${PIXIV_WORK.userName} on pixiv already.`,
+  );
+  expect(x.done.slice(twitterDone)).toEqual([
+    { action: "like", id: POST.id },
+    { action: "repost", id: POST.id },
+  ]);
+  expect(pixiv.done.slice(pixivDone)).toEqual([
+    { action: "bookmark", id: PIXIV_WORK.id },
+  ]);
+  await onlyDanbooruShown();
+
+  // Twitter's page, then pixiv's, in one tab.
+  const worked = await workedHidden();
+  expect(worked.map(({ url }) => new URL(url).host)).toEqual([X, PIXIV]);
+  expect(new Set(worked.map(({ tab }) => tab)).size).toBe(1);
 });
