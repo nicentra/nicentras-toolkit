@@ -6,9 +6,14 @@ import {
   useContext,
   useEffect,
   useRef,
+  useState,
 } from "react";
+import { FilterField } from "@/ui/filter-field";
 import { groupElementId, scrollPageTo, useOptionsPage } from "@/ui/options-page";
+import { useSearch, Within } from "@/ui/search";
 import { SECTION_CARD } from "@/ui/section-card";
+import { Standing } from "@/ui/standing";
+import { Toolbar } from "@/ui/toolbar";
 import { cn } from "@/ui/utils";
 
 /**
@@ -47,13 +52,20 @@ export function useToolOfSection(): string {
  * card holds the tool's groups and rows (`ToolGroup`, `SettingsRow`); in the
  * popup, which the app has nothing like, its parts (`ToolPart`), smaller.
  *
- * On the options page it goes where the address says, as the address changes:
+ * On the options page a bar over the card stays at the top of the window
+ * (`Toolbar`, `sticky`), with the field of the page's search (`FilterField`),
+ * which is empty as the page is shown: what is typed there hides the groups,
+ * rows and entries that do not hold it (`ToolGroup`, `found-rows.tsx`,
+ * `Found`), and where nothing holds it the page says so. Its parts that are
+ * no group, as a problem, are shown whatever is typed.
+ *
+ * It goes where the address says, as the address changes:
  * to the top of the page, or to the group it names (`#<tool>/<group>`) once
  * the section is `ready`, its rows drawn, as the page is too short to go
  * there before they are in, and the group is unfolded where it is folded:
  * it is gone to to be seen. The page is gone to at once where it is arrived
  * at, and smoothly where a link is followed on it. A group is gone to where
- * it will be once the page has risen into place (`rise`), not where it is
+ * it will be once the card has risen into place (`rise`), not where it is
  * while it rises: until then its transform moves it down, and the window
  * would stop short of the group.
  */
@@ -71,7 +83,9 @@ export function ToolSection({
 }) {
   const { id, icon: Icon, title, blurb } = tool;
   const headingId = `${id}-title`;
-  const section = useRef<HTMLElement>(null);
+  const card = useRef<HTMLDivElement>(null);
+  const [typed, setTyped] = useState("");
+  const search = useSearch(typed);
   const page = useOptionsPage();
   const visit = page?.visit;
   const group = page?.group ?? null;
@@ -91,7 +105,7 @@ export function ToolSection({
     gone.current = visit;
     folding?.fold(groupElementId(id, group), false);
     const target = document.getElementById(groupElementId(id, group));
-    const rising = section.current;
+    const rising = card.current;
     if (!target || !rising) return;
     scrollPageTo(() => {
       const moved = new DOMMatrixReadOnly(getComputedStyle(rising).transform).m42;
@@ -102,18 +116,17 @@ export function ToolSection({
   return (
     <ToolOfSection value={id}>
       <section
-        ref={section}
         aria-labelledby={headingId}
         className={cn(
           compact
             ? "[--part-x:--spacing(4)] [--part-y:--spacing(3.5)]"
-            : "rise [--part-x:--spacing(5)] [--part-y:--spacing(4)]",
+            : "[--part-x:--spacing(5)] [--part-y:--spacing(4)]",
         )}
       >
         <header
           className={cn(
             "flex items-center",
-            compact ? "mb-2.5 gap-2.5" : "mb-3.5 gap-3.5",
+            compact ? "mb-2.5 gap-2.5" : "mb-3.5 rise gap-3.5",
           )}
         >
           <span
@@ -137,7 +150,27 @@ export function ToolSection({
             {!compact && <p className="text-sm text-muted-foreground">{blurb}</p>}
           </div>
         </header>
-        <div className={SECTION_CARD}>{children}</div>
+        {!compact && (
+          <Toolbar sticky className="mb-3.5 [--i:1]">
+            <FilterField
+              value={typed}
+              onChange={setTyped}
+              label="Filter the settings"
+            />
+          </Toolbar>
+        )}
+        <div ref={card} className={cn(SECTION_CARD, !compact && "rise [--i:2]")}>
+          {!compact && (
+            <ToolPart aria-live="polite">
+              {!search.found && (
+                <Standing tone="quiet">
+                  Nothing on this page holds “{typed.trim()}”.
+                </Standing>
+              )}
+            </ToolPart>
+          )}
+          <Within scope={search.scope}>{children}</Within>
+        </div>
       </section>
     </ToolOfSection>
   );
