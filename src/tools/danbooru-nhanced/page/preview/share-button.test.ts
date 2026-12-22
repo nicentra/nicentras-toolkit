@@ -187,6 +187,38 @@ describe("the preview's share button", () => {
     );
   });
 
+  it("keeps each toast of two shares in a row, one above the other", async () => {
+    await openAt(1002);
+    let xDone: () => void = () => undefined;
+    vi.mocked(shareOnX).mockImplementation(async () => {
+      await new Promise<void>((resolve) => {
+        xDone = resolve;
+      });
+      return { shared: { signedOut: true } };
+    });
+    fireEvent.click(button("Copy the link, like and repost on X"));
+    fireEvent.keyDown(window, { key: "ArrowLeft" });
+    await vi.waitFor(() =>
+      expect(document.querySelector(".dbx-lb-media")).toHaveAttribute(
+        "data-post-id",
+        "1001",
+      ),
+    );
+
+    fireEvent.click(button("Copy the link and bookmark on pixiv"));
+    await said("Copied the link, bookmarked on pixiv");
+    xDone();
+    await said("X is signed out");
+
+    // One stack, the first share's toast above the second's, so that neither hides the other.
+    const stacks = document.querySelectorAll(".dbx-toasts");
+    expect(stacks).toHaveLength(1);
+    expect([...(stacks[0]?.children ?? [])].map((toast) => toast.textContent)).toEqual([
+      expect.stringContaining("X is signed out"),
+      expect.stringContaining("bookmarked on pixiv"),
+    ]);
+  });
+
   it("copies a source elsewhere, and asks nothing more", async () => {
     const { asked } = await openAt(2001, {
       source: "https://example.org/made-up-work",

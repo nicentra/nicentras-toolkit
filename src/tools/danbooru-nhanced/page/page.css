@@ -472,8 +472,28 @@ html.dbx-ui {
     border-color: var(--notice-error-border-color);
     background: var(--notice-error-background);
   }
+  /* The step toasts of shares in a row, one above the other (`stepToast`). */
+  .dbx-toasts {
+    position: fixed;
+    left: 50%;
+    bottom: 1.5rem;
+    z-index: 2147483647;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    transform: translateX(-50%);
+    pointer-events: none;
+  }
+  .dbx-toasts > .dbx-toast {
+    position: static;
+    transform: translateY(0.75rem);
+  }
+  .dbx-toasts > .dbx-toast.dbx-show {
+    transform: none;
+  }
   /* Above the preview's bar while the preview is open: a share says there what came of it. */
-  &:has(.dbx-lb.dbx-open) .dbx-toast {
+  &:has(.dbx-lb.dbx-open) :is(.dbx-toast, .dbx-toasts) {
     bottom: 4.5rem;
   }
 
