@@ -253,9 +253,9 @@ it("shows on Danbooru a post liked and retweeted by hand on Twitter, with the sh
   const badge = await driver.findElement(By.css(".dbx-lb.dbx-open .dbx-lb-site"));
   await driver.wait(
     async () =>
-      (await badge.getAttribute("aria-label")).startsWith(
+      (await badge.getAttribute("aria-label"))?.startsWith(
         "On Twitter: seen liked and retweeted, ",
-      ),
+      ) ?? false,
     5_000,
     "The badge does not say the post was seen liked and retweeted.",
   );
