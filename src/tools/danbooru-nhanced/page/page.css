@@ -472,6 +472,10 @@ html.dbx-ui {
     border-color: var(--notice-error-border-color);
     background: var(--notice-error-background);
   }
+  /* Above the preview's bar while the preview is open: a share says there what came of it. */
+  &:has(.dbx-lb.dbx-open) .dbx-toast {
+    bottom: 4.5rem;
+  }
 
   /* ---- + and − beside the tags ------------------------------------------ */
   .dbx-tag-actions {
