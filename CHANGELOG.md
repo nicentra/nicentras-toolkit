@@ -1,5 +1,32 @@
 # Changelog
 
+## [1.0.0](https://github.com/nicentra/nicentras-toolkit/compare/v0.2.2...v1.0.0) (2026-12-22)
+
+
+### Features
+
+* **danbooru-nhanced:** add and duplicate a saved search ([#55](https://github.com/nicentra/nicentras-toolkit/issues/55)) ([4064866](https://github.com/nicentra/nicentras-toolkit/commit/40648662cc261b1641e20f6e19bc9177c2a7f1e2)), refs [#53](https://github.com/nicentra/nicentras-toolkit/issues/53)
+* **danbooru-nhanced:** add the filter bar, saved searches, tag buttons ([#51](https://github.com/nicentra/nicentras-toolkit/issues/51)) ([042f7ce](https://github.com/nicentra/nicentras-toolkit/commit/042f7ce1404c81e8104d21186956905cf18bedfd)), refs [#45](https://github.com/nicentra/nicentras-toolkit/issues/45)
+* **danbooru-nhanced:** add the preview ([#56](https://github.com/nicentra/nicentras-toolkit/issues/56)) ([1571447](https://github.com/nicentra/nicentras-toolkit/commit/1571447108c0fd55b0dd3006ed5837f1c6fc3370)), refs [#46](https://github.com/nicentra/nicentras-toolkit/issues/46)
+* **eh-nhanced:** add the query builder, lists and scores ([#54](https://github.com/nicentra/nicentras-toolkit/issues/54)) ([82e0211](https://github.com/nicentra/nicentras-toolkit/commit/82e02116b25ce916757bd257bcc5e77a8f1b5d4a)), refs [#47](https://github.com/nicentra/nicentras-toolkit/issues/47)
+* **eh-nhanced:** send a gallery's torrent to transmission ([#58](https://github.com/nicentra/nicentras-toolkit/issues/58)) ([6e6e923](https://github.com/nicentra/nicentras-toolkit/commit/6e6e923ae23deb2d85b74a18607541ee6b39866a)), refs [#48](https://github.com/nicentra/nicentras-toolkit/issues/48)
+* **media-toolkit:** say in the popup how the kept answers stand ([#61](https://github.com/nicentra/nicentras-toolkit/issues/61)) ([ef7d51f](https://github.com/nicentra/nicentras-toolkit/commit/ef7d51f0731e96768122a79ee9f2934511fbdd16)), refs [#15](https://github.com/nicentra/nicentras-toolkit/issues/15)
+* **media-toolkit:** say which sites a sending that did not finish sent ([#66](https://github.com/nicentra/nicentras-toolkit/issues/66)) ([f7f3815](https://github.com/nicentra/nicentras-toolkit/commit/f7f3815bd43ae09f933be4d45414cad1e35de060)), refs [#16](https://github.com/nicentra/nicentras-toolkit/issues/16)
+* **media-toolkit:** say which values a site's kept session lacks ([#64](https://github.com/nicentra/nicentras-toolkit/issues/64)) ([e35dae2](https://github.com/nicentra/nicentras-toolkit/commit/e35dae2202aca03be8faa4a806d8296e18ca4e72)), refs [#37](https://github.com/nicentra/nicentras-toolkit/issues/37)
+* **ui:** fold a group of settings away on the options page ([#72](https://github.com/nicentra/nicentras-toolkit/issues/72)) ([1824aae](https://github.com/nicentra/nicentras-toolkit/commit/1824aaee1b6d1219af0af8eea9faca97ed027612)), refs [#69](https://github.com/nicentra/nicentras-toolkit/issues/69)
+* **ui:** give each tool a page of its own on the options page ([#71](https://github.com/nicentra/nicentras-toolkit/issues/71)) ([6cf3d66](https://github.com/nicentra/nicentras-toolkit/commit/6cf3d6617b2e313fad262db81a4a3053b883791f)), refs [#68](https://github.com/nicentra/nicentras-toolkit/issues/68)
+* **ui:** search a tool's settings on the options page ([#73](https://github.com/nicentra/nicentras-toolkit/issues/73)) ([53883ea](https://github.com/nicentra/nicentras-toolkit/commit/53883ea1ed8f94fbcad1f0a6cce597c32db3402a)), refs [#70](https://github.com/nicentra/nicentras-toolkit/issues/70)
+
+
+### Bug Fixes
+
+* **media-toolkit:** clear a site's answer once the app keeps no session ([#60](https://github.com/nicentra/nicentras-toolkit/issues/60)) ([fc0362f](https://github.com/nicentra/nicentras-toolkit/commit/fc0362f7669b38dbffe30d0af8b4536294a197e2)), refs [#17](https://github.com/nicentra/nicentras-toolkit/issues/17)
+
+
+### Miscellaneous Chores
+
+* release the extension as 1.0.0 ([#74](https://github.com/nicentra/nicentras-toolkit/issues/74)) ([0d099ad](https://github.com/nicentra/nicentras-toolkit/commit/0d099ad4726b89876d776e567867af7f1e92d2a1))
+
 ## [0.2.2](https://github.com/nicentra/nicentras-toolkit/compare/v0.2.1...v0.2.2) (2026-12-11)
 
 
