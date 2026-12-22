@@ -1,6 +1,6 @@
 import { NumberRow } from "@/ui/number-row";
 import { AmountRow, Choice, Flag } from "@/ui/rows";
-import { SettingsGroup } from "@/ui/section-card";
+import { ToolGroup } from "@/ui/tool-group";
 import type { ImageQuality, Settings } from "./settings";
 
 const QUALITIES: Record<ImageQuality, string> = {
@@ -22,7 +22,8 @@ export function PreviewSettings({
 }) {
   return (
     <>
-      <SettingsGroup
+      <ToolGroup
+        id="preview"
         title="Preview"
         blurb="A post over the whole page, from its thumbnail in a list of posts: the arrow keys go from post to post, and Esc closes it."
       >
@@ -64,8 +65,8 @@ export function PreviewSettings({
           chosen={kept.imageQuality}
           onChange={(imageQuality) => keep({ imageQuality })}
         />
-      </SettingsGroup>
-      <SettingsGroup title="Videos">
+      </ToolGroup>
+      <ToolGroup id="videos" title="Videos">
         <Flag
           label="Play with sound"
           help="M in the preview and the filter bar's Sound toggle switch this too. Where Firefox lets a video play only muted, it does, and this stays as it is."
@@ -87,7 +88,7 @@ export function PreviewSettings({
           on={kept.loopVideos}
           onChange={(loopVideos) => keep({ loopVideos })}
         />
-      </SettingsGroup>
+      </ToolGroup>
     </>
   );
 }

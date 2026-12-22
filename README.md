@@ -1,6 +1,6 @@
 # Nicentra's Toolkit
 
-A Firefox extension that holds my own browser tools, among them what used to be my user scripts. Each tool has a section of its own on the options page, and a block of its own in the popup that the toolbar button opens where it has something to say there.
+A Firefox extension that holds my own browser tools, among them what used to be my user scripts. Each tool has a page of its own on the options page, and a block of its own in the popup that the toolbar button opens where it has something to say there. The sidebar on the left of the options page moves between the tools, and lists the groups of settings of the tool shown, marking the one on screen; in a narrow window it is behind the button at the top left. The page's address names the tool shown (`#danbooru-nhanced`), and a group (`#danbooru-nhanced/saved-searches`).
 
 It is built with [WXT](https://wxt.dev), React and TypeScript, for Firefox only (Manifest V3, Firefox 142 or newer).
 
@@ -29,19 +29,19 @@ My user script "Danbooru nHanced", brought over in parts. This part is what it d
 - **The gear** at the top right of the page opens the tool's settings, in the tab where the options page is open already, if it is.
 - **The preview**: rest the pointer on a thumbnail (a second, by default) and the post is shown over the page; or choose "Gallery" in the sidebar's Mode and click one. ← and → go from post to post, and on to the next or the previous page at the end of one; Esc or ↓ closes it, T shows the tags, Enter opens the post, F favourites it, W and S vote, M turns a video's sound on or off and Space plays or pauses it. Its source has a button that copies the link. The two toggles in the filter bar turn the hover and the sound on and off.
 
-Its settings are the extension's options page, in the tool's section, and a change there shows in an open Danbooru tab at once: which controls the filter bar shows and in which order, the tags' buttons on or off, the preview's and its videos' settings, and the saved searches, added, renamed, edited, duplicated, deleted, put in order, and exported or imported as the script's file of saved searches.
+Its settings are on the tool's page of the extension's options page, and a change there shows in an open Danbooru tab at once: which controls the filter bar shows and in which order, the tags' buttons on or off, the preview's and its videos' settings, and the saved searches, added, renamed, edited, duplicated, deleted, put in order, and exported or imported as the script's file of saved searches.
 
-Firefox asks for leave to run on danbooru.donmai.us when it installs the extension, or the update that brings this tool. Where that leave is taken back (in `about:addons`), the tool's section says so, and asks for it again from a button.
+Firefox asks for leave to run on danbooru.donmai.us when it installs the extension, or the update that brings this tool. Where that leave is taken back (in `about:addons`), the tool's page says so, and asks for it again from a button.
 
 The extension sends nothing of Danbooru anywhere. The preview asks Danbooru itself, as its own page does, with your session there: for the posts, your favourites and votes of them, and the favourite or the vote you give.
 
 ### Bringing over what the user script kept
 
-What the script kept in Tampermonkey (its saved searches and its settings) is brought over once, on the options page, in the tool's section, under "From the user script":
+What the script kept in Tampermonkey (its saved searches and its settings) is brought over once, on the tool's page of the options page, under "From the user script":
 
 1. In Tampermonkey's dashboard, open the script "Danbooru nHanced", then its **Storage** tab. Tampermonkey may show that tab only in its advanced config mode. These steps are not yet tried on a real Tampermonkey.
 2. Copy all of what the tab shows, and paste it into "Tampermonkey's values"; or save it in a file and pick that. Then click "Read".
-3. The section says what it found: how many saved searches, and which settings. Choose whether the saved searches are merged into the list (a search whose name is there already takes the query brought over) or replace it, and click "Import". The settings found take the place of the extension's.
+3. The page says what it found: how many saved searches, and which settings. Choose whether the saved searches are merged into the list (a search whose name is there already takes the query brought over) or replace it, and click "Import". The settings found take the place of the extension's.
 4. Turn the script off in Tampermonkey's dashboard, or Danbooru's pages get the script's bar and the extension's both.
 
 The script's own export of its saved searches (`danbooru_saved_searches.json`) is taken too, there or under "Saved searches".
@@ -55,11 +55,11 @@ My user script "EH nHanced", brought over whole. On the search of [E-Hentai](htt
 - **Send to Transmission**: on a gallery's torrents page, the ⤓ button before each torrent sends it to your Transmission. The extension downloads the torrent with your sign-in to the site, adds it to Transmission, into the download folder of the settings where one is set, and renames it to the gallery's title (the Japanese one where the gallery has it), its id and token, and the torrent's own extension, with what Windows refuses in a file name written in its full-width form. The line under the link says how it goes, and what came of it. Send it from a tab outside containers and private windows: the torrent is downloaded with the cookies of those tabs, and a tab in a container sends nothing.
 - **The gear** at the bottom right of the search and of a gallery's torrents opens the tool's settings, in the tab where the options page is open already, if it is.
 
-Its settings are the extension's options page, in the tool's section, and a change there shows in an open E-Hentai tab at once: whether tags are sorted by how often you searched them; the four lists, filtered, with their tags added and taken out, their scores reset and each list emptied; and Transmission's.
+Its settings are on the tool's page of the extension's options page, and a change there shows in an open E-Hentai tab at once: whether tags are sorted by how often you searched them; the four lists, filtered, with their tags added and taken out, their scores reset and each list emptied; and Transmission's.
 
 - **Transmission**: its RPC address (`http://localhost:9091/transmission/rpc` where it is left empty), the user name and password where its authentication is on, and the download folder, each kept as you leave its field. The password is kept unencrypted in the extension's storage, shown only as dots, and left out of exports. "Test connection" says the version of the Transmission it reached, and whether it speaks JSON-RPC or the older protocol, or what stood in the way.
 
-Firefox asks for leave to run on e-hentai.org and exhentai.org, to reach api.e-hentai.org, and to download from ehtracker.org, the site's tracker, when it installs the extension, or the update that brings this tool or its Transmission button. Where that leave is taken back (in `about:addons`), the tool's section says so, and asks for it again from a button.
+Firefox asks for leave to run on e-hentai.org and exhentai.org, to reach api.e-hentai.org, and to download from ehtracker.org, the site's tracker, when it installs the extension, or the update that brings this tool or its Transmission button. Where that leave is taken back (in `about:addons`), the tool's page says so, and asks for it again from a button.
 
 Transmission at its default address, on this machine, needs no other leave. At any other address (a NAS, a seedbox), Firefox asks you for leave to reach its host the first time you click "Test connection", or "Allow it" in the Transmission settings; until then, a torrent's button says so and sends nothing.
 
@@ -67,11 +67,11 @@ What you type into the artist field, from two letters on, is sent to the site's 
 
 ### Bringing over what the user script kept
 
-What the script kept in Tampermonkey (its lists, the scores, its options and its Transmission settings, the password with them) is brought over once, on the options page, in the tool's section, under "From the user script":
+What the script kept in Tampermonkey (its lists, the scores, its options and its Transmission settings, the password with them) is brought over once, on the tool's page of the options page, under "From the user script":
 
 1. In Tampermonkey's dashboard, open the script "EH nHanced", then its **Storage** tab. Tampermonkey may show that tab only in its advanced config mode. These steps are not yet tried on a real Tampermonkey.
 2. Copy all of what the tab shows, and paste it into "Tampermonkey's values"; or save it in a file and pick that. Then click "Read". The file of the script's own Export (its settings' "Download", `nexh-settings-….json`) is read as well, but holds no Transmission password.
-3. The section says what it found: how many entries of each list, how many scores, and whether options and Transmission settings are there. Choose whether the lists and the scores are merged into yours (a tag is kept once, and keeps the larger of its two scores) or replace them, and click "Import". The options and the Transmission settings found take the place of the extension's.
+3. The page says what it found: how many entries of each list, how many scores, and whether options and Transmission settings are there. Choose whether the lists and the scores are merged into yours (a tag is kept once, and keeps the larger of its two scores) or replace them, and click "Import". The options and the Transmission settings found take the place of the extension's.
 4. Turn the script off in Tampermonkey's dashboard, or the search gets the script's builder and the extension's both, and each torrent two buttons.
 
 "Export" writes the script's file of what the extension keeps, without the Transmission password, which the script's own import reads.
@@ -113,7 +113,7 @@ Every command is a script in `package.json`, run as `pnpm run <script>`.
 
 ## Pictures of the pages
 
-`pnpm run shots` builds the extension and takes pictures of its pages in the states worth looking at before a change to how they look is merged: Media Toolkit's popup and section of the options page (not connected, connected, a sending under way and what came of one, the kept answers, a check under way, a sending that did not finish), Danbooru nHanced's and EH nHanced's sections, and their parts on the sites' pages. It brings each state about in a Firefox of its own against the browser tests' stand-ins, and writes the pictures into `.output/shots`, one file for each state and width. `pnpm run shots -- preview` takes only the states a word names (a tool, a state, a page, or a pattern of their ids such as `'*.preview*'`); `pnpm run shots -- --list` lists them. It asserts nothing, and is no part of `pnpm run test:all`.
+`pnpm run shots` builds the extension and takes pictures of its pages in the states worth looking at before a change to how they look is merged: Media Toolkit's popup and page of the options page (not connected, connected, a sending under way and what came of one, the kept answers, a check under way, a sending that did not finish), Danbooru nHanced's and EH nHanced's pages, the options page's sidebar open over a narrow window and folded in a wide one, and the tools' parts on the sites' pages. It brings each state about in a Firefox of its own against the browser tests' stand-ins, and writes the pictures into `.output/shots`, one file for each state and width. `pnpm run shots -- preview` takes only the states a word names (a tool, a state, a page, or a pattern of their ids such as `'*.preview*'`); `pnpm run shots -- --list` lists them. It asserts nothing, and is no part of `pnpm run test:all`.
 
 ## web-ext's lint
 

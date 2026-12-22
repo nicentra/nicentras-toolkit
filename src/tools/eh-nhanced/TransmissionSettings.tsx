@@ -4,8 +4,9 @@ import { browser } from "wxt/browser";
 import { Button } from "@/ui/button";
 import { FieldReason } from "@/ui/field-reason";
 import { Input } from "@/ui/input";
-import { SettingsGroup, SettingsRow } from "@/ui/section-card";
+import { SettingsRow } from "@/ui/section-card";
 import { Problem, Standing, type Tone } from "@/ui/standing";
+import { ToolGroup } from "@/ui/tool-group";
 import { tw } from "@/ui/utils";
 import { ask } from "./messages";
 import {
@@ -45,11 +46,11 @@ export function TransmissionSettings({ say }: { say: Say }) {
 
   if (!kept || !drafts)
     return (
-      <SettingsGroup title="Transmission">
+      <ToolGroup id="transmission" title="Transmission">
         <div className="px-5 py-4">
           <Standing tone="busy">Reading Transmission's settings…</Standing>
         </div>
-      </SettingsGroup>
+      </ToolGroup>
     );
 
   /** What the fields hold, as they are kept; or why the address is refused. */
@@ -134,7 +135,8 @@ export function TransmissionSettings({ say }: { say: Say }) {
   });
 
   return (
-    <SettingsGroup
+    <ToolGroup
+      id="transmission"
       title="Transmission"
       blurb="Where the ⤓ button beside each torrent of a gallery's torrents page sends it: the torrent is added there, and renamed to the gallery's title."
     >
@@ -222,7 +224,7 @@ export function TransmissionSettings({ say }: { say: Say }) {
           Test connection
         </Button>
       </div>
-    </SettingsGroup>
+    </ToolGroup>
   );
 }
 

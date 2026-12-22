@@ -1,10 +1,10 @@
-import { Tags } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { browser } from "wxt/browser";
 import { Button } from "@/ui/button";
 import { Flag } from "@/ui/rows";
-import { SettingsGroup } from "@/ui/section-card";
+
 import { Problem, Standing, type Tone } from "@/ui/standing";
+import { ToolGroup } from "@/ui/tool-group";
 import { ToolPart, ToolSection } from "@/ui/tool-section";
 import { BarControls } from "./BarControls";
 import type { How } from "./ImportFound";
@@ -14,7 +14,8 @@ import { SavedSearches, type Say } from "./SavedSearches";
 import { type Found, foundWords } from "./script-values";
 import { ScriptImport } from "./ScriptImport";
 import type { Settings } from "./settings";
-import { SECTION, SITE_ORIGINS } from "./site";
+import { SITE_ORIGINS } from "./site";
+import { DANBOORU_NHANCED } from "./tool";
 import { useSettings } from "./use-settings";
 
 /**
@@ -22,7 +23,7 @@ import { useSettings } from "./use-settings";
  * browser's own, as the app's "Interface" is: a change counts at once, in
  * every Danbooru tab that is open, and there is nothing to save.
  */
-export function DanbooruNhancedOptions({ index = 0 }: { index?: number }) {
+export function DanbooruNhancedOptions() {
   const { kept, change } = useSettings();
   const [leave, askLeave] = useLeave();
   const [said, setSaid] = useState<{ tone: Tone; words: string } | null>(null);
@@ -50,14 +51,7 @@ export function DanbooruNhancedOptions({ index = 0 }: { index?: number }) {
   }
 
   return (
-    <ToolSection
-      id={SECTION}
-      icon={Tags}
-      title="Danbooru nHanced"
-      blurb="A filter bar, saved searches, + and − beside the tags, and a preview of the posts, on Danbooru's pages of posts."
-      index={index}
-      ready={kept !== null}
-    >
+    <ToolSection tool={DANBOORU_NHANCED} ready={kept !== null}>
       {leave === false && (
         <ToolPart>
           <Problem tone="warn">
@@ -75,14 +69,14 @@ export function DanbooruNhancedOptions({ index = 0 }: { index?: number }) {
             items={kept.toolbarItems}
             onChange={(toolbarItems) => keep({ toolbarItems })}
           />
-          <SettingsGroup title="Sidebar">
+          <ToolGroup id="sidebar" title="Sidebar">
             <Flag
               label="+ and − beside the tags"
               help="+ adds a tag to the search and − leaves it out, and the search is made; a shift-click only changes the query."
               on={kept.tagButtons}
               onChange={(tagButtons) => keep({ tagButtons })}
             />
-          </SettingsGroup>
+          </ToolGroup>
           <PreviewSettings kept={kept} keep={keep} />
           <SavedSearches
             searches={kept.savedSearches}

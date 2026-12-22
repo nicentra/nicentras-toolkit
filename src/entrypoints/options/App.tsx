@@ -1,20 +1,19 @@
-import { browser } from "wxt/browser";
-import { PageHeader } from "@/ui/page-header";
+import { type ToolPage, ToolPages } from "@/ui/tool-pages";
 import { DanbooruNhancedOptions } from "../../tools/danbooru-nhanced/Options";
+import { DANBOORU_NHANCED } from "../../tools/danbooru-nhanced/tool";
 import { EhNhancedOptions } from "../../tools/eh-nhanced/Options";
+import { EH_NHANCED } from "../../tools/eh-nhanced/tool";
 import { MediaToolkitOptions } from "../../tools/media-toolkit/Options";
+import { MEDIA_TOOLKIT } from "../../tools/media-toolkit/tool";
 
-/** The extension's options: a section for each tool. */
+/** The tools, in the sidebar's order: the first is the page the options open at. */
+const PAGES: readonly ToolPage[] = [
+  { tool: MEDIA_TOOLKIT, Section: MediaToolkitOptions },
+  { tool: DANBOORU_NHANCED, Section: DanbooruNhancedOptions },
+  { tool: EH_NHANCED, Section: EhNhancedOptions },
+];
+
+/** The extension's options: a page for each tool. */
 export function App() {
-  const { name, version } = browser.runtime.getManifest();
-  return (
-    <main className="mx-auto max-w-5xl px-6 pt-10 pb-16">
-      <PageHeader name={name} version={version} />
-      <div className="space-y-9">
-        <MediaToolkitOptions />
-        <DanbooruNhancedOptions index={1} />
-        <EhNhancedOptions index={2} />
-      </div>
-    </main>
-  );
+  return <ToolPages pages={PAGES} />;
 }

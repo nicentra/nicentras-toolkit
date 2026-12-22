@@ -7,6 +7,7 @@ import {
   standInDanbooru,
 } from "./danbooru.ts";
 import { startFirefox, type Toolkit } from "./firefox.ts";
+import { showsTool } from "./pages.ts";
 
 let toolkit: Toolkit;
 let danbooru: DanbooruStandIn;
@@ -61,7 +62,7 @@ it("lists a search saved in the page, and changes the open page from the options
   const pages = danbooru.visited.length;
 
   await driver.switchTo().newWindow("tab");
-  await driver.get(toolkit.page("options.html"));
+  await driver.get(toolkit.page("options.html#danbooru-nhanced"));
   await driver.wait(
     until.elementLocated(
       By.xpath("//ul[@aria-label='Saved searches']/li[@aria-label='Scarves']"),
@@ -103,16 +104,16 @@ it("lists a search saved in the page, and changes the open page from the options
   }
 });
 
-it("opens the tool's section of the options page from the gear, in one tab", async () => {
+it("opens the tool's page of the options page from the gear, in one tab, which it brings back to the tool", async () => {
   const { driver } = toolkit;
   await openDanbooru(driver, "/posts");
   const danbooruTab = await driver.getWindowHandle();
-  const section = `${toolkit.page("options.html")}#danbooru-nhanced`;
+  const toolPage = `${toolkit.page("options.html")}#danbooru-nhanced`;
 
   const optionsTab = async () => {
     for (const handle of await driver.getAllWindowHandles()) {
       await driver.switchTo().window(handle);
-      if ((await driver.getCurrentUrl()) === section) return handle;
+      if ((await driver.getCurrentUrl()) === toolPage) return handle;
     }
     return undefined;
   };
@@ -127,26 +128,13 @@ it("opens the tool's section of the options page from the gear, in one tab", asy
   );
   const opened = await optionsTab();
   expect(opened).toBeDefined();
-  // At the section: its heading is at the top of the window, once the page
-  // has drawn it and the section has risen into place.
-  let place = "";
-  await driver
-    .wait(async () => {
-      place = await driver.executeScript<string>(
-        `const heading = document.getElementById("danbooru-nhanced");
-         return JSON.stringify({
-           top: heading?.getBoundingClientRect().top,
-           scrollY,
-           innerHeight,
-           scrollHeight: document.documentElement.scrollHeight,
-         });`,
-      );
-      const { top } = JSON.parse(place) as { top?: number };
-      return top !== undefined && Math.abs(top) < 1;
-    }, 10_000)
-    .catch(() => {
-      throw new Error(`The options page is not at the tool's section: ${place}`);
-    });
+  await showsTool(driver, "Danbooru nHanced");
+
+  // The owner goes on to another tool's page in that tab, which the gear
+  // brings back to the tool without loading the page again.
+  await driver.findElement(By.css('a[href="#media-toolkit"]')).click();
+  await showsTool(driver, "Media Toolkit");
+  await driver.executeScript("window.loadedOnce = true;");
 
   await driver.switchTo().window(danbooruTab);
   await driver.findElement(By.id("dbx-settings-button")).click();
@@ -155,5 +143,7 @@ it("opens the tool's section of the options page from the gear, in one tab", asy
     10_000,
     "The options page was not shown again.",
   );
+  await showsTool(driver, "Danbooru nHanced");
+  expect(await driver.executeScript("return window.loadedOnce === true;")).toBe(true);
   expect(await driver.getAllWindowHandles()).toHaveLength(tabs + 1);
 });

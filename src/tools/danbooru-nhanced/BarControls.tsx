@@ -6,7 +6,7 @@ import {
   useArranging,
   useHandleHelp,
 } from "@/ui/arrange";
-import { SettingsGroup } from "@/ui/section-card";
+import { ToolGroup } from "@/ui/tool-group";
 import { cn } from "@/ui/utils";
 import { movedTo } from "./arranged";
 import { TOOLBAR_ITEMS, type ToolbarId, type ToolbarItem } from "./settings";
@@ -36,7 +36,8 @@ export function BarControls({
   const handle = useHandleHelp();
 
   return (
-    <SettingsGroup
+    <ToolGroup
+      id="filter-bar"
       title="Filter bar"
       blurb="The controls under Danbooru's search, in their order, and which of them it shows. Drag one by its handle, or move it with the arrow keys."
     >
@@ -93,6 +94,6 @@ export function BarControls({
         <LandingLine at={arranging.line} />
         <ArrangeSaid said={arranging.said} />
       </div>
-    </SettingsGroup>
+    </ToolGroup>
   );
 }

@@ -71,6 +71,29 @@ export async function connected(driver: WebDriver, address: string): Promise<voi
 }
 
 /**
+ * Wait until the options page, open in the current tab, shows the page of the
+ * tool named `title`: its heading, and its entry in the sidebar marked as the
+ * page one is on.
+ */
+export async function showsTool(driver: WebDriver, title: string): Promise<void> {
+  let shown = "";
+  await driver
+    .wait(async () => {
+      shown = await driver.executeScript<string>(
+        `return JSON.stringify({
+           heading: document.querySelector("section[aria-labelledby] h2")?.textContent,
+           marked: document.querySelector('a[aria-current="page"]')?.textContent,
+         });`,
+      );
+      const { heading, marked } = JSON.parse(shown) as Record<string, unknown>;
+      return heading === title && marked === title;
+    }, 10_000)
+    .catch(() => {
+      throw new Error(`The options page does not show ${title}'s page: ${shown}`);
+    });
+}
+
+/**
  * Run `body`, the body of an async function, on the extension's page open in
  * the current tab, where `browser` is the extension's API, and give back what
  * it returns. `args` are its `args`. What only a test does to the browser (a

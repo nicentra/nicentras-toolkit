@@ -3,8 +3,9 @@ import { useId, useState } from "react";
 import { Button } from "@/ui/button";
 import { FieldReason } from "@/ui/field-reason";
 import { FilePick } from "@/ui/file-pick";
-import { SettingsGroup, SettingsRow } from "@/ui/section-card";
+import { SettingsRow } from "@/ui/section-card";
 import { Textarea } from "@/ui/textarea";
+import { ToolGroup } from "@/ui/tool-group";
 import { type How, ImportFound } from "./ImportFound";
 import { type Found, foundWords, readScriptValues } from "./script-values";
 
@@ -40,7 +41,8 @@ export function ScriptImport({
   }
 
   return (
-    <SettingsGroup
+    <ToolGroup
+      id="from-the-user-script"
       title="From the user script"
       blurb="What the Danbooru nHanced user script kept in Tampermonkey, brought over once: its saved searches and its settings. Turn the script off in Tampermonkey then, or the page gets both."
     >
@@ -107,6 +109,6 @@ export function ScriptImport({
           onCancel={() => setFound(null)}
         />
       )}
-    </SettingsGroup>
+    </ToolGroup>
   );
 }

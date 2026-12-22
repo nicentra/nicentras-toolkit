@@ -194,7 +194,7 @@ it("keeps the sound the bar's toggle and M set, which the options page shows", a
   await press(driver, Key.ESCAPE);
 
   await driver.switchTo().newWindow("tab");
-  await driver.get(toolkit.page("options.html"));
+  await driver.get(toolkit.page("options.html#danbooru-nhanced"));
   const sound = await driver.wait(
     until.elementLocated(
       By.xpath(

@@ -1,13 +1,13 @@
 // What a tool's background part does when its part in a site's page asks for
-// the tool's settings (a gear, "Manage…"): show the tool's section of the
+// the tool's settings (a gear, "Manage…"): show the tool's page of the
 // options page, which a content script cannot open itself.
 import { browser } from "wxt/browser";
 
 /**
- * Show the section of the options page whose heading is `id`
- * (`options.html#<id>`, which `ToolSection` goes to): in the tab where the
- * page is open already, which is brought to the front and goes to the
- * section, or else in a new tab.
+ * Show the tool `id`'s page of the options page (`options.html#<id>`): in
+ * the tab where the page is open already, which is brought to the front and
+ * follows its address to the tool without being loaded again, or else in a
+ * new tab.
  */
 export async function showSection(id: string): Promise<void> {
   const page = browser.runtime.getURL("/options.html");

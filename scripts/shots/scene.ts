@@ -60,6 +60,11 @@ export type Scene = {
 /** A state: its name, its page, and what brings the page into it. */
 export type State = Named & {
   /**
+   * The windows of its page it is pictured in, by their labels (`WINDOWS`
+   * of `pick.ts`), where not all of them: what only a narrow window shows.
+   */
+  windows?: readonly string[];
+  /**
    * Bring the page into the state, with the window at the page's first width.
    * It ends on the page that is pictured, in the current tab.
    */
@@ -172,12 +177,11 @@ export async function fitWindow(
 
 /**
  * Take the picture of a state's page, as PNG in base64: the popup's
- * `<body>`, which is as wide as the popup; the tool's section of the options
- * page, whole, with the page around it as far as the main column's padding
- * (`px-6`), where the card's shadow and the glow of its buttons fall; the
- * window of a site's page, as the owner sees it. Firefox pictures no more of
- * an element than the viewport shows, so the viewport of the popup and of
- * the options page is made as tall as the page first, and its height put back
+ * `<body>`, which is as wide as the popup; the options page whole, the
+ * sidebar beside the tool's page (or the bar over it, in a narrow window);
+ * the window of a site's page, as the owner sees it. Firefox pictures no
+ * more than the viewport shows, so the viewport of the popup and of the
+ * options page is made as tall as the page first, and its height put back
  * after: the window of `width`.
  */
 export async function picture(
@@ -194,43 +198,13 @@ export async function picture(
   await settle(driver);
   const of: Record<PageName, () => Promise<string>> = {
     popup: () => driver.findElement(By.css("body")).takeScreenshot(),
-    options: () => around(driver, `section[aria-labelledby="${state.tool}"]`, 24),
+    options: () => driver.takeScreenshot(),
     site: () => driver.takeScreenshot(),
   };
   try {
     return await of[state.page]();
   } finally {
     if (state.page !== "site") await fitWindow(driver, width);
-  }
-}
-
-/**
- * A picture of what `selector` finds and `margin` pixels around it. Firefox
- * pictures an element as the page is drawn where the element is, whatever is
- * drawn there: the picture is of a box laid over it that nobody sees, and
- * that box is taken out again.
- */
-async function around(driver: WebDriver, selector: string, margin: number) {
-  const box = await driver.executeScript<WebElement>(
-    `const rect = document.querySelector(arguments[0]).getBoundingClientRect();
-     const box = document.createElement("div");
-     const left = Math.max(0, rect.left + scrollX - arguments[1]);
-     const top = Math.max(0, rect.top + scrollY - arguments[1]);
-     const right = Math.min(document.documentElement.scrollWidth, rect.right + scrollX + arguments[1]);
-     Object.assign(box.style, {
-       position: "absolute", left: left + "px", top: top + "px",
-       width: right - left + "px", height: rect.bottom + scrollY + arguments[1] - top + "px",
-       pointerEvents: "none", visibility: "hidden",
-     });
-     document.body.append(box);
-     return box;`,
-    selector,
-    margin,
-  );
-  try {
-    return await box.takeScreenshot();
-  } finally {
-    await driver.executeScript("arguments[0].remove();", box);
   }
 }
 

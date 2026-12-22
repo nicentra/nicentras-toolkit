@@ -5,9 +5,10 @@ import { ChoiceSelect } from "@/ui/choice-select";
 import { FieldReason } from "@/ui/field-reason";
 import { FilePick } from "@/ui/file-pick";
 import { Label } from "@/ui/label";
-import { SettingsGroup, SettingsRow } from "@/ui/section-card";
+import { SettingsRow } from "@/ui/section-card";
 import { Standing } from "@/ui/standing";
 import { Textarea } from "@/ui/textarea";
+import { ToolGroup } from "@/ui/tool-group";
 import { type Found, foundWords, type How, readScriptValues } from "./script-values";
 
 const HOW: Record<How, string> = {
@@ -52,7 +53,8 @@ export function ScriptImport({
   }
 
   return (
-    <SettingsGroup
+    <ToolGroup
+      id="from-the-user-script"
       title="From the user script"
       blurb="What the EH nHanced user script kept, brought over once: its lists, the scores, its options and its Transmission settings. Turn the script off in Tampermonkey then, or the search page gets both."
     >
@@ -127,7 +129,7 @@ export function ScriptImport({
           Export
         </Button>
       </SettingsRow>
-    </SettingsGroup>
+    </ToolGroup>
   );
 }
 
