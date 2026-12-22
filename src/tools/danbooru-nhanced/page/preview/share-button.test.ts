@@ -7,6 +7,7 @@ import { danbooruApi } from "../../../../test/danbooru-api";
 import { stubDanbooru } from "../../../../test/danbooru-fetch";
 import { fakePorts } from "../../../../test/ports";
 import { shareOnX } from "../../../twitter-nhanced/on-x";
+import { type Sight, writeSeen } from "../../../twitter-nhanced/seen";
 import * as twitterSettings from "../../../twitter-nhanced/settings";
 import { listen } from "../../messages";
 import { shareOnPixiv } from "../../pixiv";
@@ -39,8 +40,10 @@ beforeEach(() => {
   vi.spyOn(navigator, "clipboard", "get").mockReturnValue({
     writeText,
   } as unknown as Clipboard);
-  vi.mocked(shareOnX).mockImplementation(async (_, undo) =>
-    undo
+  vi.mocked(shareOnX).mockImplementation(async (id, undo) => {
+    // Twitter nHanced's page in the share's tab writes down what it did before it answers.
+    await seeOnTwitter(id, { liked: !undo, retweeted: !undo });
+    return undo
       ? { undone: { signedOut: false, like: "done", repost: "done" } }
       : {
           shared: {
@@ -50,8 +53,8 @@ beforeEach(() => {
             follow: "done",
             name: "made_up_artist",
           },
-        },
-  );
+        };
+  });
   vi.mocked(shareOnPixiv).mockImplementation(async (_, { undo }) => ({
     bookmark: "done",
     follow: undo ? "off" : "done",
@@ -97,6 +100,13 @@ async function openAt(id: number, { source }: { source?: string } = {}) {
 
 const button = (name: string) => screen.getByRole("button", { name });
 
+/** What Twitter nHanced writes down of a post it sees on Twitter, `ago` ms before now. */
+const seeOnTwitter = (id: string, sight: Sight, ago = 0) =>
+  writeSeen(new Map([[id, sight]]), Date.now() - ago);
+
+/** The badge of the source's site, by what it says. */
+const badge = () => screen.getByRole("img", { name: /^On / });
+
 /** Wait until the share's toast says `words`, among the page's live regions. */
 const said = (words: string) =>
   vi.waitFor(() =>
@@ -106,11 +116,14 @@ const said = (words: string) =>
   );
 
 describe("the preview's share button", () => {
-  it("stands right after the source's copy button", async () => {
+  it("stands right after the source's copy button, with the badge of its site between them", async () => {
     await openAt(1002);
 
     const copy = button("Copy source link");
-    expect(copy.nextElementSibling).toBe(button("Copy the link, like and repost on X"));
+    expect(copy.nextElementSibling).toBe(badge());
+    expect(badge().nextElementSibling).toBe(
+      button("Copy the link, like and repost on X"),
+    );
   });
 
   it("copies a post on X in the click, at Twitter nHanced's address, then likes and reposts it", async () => {
@@ -231,5 +244,139 @@ describe("the preview's share button", () => {
       "aria-pressed",
       "false",
     );
+  });
+});
+
+describe("the badge of the source's site, and the button's state", () => {
+  const HOURS = 60 * 60 * 1000;
+
+  it("says a post on Twitter was not seen liked or retweeted, and the button is not pressed", async () => {
+    await openAt(1002);
+
+    await vi.waitFor(() =>
+      expect(badge()).toHaveAccessibleName(
+        "On Twitter: not seen liked or retweeted in this browser",
+      ),
+    );
+    expect(badge()).toHaveTextContent("Twitter");
+    expect(badge()).toHaveAttribute(
+      "title",
+      "On Twitter: not seen liked or retweeted in this browser",
+    );
+    expect(button("Copy the link, like and repost on X")).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+  });
+
+  it("says a post seen liked and retweeted, and when, and the button is pressed: a click takes it back", async () => {
+    await seeOnTwitter(X_POST, { liked: true, retweeted: true }, 2 * HOURS + 60_000);
+    await openAt(1002);
+
+    await vi.waitFor(() =>
+      expect(badge()).toHaveAccessibleName(
+        "On Twitter: seen liked and retweeted, 2 hours ago",
+      ),
+    );
+    const pressed = button("Take back the like and the repost on X");
+    expect(pressed).toHaveAttribute("aria-pressed", "true");
+
+    fireEvent.click(pressed);
+
+    await said("Took back the like and the repost on X.");
+    expect(shareOnX).toHaveBeenCalledExactlyOnceWith(X_POST, true);
+    expect(writeText).not.toHaveBeenCalled();
+    expect(badge()).toHaveAccessibleName(
+      "On Twitter: not seen liked or retweeted in this browser",
+    );
+    expect(button("Copy the link, like and repost on X")).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+  });
+
+  it("says a post seen liked alone, and the button is not pressed: a click shares it", async () => {
+    await seeOnTwitter(X_POST, { liked: true, retweeted: false }, 5 * 60_000);
+    await openAt(1002);
+
+    await vi.waitFor(() =>
+      expect(badge()).toHaveAccessibleName("On Twitter: seen liked, 5 minutes ago"),
+    );
+    fireEvent.click(button("Copy the link, like and repost on X"));
+
+    await said("Copied the link, liked and reposted on X");
+    expect(shareOnX).toHaveBeenCalledExactlyOnceWith(X_POST, false);
+    expect(badge()).toHaveAccessibleName(
+      "On Twitter: seen liked and retweeted, just now",
+    );
+    expect(button("Take back the like and the repost on X")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("follows what a tab of Twitter writes down while the post is shown", async () => {
+    await openAt(1002);
+    await vi.waitFor(() =>
+      expect(badge()).toHaveAccessibleName(
+        "On Twitter: not seen liked or retweeted in this browser",
+      ),
+    );
+
+    await seeOnTwitter(X_POST, { liked: true, retweeted: true });
+
+    await vi.waitFor(() =>
+      expect(button("Take back the like and the repost on X")).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      ),
+    );
+    expect(badge()).toHaveAccessibleName(
+      "On Twitter: seen liked and retweeted, just now",
+    );
+
+    await seeOnTwitter(X_POST, { liked: false, retweeted: true });
+
+    await vi.waitFor(() =>
+      expect(badge()).toHaveAccessibleName("On Twitter: seen retweeted, just now"),
+    );
+    expect(button("Copy the link, like and repost on X")).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+  });
+
+  it.each([
+    ["X's own address", `https://x.com/made_up_artist/status/${X_POST}`],
+    ["X's address without the poster", `https://x.com/i/status/${X_POST}`],
+    ["Twitter's address", `https://twitter.com/made_up_artist/status/${X_POST}`],
+    ["a picture of it", `https://twitter.com/made_up_artist/status/${X_POST}/photo/1`],
+  ])("finds what was seen of a post by its id, at %s", async (_, source) => {
+    await seeOnTwitter(X_POST, { liked: true, retweeted: true }, 3 * HOURS);
+    await openAt(2001, { source });
+
+    await vi.waitFor(() =>
+      expect(badge()).toHaveAccessibleName(
+        "On Twitter: seen liked and retweeted, 3 hours ago",
+      ),
+    );
+    expect(button("Take back the like and the repost on X")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("names pixiv for a source there, and nothing more", async () => {
+    await openAt(1001);
+
+    expect(badge()).toHaveAccessibleName("On pixiv");
+    expect(badge()).toHaveTextContent("pixiv");
+  });
+
+  it("is not there for a source elsewhere", async () => {
+    await openAt(2001, { source: "https://example.org/made-up-work" });
+
+    expect(button("Copy the link")).toBeVisible();
+    expect(screen.queryByRole("img", { name: /^On / })).toBeNull();
   });
 });
