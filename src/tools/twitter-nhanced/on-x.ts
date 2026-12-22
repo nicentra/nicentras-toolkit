@@ -1,28 +1,28 @@
 // What Twitter nHanced does for another tool, from the background script:
-// share a post on X, or take its share back, by the share button's steps,
-// on the post's page in a tab of its own (#76). Danbooru nHanced's preview
-// asks it for a post whose source is on X. The share goes by Twitter
-// nHanced's settings (`follow`); the link the other tool copies, by its
-// `linkHost`.
+// share a post on Twitter, or take its share back, by the share button's
+// steps, on the post's page (#76). Danbooru nHanced's preview asks it for a
+// post whose source is on Twitter. The share goes by Twitter nHanced's
+// settings (`follow`); the link the other tool copies, by its `linkHost`.
 //
-// The tab is opened in the background (`active: false`), in Firefox's
-// default cookie store, whose X the owner is signed in to, at X's own
-// address of the post (`/i/status/<id>`). The tool's part in X's page is
-// asked by `tabs.sendMessage` once it is there, for a bounded time, and the
-// tab is closed again in every case: that tab, and no other.
-import { type Browser, browser } from "wxt/browser";
+// The post's page is opened at Twitter's own address of it
+// (`/i/status/<id>`, which Twitter may send on to `/<user>/status/<id>`) in
+// the background script's hidden tab (`inHiddenTab`), which is in Firefox's
+// default cookie store, whose Twitter the owner is signed in to. The tool's
+// part in the page is asked by `tabs.sendMessage` once Firefox says the tab
+// is loading the post's page, for a bounded time.
+import { browser } from "wxt/browser";
+import { inHiddenTab, type Turn } from "@/background/hidden-tab";
 import { isShareAnswer, type ShareAnswer, shareAsk } from "./messages";
 import { SITE } from "./site";
 
-/** The default cookie store: no container, no private window. */
-const DEFAULT_STORE = "firefox-default";
-
 /**
- * How long the page may take, in ms: to come (`come`), looked for every
- * `every`, and to answer once it is there (`answer`): X to show the post,
- * and three steps of 8 seconds at most, the follow's a few looks more. Once
- * it did something, the tab stays open a while longer (`settle`): X shows a
- * like as its request goes, and a tab closed at once could cut it off.
+ * How long the page may take, in ms: to begin loading, then to come
+ * (`come` each), looked for every `every`, and to answer once it is there
+ * (`answer`): Twitter to show the post, and three steps of 8 seconds at
+ * most, the follow's a few looks more. Once it did something, the tab stays
+ * on the page a while longer before it moves on or closes (`settle`):
+ * Twitter shows a like as its request goes, and a page left at once could
+ * cut it off.
  */
 export type OnXTimes = { come: number; answer: number; every: number; settle: number };
 
@@ -49,32 +49,39 @@ export type OnX = ShareAnswer | { slow: true };
 
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-/** Firefox's properties of a new tab, which the types (Chrome's) lack: its cookie store. */
-interface FirefoxCreateProperties extends Browser.tabs.CreateProperties {
-  cookieStoreId?: string;
+/**
+ * Whether `url` is the post `id`'s page on Twitter: `/i/status/<id>`, or the
+ * post's own address, which Twitter sends that on to.
+ */
+export function isPostPage(url: string, id: string): boolean {
+  try {
+    const { origin, pathname } = new URL(url);
+    const match = /^\/(?:\w{1,15}|i\/web)\/status\/(\d{1,25})\/?$/.exec(pathname);
+    return origin === SITE && match?.[1] === id;
+  } catch {
+    return false;
+  }
 }
 
-/** Share the post `id` on X, or take its share back (`undo`). */
+/** Share the post `id` on Twitter, or take its share back (`undo`). */
 export async function shareOnX(
   id: string,
   undo: boolean,
-  times: OnXTimes = ON_X_TIMES,
+  { times = ON_X_TIMES, ...turn }: { times?: OnXTimes } & Turn = {},
 ): Promise<OnX> {
-  const properties: FirefoxCreateProperties = {
-    url: `${SITE}/i/status/${id}`,
-    active: false,
-    cookieStoreId: DEFAULT_STORE,
-  };
-  const tabId = (await browser.tabs.create(properties)).id;
-  if (tabId === undefined) return { slow: true };
-  try {
-    const answer = await askPage(tabId, id, undo, times);
-    if (didSomething(answer)) await pause(times.settle);
-    return answer;
-  } finally {
-    // Gone already where the owner closed it: no error.
-    await browser.tabs.remove(tabId).catch(() => undefined);
-  }
+  const end = await inHiddenTab(
+    `${SITE}/i/status/${id}`,
+    (tabId) => askPage(tabId, id, undo, times),
+    {
+      ...turn,
+      arrived: (url) => isPostPage(url, id),
+      come: times.come,
+      settle: (answer) => (didSomething(answer) ? times.settle : 0),
+      // A page that did not answer may still be loading.
+      keeps: (answer) => !("slow" in answer),
+    },
+  );
+  return "value" in end ? end.value : { slow: true };
 }
 
 /**

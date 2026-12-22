@@ -127,7 +127,7 @@ describe("the preview's share button", () => {
     await said(
       "Copied the link, liked and reposted on X, and followed @made_up_artist.",
     );
-    expect(shareOnX).toHaveBeenCalledExactlyOnceWith(X_POST, false);
+    expect(shareOnX).toHaveBeenCalledExactlyOnceWith(X_POST, false, expect.anything());
     // The background script asked Danbooru for the source, without the browser's cookies.
     expect(asked).toEqual([
       expect.objectContaining({ method: "GET", credentials: "omit" }),
@@ -151,7 +151,7 @@ describe("the preview's share button", () => {
         "false",
       ),
     );
-    expect(shareOnX).toHaveBeenLastCalledWith(X_POST, true);
+    expect(shareOnX).toHaveBeenLastCalledWith(X_POST, true, expect.anything());
     expect(writeText).not.toHaveBeenCalled();
   });
 
@@ -175,10 +175,12 @@ describe("the preview's share button", () => {
       "https://www.pixiv.net/artworks/9001",
     );
     await said("Copied the link, bookmarked on pixiv, and followed Made-up Painter.");
-    expect(shareOnPixiv).toHaveBeenCalledExactlyOnceWith(9001, {
-      undo: false,
-      follow: true,
-    });
+    expect(shareOnPixiv).toHaveBeenCalledExactlyOnceWith(
+      9001,
+      { undo: false, follow: true },
+      undefined,
+      expect.anything(),
+    );
     expect(button("Take back the bookmark on pixiv")).toHaveAttribute(
       "aria-pressed",
       "true",

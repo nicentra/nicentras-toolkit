@@ -1,8 +1,10 @@
-import { describe, expect, it, vi } from "vitest";
-import type { Browser } from "wxt/browser";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { type HiddenJob, inHiddenTab } from "@/background/hidden-tab";
 import { promised } from "../../test/browser";
 import type { ShareAnswer } from "./messages";
-import { shareOnX } from "./on-x";
+import { isPostPage, type OnX, shareOnX } from "./on-x";
+
+vi.mock("@/background/hidden-tab", () => ({ inHiddenTab: vi.fn() }));
 
 const TAB = 77;
 const ID = "1870000000000000001";
@@ -17,19 +19,27 @@ const SHARED: ShareAnswer = {
   },
 };
 
-/** The post's tab, which the page in it answers as `answers` say, one after the other. */
-function tab(...answers: (() => Promise<unknown>)[]) {
-  const create = vi
-    .spyOn(promised.tabs, "create")
-    .mockResolvedValue({ id: TAB } as Browser.tabs.Tab);
-  let asked = 0;
-  const sendMessage = vi
+beforeEach(() => {
+  // The hidden tab, at the post's page: the work runs in it at once.
+  vi.mocked(inHiddenTab).mockImplementation(async (_, work) => ({
+    value: await work(TAB),
+  }));
+});
+
+/** How the share asked the hidden tab: its address, and its way in it. */
+function asked(): { url: string; job: HiddenJob<OnX> } {
+  const [url = "", , job] = vi.mocked(inHiddenTab).mock.calls[0] ?? [];
+  return { url, job: job as HiddenJob<OnX> };
+}
+
+/** The page in the tab, which answers as `answers` say, one after the other. */
+function page(...answers: (() => Promise<unknown>)[]) {
+  let heard = 0;
+  return vi
     .spyOn(promised.tabs, "sendMessage")
     .mockImplementation(() =>
-      (answers[Math.min(asked++, answers.length - 1)] ?? notThere)(),
+      (answers[Math.min(heard++, answers.length - 1)] ?? notThere)(),
     );
-  const remove = vi.spyOn(promised.tabs, "remove").mockResolvedValue(undefined);
-  return { create, sendMessage, remove };
 }
 
 /** No content script in the tab yet: Firefox refuses the message. */
@@ -38,66 +48,87 @@ const notThere = () =>
     new Error("Could not establish connection. Receiving end does not exist."),
   );
 
-describe("a post shared on X for another tool", () => {
-  it("is opened at X's address of it, in the background, outside containers, and closed", async () => {
-    const { create, sendMessage, remove } = tab(async () => SHARED);
+describe("a post shared on Twitter for another tool", () => {
+  it("is opened at Twitter's address of it in the hidden tab, whose page is asked to share it", async () => {
+    const sendMessage = page(async () => SHARED);
+    const turn = { waiting: vi.fn(), begins: vi.fn() };
 
-    expect(await shareOnX(ID, false, TIMES)).toEqual(SHARED);
-    expect(create).toHaveBeenCalledExactlyOnceWith({
-      url: `https://x.com/i/status/${ID}`,
-      active: false,
-      cookieStoreId: "firefox-default",
-    });
+    expect(await shareOnX(ID, false, { times: TIMES, ...turn })).toEqual(SHARED);
+    const { url, job } = asked();
+    expect(url).toBe(`https://x.com/i/status/${ID}`);
+    expect(job).toMatchObject({ ...turn, come: TIMES.come });
     expect(sendMessage).toHaveBeenCalledExactlyOnceWith(TAB, {
       tool: "twitter-nhanced",
       ask: "share",
       id: ID,
     });
-    expect(remove).toHaveBeenCalledExactlyOnceWith(TAB);
+  });
+
+  it("takes the post's page where Twitter sends it on to the poster's address, and no other page", async () => {
+    page(async () => SHARED);
+    await shareOnX(ID, false, { times: TIMES });
+    const { arrived } = asked().job;
+
+    expect(arrived(`https://x.com/i/status/${ID}`)).toBe(true);
+    expect(arrived(`https://x.com/made_up_artist/status/${ID}`)).toBe(true);
+    expect(arrived(`https://x.com/i/web/status/${ID}`)).toBe(true);
+    expect(arrived("https://x.com/made_up_artist/status/1870000000000000002")).toBe(
+      false,
+    );
+    expect(arrived(`https://x.com/made_up_artist/status/${ID}/photo/1`)).toBe(false);
+    expect(arrived(`https://twitter.com/made_up_artist/status/${ID}`)).toBe(false);
+    expect(arrived(`https://x.com.example/made_up_artist/status/${ID}`)).toBe(false);
+    expect(arrived("https://x.com/home")).toBe(false);
+    expect(isPostPage("not an address", ID)).toBe(false);
   });
 
   it("is asked again until the page's script is there to answer", async () => {
     const undone: ShareAnswer = {
       undone: { signedOut: false, like: "done", repost: "done" },
     };
-    const { sendMessage, remove } = tab(notThere, notThere, async () => undone);
+    const sendMessage = page(notThere, notThere, async () => undone);
 
-    expect(await shareOnX(ID, true, TIMES)).toEqual(undone);
+    expect(await shareOnX(ID, true, { times: TIMES })).toEqual(undone);
     expect(sendMessage).toHaveBeenCalledTimes(3);
     expect(sendMessage).toHaveBeenLastCalledWith(TAB, {
       tool: "twitter-nhanced",
       ask: "undo",
       id: ID,
     });
-    expect(remove).toHaveBeenCalledExactlyOnceWith(TAB);
   });
 
-  it("is given up, and its tab closed, where the page never comes", async () => {
-    const { remove } = tab(notThere);
+  it("is given up where the page's script never comes", async () => {
+    page(notThere);
 
-    expect(await shareOnX(ID, false, TIMES)).toEqual({ slow: true });
-    expect(remove).toHaveBeenCalledExactlyOnceWith(TAB);
+    expect(await shareOnX(ID, false, { times: TIMES })).toEqual({ slow: true });
   });
 
-  it("is given up, and its tab closed, where the page does not answer in time", async () => {
-    const { remove } = tab(() => new Promise(() => undefined));
+  it("is given up where the page does not answer in time", async () => {
+    page(() => new Promise(() => undefined));
 
-    expect(await shareOnX(ID, false, TIMES)).toEqual({ slow: true });
-    expect(remove).toHaveBeenCalledExactlyOnceWith(TAB);
+    expect(await shareOnX(ID, false, { times: TIMES })).toEqual({ slow: true });
+  });
+
+  it("is given up where the tab did not begin to load the post's page, and its page is not asked", async () => {
+    vi.mocked(inHiddenTab).mockResolvedValue({ notThere: true });
+    const sendMessage = page(async () => SHARED);
+
+    expect(await shareOnX(ID, false, { times: TIMES })).toEqual({ slow: true });
+    expect(sendMessage).not.toHaveBeenCalled();
   });
 
   it("takes no answer of another form, and asks again", async () => {
-    const { sendMessage } = tab(
+    const sendMessage = page(
       async () => undefined,
       async () => ({ notShown: true }),
     );
 
-    expect(await shareOnX(ID, false, TIMES)).toEqual({ notShown: true });
+    expect(await shareOnX(ID, false, { times: TIMES })).toEqual({ notShown: true });
     expect(sendMessage).toHaveBeenCalledTimes(2);
   });
 
   it.each([
-    ["it did something", SHARED, true],
+    ["it did something", SHARED, TIMES.settle],
     [
       "it did nothing",
       {
@@ -109,33 +140,37 @@ describe("a post shared on X for another tool", () => {
           name: "made_up_artist",
         },
       } satisfies ShareAnswer,
-      false,
+      0,
     ],
-    ["X was signed out", { shared: { signedOut: true } } satisfies ShareAnswer, false],
+    [
+      "Twitter was signed out",
+      { shared: { signedOut: true } } satisfies ShareAnswer,
+      0,
+    ],
+    [
+      "it took a like back",
+      {
+        undone: { signedOut: false, like: "done", repost: "already" },
+      } satisfies ShareAnswer,
+      TIMES.settle,
+    ],
   ])(
-    "keeps the tab open a moment where %s, so that X's requests go through",
-    async (_, answer, waits) => {
-      let answered = 0;
-      const { remove } = tab(async () => {
-        answered = Date.now();
-        return answer;
-      });
-      let closed = 0;
-      remove.mockImplementation(async () => {
-        closed = Date.now();
-      });
+    "keeps the tab on the page a moment where %s, so that Twitter's requests go through",
+    async (_, answer, settle) => {
+      page(async () => answer);
+      await shareOnX(ID, false, { times: TIMES });
 
-      await shareOnX(ID, false, TIMES);
-
-      if (waits) expect(closed - answered).toBeGreaterThanOrEqual(TIMES.settle - 5);
-      else expect(closed - answered).toBeLessThan(TIMES.settle - 5);
+      expect(asked().job.settle?.(answer)).toBe(settle);
     },
   );
 
-  it("is no error where the owner closed its tab first", async () => {
-    const { remove } = tab(async () => SHARED);
-    remove.mockRejectedValue(new Error("Invalid tab ID: 77"));
+  it("says the next job cannot count on a page that did not answer, which may still be loading", async () => {
+    page(async () => SHARED);
+    await shareOnX(ID, false, { times: TIMES });
+    const { keeps } = asked().job;
 
-    expect(await shareOnX(ID, false, TIMES)).toEqual(SHARED);
+    expect(keeps?.({ slow: true })).toBe(false);
+    expect(keeps?.(SHARED)).toBe(true);
+    expect(keeps?.({ notShown: true })).toBe(true);
   });
 });

@@ -7,7 +7,10 @@
 // On X, the share is Twitter nHanced's (`shareOnX`), by its settings; on
 // pixiv, it is this tool's (`shareOnPixiv`), with its `followOnPixiv`. Both
 // act as the account signed in in Firefox's default cookie store, so only a
-// tab outside containers and private windows asks.
+// tab outside containers and private windows asks. Both work in the
+// background script's one hidden tab, one share after the other
+// (`inHiddenTab`): a share asked while another is under way waits for it,
+// and says so.
 
 import { browser } from "wxt/browser";
 import { shareOnX } from "../twitter-nhanced/on-x";
@@ -31,6 +34,9 @@ export class Failure extends Error {}
 
 /** The default cookie store: no container, no private window. */
 const DEFAULT_STORE = "firefox-default";
+
+/** What a share says while it waits for the one before it, in the tab both work in. */
+export const WAITING = "Waiting for the share before it…";
 
 /** Whether a step went through: done now, or so already. */
 const through = (outcome: string) => outcome === "done" || outcome === "already";
@@ -56,8 +62,11 @@ export async function sharePost(
   step("Asking Danbooru for the post's source…");
   const kind = sourceKind(await sourceOf(post, undo));
   if (kind.kind === "x") {
-    step(undo ? "Taking the share back on X…" : "Liking and reposting on X…");
-    const onX = await shareOnX(kind.id, undo);
+    const onX = await shareOnX(kind.id, undo, {
+      waiting: () => step(WAITING),
+      begins: () =>
+        step(undo ? "Taking the share back on X…" : "Liking and reposting on X…"),
+    });
     if ("slow" in onX)
       throw failed(undo, "X did not show the post in time, so nothing was done there.");
     if ("notShown" in onX)
@@ -86,9 +95,12 @@ export async function sharePost(
         undo,
         "Firefox does not let the extension into pixiv, so nothing was done there: allow it in the extension's permissions, in about:addons.",
       );
-    step(undo ? "Taking the bookmark back on pixiv…" : "Bookmarking on pixiv…");
     const follow = await settings.get("followOnPixiv");
-    const onPixiv = await shareOnPixiv(kind.id, { undo, follow });
+    const onPixiv = await shareOnPixiv(kind.id, { undo, follow }, undefined, {
+      waiting: () => step(WAITING),
+      begins: () =>
+        step(undo ? "Taking the bookmark back on pixiv…" : "Bookmarking on pixiv…"),
+    });
     return pixivEnd(onPixiv, undo);
   }
   throw failed(
