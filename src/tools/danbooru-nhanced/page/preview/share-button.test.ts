@@ -1,11 +1,12 @@
 import { fireEvent, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeBrowser } from "wxt/testing/fake-browser";
+import { promised } from "../../../../test/browser";
 import { postsPage, showDanbooru } from "../../../../test/danbooru";
 import { danbooruApi } from "../../../../test/danbooru-api";
 import { stubDanbooru } from "../../../../test/danbooru-fetch";
 import { fakePorts } from "../../../../test/ports";
-import { shareOnPixiv } from "../../../pixiv-nhanced/on-pixiv";
+import { isBookmarked, shareOnPixiv } from "../../../pixiv-nhanced/on-pixiv";
 import * as pixivSettings from "../../../pixiv-nhanced/settings";
 import { shareOnX } from "../../../twitter-nhanced/on-x";
 import { type Sight, writeSeen } from "../../../twitter-nhanced/seen";
@@ -14,9 +15,13 @@ import { listen } from "../../messages";
 import * as settings from "../../settings";
 import { SITE } from "../../site";
 import { start } from "../main";
+import { BOOKMARK_DELAY } from "./share-button";
 
 vi.mock("../../../twitter-nhanced/on-x", () => ({ shareOnX: vi.fn() }));
-vi.mock("../../../pixiv-nhanced/on-pixiv", () => ({ shareOnPixiv: vi.fn() }));
+vi.mock("../../../pixiv-nhanced/on-pixiv", () => ({
+  shareOnPixiv: vi.fn(),
+  isBookmarked: vi.fn(),
+}));
 
 const FROM_DANBOORU = {
   id: fakeBrowser.runtime.id,
@@ -50,6 +55,8 @@ beforeEach(() => {
           },
         };
   });
+  // pixiv says the work is not bookmarked, until a test says otherwise.
+  vi.mocked(isBookmarked).mockResolvedValue(false);
   vi.mocked(shareOnPixiv).mockImplementation(async (_, undo) =>
     undo
       ? { undone: { bookmark: "done" } }
@@ -77,7 +84,20 @@ async function openAt(id: number, { source }: { source?: string } = {}) {
   if (other && source !== undefined) other.source = source;
   const site = stubDanbooru({ api });
   listen();
-  fakePorts({ ...FROM_DANBOORU, url: `${SITE}${location.pathname}${location.search}` });
+  const sender = {
+    ...FROM_DANBOORU,
+    url: `${SITE}${location.pathname}${location.search}`,
+  };
+  fakePorts(sender);
+  // The page's messages reach the background script's listener, from the page.
+  vi.spyOn(promised.runtime, "sendMessage").mockImplementation(async (message) => {
+    const answers = await fakeBrowser.runtime.onMessage.trigger(
+      message,
+      sender as object,
+      () => undefined,
+    );
+    return answers.find((answer) => answer !== undefined);
+  });
   const lightbox = await start({ navigate: () => undefined, signal: stop.signal });
   document
     .querySelector(`#post_${id} a.post-preview-link`)
@@ -101,6 +121,8 @@ const seeOnTwitter = (id: string, sight: Sight, ago = 0) =>
 
 /** The badge of the source's site, by what it says. */
 const badge = () => screen.getByRole("img", { name: /^On / });
+/** The badge's heart, which says whether the work is bookmarked on pixiv. */
+const heart = () => badge().querySelector(".dbx-lb-site-bookmarked");
 
 /** Wait until the share's toast says `words`, among the page's live regions. */
 const said = (words: string) =>
@@ -422,11 +444,118 @@ describe("the badge of the source's site, and the button's state", () => {
     );
   });
 
-  it("names pixiv for a source there, and nothing more", async () => {
+  it("names pixiv for a source there, until pixiv says whether the work is bookmarked", async () => {
+    let answer: (bookmarked: boolean) => void = () => undefined;
+    vi.mocked(isBookmarked).mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
     await openAt(1001);
 
     expect(badge()).toHaveAccessibleName("On pixiv");
     expect(badge()).toHaveTextContent("pixiv");
+    expect(heart()).not.toBeVisible();
+    await vi.waitFor(() =>
+      expect(isBookmarked).toHaveBeenCalledExactlyOnceWith("9001"),
+    );
+
+    answer(false);
+
+    await vi.waitFor(() =>
+      expect(badge()).toHaveAccessibleName("On pixiv: not bookmarked"),
+    );
+    expect(badge()).toHaveAttribute("title", "On pixiv: not bookmarked");
+    expect(heart()).toBeVisible();
+    expect(heart()).not.toHaveClass("dbx-lit");
+    expect(button("Copy the link and bookmark on pixiv")).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+  });
+
+  it("says a work pixiv says is bookmarked, and the button is pressed: a click takes it back", async () => {
+    vi.mocked(isBookmarked).mockResolvedValue(true);
+    await openAt(1001);
+
+    await vi.waitFor(() =>
+      expect(badge()).toHaveAccessibleName("On pixiv: bookmarked"),
+    );
+    expect(heart()).toHaveClass("dbx-lit");
+    const pressed = button("Take back the bookmark on pixiv");
+    expect(pressed).toHaveAttribute("aria-pressed", "true");
+
+    fireEvent.click(pressed);
+
+    await said("Took back the bookmark on pixiv.");
+    expect(shareOnPixiv).toHaveBeenCalledExactlyOnceWith(
+      "9001",
+      true,
+      expect.anything(),
+    );
+    expect(writeText).not.toHaveBeenCalled();
+    expect(badge()).toHaveAccessibleName("On pixiv: not bookmarked");
+    expect(button("Copy the link and bookmark on pixiv")).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+  });
+
+  it("says what a share from here left, without asking pixiv again", async () => {
+    await openAt(1001);
+    await vi.waitFor(() =>
+      expect(badge()).toHaveAccessibleName("On pixiv: not bookmarked"),
+    );
+
+    fireEvent.click(button("Copy the link and bookmark on pixiv"));
+
+    await said("Copied the link, bookmarked on pixiv");
+    expect(badge()).toHaveAccessibleName("On pixiv: bookmarked");
+    expect(isBookmarked).toHaveBeenCalledOnce();
+  });
+
+  it("names pixiv alone where pixiv could not tell, and a click shares", async () => {
+    vi.mocked(isBookmarked).mockResolvedValue(null);
+    await openAt(1001);
+    await vi.waitFor(() => expect(isBookmarked).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(badge()).toHaveAccessibleName("On pixiv");
+    expect(heart()).not.toBeVisible();
+    expect(button("Copy the link and bookmark on pixiv")).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+  });
+
+  it("asks pixiv nothing of a post gone past at once, and asks once of a post shown a moment", async () => {
+    await openAt(1002);
+    const go = (key: string, id: number) => {
+      fireEvent.keyDown(window, { key });
+      return vi.waitFor(() =>
+        expect(document.querySelector(".dbx-lb-media")).toHaveAttribute(
+          "data-post-id",
+          String(id),
+        ),
+      );
+    };
+
+    await go("ArrowLeft", 1001);
+    await go("ArrowRight", 1002);
+    await new Promise((resolve) => setTimeout(resolve, BOOKMARK_DELAY + 100));
+    expect(isBookmarked).not.toHaveBeenCalled();
+
+    await go("ArrowLeft", 1001);
+    await vi.waitFor(() =>
+      expect(badge()).toHaveAccessibleName("On pixiv: not bookmarked"),
+    );
+    await go("ArrowRight", 1002);
+    await go("ArrowLeft", 1001);
+    await new Promise((resolve) => setTimeout(resolve, BOOKMARK_DELAY + 100));
+
+    // What pixiv said is kept for the page's life.
+    expect(isBookmarked).toHaveBeenCalledOnce();
+    expect(badge()).toHaveAccessibleName("On pixiv: not bookmarked");
   });
 
   it("is not there for a source elsewhere", async () => {

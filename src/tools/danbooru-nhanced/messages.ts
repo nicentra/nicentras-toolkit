@@ -1,7 +1,8 @@
 // How the tool's part in Danbooru's page asks the background script for what
-// a web page cannot do: open the options page, and share a post's source on
-// X or pixiv (#76). A message names the tool, so that each tool's listener
-// answers its own.
+// a web page cannot do: open the options page, share a post's source on X or
+// pixiv (#76), and ask pixiv whether the work a source names is bookmarked
+// (#81). A message names the tool, so that each tool's listener answers its
+// own.
 //
 // The listener answers a content script, which Media Toolkit's never does, and
 // so answers only this: a message of the tool's, of a kind it knows, with no
@@ -15,11 +16,21 @@
 // background script asks Danbooru's API for the post's source, as what the
 // page says is not trusted. What it does is no more than the owner does by
 // hand on X and pixiv, on a click in the page: it touches nothing of
-// another tool's but what Twitter nHanced gives for it (`shareOnX`), nothing
-// of a session, and no tab but the one it opens.
+// another tool's but what Twitter nHanced and Pixiv nHanced give for it
+// (`shareOnX`, `shareOnPixiv`), nothing of a session, and no tab but the
+// one it opens.
+//
+// Whether a work is bookmarked is asked as a message, of the work's id
+// alone, read as pixiv's digits, for a tab outside containers and private
+// windows, whose pixiv is the account's of Firefox's default cookie store.
+// It is Pixiv nHanced's ask (`isBookmarked`), with that store's cookies, and
+// answers a yes, a no, or that it could not tell, and nothing more of
+// pixiv's answer; a tab of another store hears that it could not tell.
 import { type Browser, browser } from "wxt/browser";
 import { keptAwake } from "@/background/awake";
 import { showSection } from "@/ui/show-section";
+import { isWorkId } from "../pixiv-nhanced/link";
+import { isBookmarked } from "../pixiv-nhanced/on-pixiv";
 import { Failure, type ShareAsk, type ShareEnd, sharePost } from "./share";
 import { SECTION, SITE } from "./site";
 
@@ -27,6 +38,12 @@ const TOOL = "danbooru-nhanced";
 
 /** What the page asks as a message: show the tool's section of the options page. */
 type Message = { tool: typeof TOOL; ask: "openOptions" };
+
+/** What the page asks as a message: whether the work `work` is bookmarked on pixiv. */
+type BookmarkMessage = { tool: typeof TOOL; ask: "bookmarked"; work: string };
+
+/** The answer: bookmarked or not, or null where that could not be told. */
+export type BookmarkAnswer = { bookmarked: boolean | null };
 
 /** What the page asks over a port: share a post's source, or take the share back. */
 type ShareMessage = { tool: typeof TOOL; ask: "share" } & ShareAsk;
@@ -39,6 +56,28 @@ interface FirefoxTab extends Browser.tabs.Tab {
 /** Ask the background script, from the page. */
 export async function ask(what: Message["ask"]): Promise<void> {
   await browser.runtime.sendMessage({ tool: TOOL, ask: what } satisfies Message);
+}
+
+/** The default cookie store: no container, no private window. */
+const DEFAULT_STORE = "firefox-default";
+
+/**
+ * Whether the work `work` is bookmarked on pixiv, from the page: null where
+ * that could not be told, or the background script did not answer.
+ */
+export async function askBookmarked(work: number): Promise<boolean | null> {
+  try {
+    const answer: unknown = await browser.runtime.sendMessage({
+      tool: TOOL,
+      ask: "bookmarked",
+      work: String(work),
+    } satisfies BookmarkMessage);
+    if (typeof answer !== "object" || answer === null || !("bookmarked" in answer))
+      return null;
+    return typeof answer.bookmarked === "boolean" ? answer.bookmarked : null;
+  } catch {
+    return null;
+  }
 }
 
 /** What goes back over the port of a share: each step, then how it ended. */
@@ -99,8 +138,10 @@ export function askShare(
 export function listen(): void {
   browser.runtime.onMessage.addListener(
     (message: unknown, sender: Browser.runtime.MessageSender) => {
-      if (!isMessage(message) || !fromDanbooru(sender)) return undefined;
-      return openSection();
+      if (!fromDanbooru(sender)) return undefined;
+      if (isMessage(message)) return openSection();
+      if (isBookmarkMessage(message)) return bookmarkedFor(message.work, sender);
+      return undefined;
     },
   );
 
@@ -160,6 +201,32 @@ export function isMessage(message: unknown): message is Message {
     "ask" in message &&
     message.ask === "openOptions"
   );
+}
+
+/** Whether `message` asks whether a work is bookmarked, field by field. */
+export function isBookmarkMessage(message: unknown): message is BookmarkMessage {
+  if (typeof message !== "object" || message === null || Array.isArray(message))
+    return false;
+  const { tool, ask: kind, work, ...rest } = message as Record<string, unknown>;
+  return (
+    Object.keys(rest).length === 0 &&
+    tool === TOOL &&
+    kind === "bookmarked" &&
+    isWorkId(work)
+  );
+}
+
+/**
+ * Whether the work is bookmarked, as pixiv tells the account of Firefox's
+ * default cookie store: asked only for a tab of that store.
+ */
+async function bookmarkedFor(
+  work: string,
+  sender: Browser.runtime.MessageSender,
+): Promise<BookmarkAnswer> {
+  if ((sender.tab as FirefoxTab | undefined)?.cookieStoreId !== DEFAULT_STORE)
+    return { bookmarked: null };
+  return { bookmarked: await keptAwake(() => isBookmarked(work)) };
 }
 
 /** Whether `message` is a share the port answers, field by field. */

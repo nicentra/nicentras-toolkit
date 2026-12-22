@@ -30,20 +30,33 @@ describe("what the badge says", () => {
   const POST = { kind: "x", user: null, id: "1870000000000000001" } as const;
 
   it("names Twitter alone while what was seen is read", () => {
-    expect(badgeWords(POST, undefined, 0)).toBe("On Twitter");
+    expect(badgeWords(POST, {}, 0)).toBe("On Twitter");
   });
 
   it("says what was seen, never what was not done", () => {
-    expect(badgeWords(POST, null, 0)).toBe(
+    expect(badgeWords(POST, { seen: null }, 0)).toBe(
       "On Twitter: not seen liked or retweeted in this browser",
     );
     expect(
-      badgeWords(POST, { liked: false, retweeted: true, at: 1_000 }, 1_000 + 3 * DAY),
+      badgeWords(
+        POST,
+        { seen: { liked: false, retweeted: true, at: 1_000 } },
+        1_000 + 3 * DAY,
+      ),
     ).toBe("On Twitter: seen retweeted, 3 days ago");
   });
 
-  it("names pixiv alone, and nothing for a source elsewhere", () => {
-    expect(badgeWords({ kind: "pixiv", id: 9001 }, undefined, 0)).toBe("On pixiv");
-    expect(badgeWords({ kind: "other" }, null, 0)).toBeNull();
+  it("says whether pixiv says the work is bookmarked, and names pixiv alone while it does not", () => {
+    const WORK = { kind: "pixiv", id: 9001 } as const;
+    expect(badgeWords(WORK, { bookmarked: true }, 0)).toBe("On pixiv: bookmarked");
+    expect(badgeWords(WORK, { bookmarked: false }, 0)).toBe("On pixiv: not bookmarked");
+    expect(badgeWords(WORK, {}, 0)).toBe("On pixiv");
+    expect(badgeWords(WORK, { bookmarked: null }, 0)).toBe("On pixiv");
+  });
+
+  it("says nothing for a source elsewhere", () => {
+    expect(
+      badgeWords({ kind: "other" }, { seen: null, bookmarked: true }, 0),
+    ).toBeNull();
   });
 });
