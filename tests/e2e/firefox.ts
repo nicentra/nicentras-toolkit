@@ -41,6 +41,21 @@ export type BackgroundState = "starting" | "running" | "suspending" | "stopped";
 /** A change of the background script's state, and when, in ms since 1970. */
 export type BackgroundChange = { at: number; state: BackgroundState };
 
+/**
+ * What became of a tab of Firefox's window, as its tab strip sees it: it was
+ * opened, hidden, shown or closed, or its page changed (`load`, a top-level
+ * location change, `url` being the new address). `tab` names the tab for as
+ * long as Firefox runs, `hidden` is whether it was hidden then, and `at` is
+ * in ms of the window's clock.
+ */
+export type TabChange = {
+  at: number;
+  change: "open" | "hide" | "show" | "close" | "load";
+  tab: string;
+  hidden: boolean;
+  url: string | null;
+};
+
 export type Toolkit = {
   driver: WebDriver;
   /** The address of one of the extension's own pages, such as `popup.html`. */
@@ -55,6 +70,10 @@ export type Toolkit = {
    * when it quits or crashes in the middle of something.
    */
   stopBackground(): Promise<void>;
+  /** Every change of a tab of Firefox's window since it started, as its tab strip sees it. */
+  tabChanges(): Promise<TabChange[]>;
+  /** The addresses of the tabs the tab strip shows, the hidden ones left out. */
+  shownTabs(): Promise<string[]>;
   /** What the proxy refused, as `host:port` or an address. */
   refused: string[];
   quit(): Promise<void>;
@@ -122,6 +141,7 @@ export async function startFirefox({
   try {
     await driver.installWebExtension(BUILT, { permanent: false });
     await privileged(driver, WATCH_BACKGROUND, id);
+    await privileged(driver, WATCH_TABS);
   } catch (error) {
     await driver.quit();
     await proxy.close();
@@ -133,6 +153,8 @@ export async function startFirefox({
     page: (name) => `moz-extension://${HOST}/${name}`,
     backgroundChanges: () => privileged(driver, READ_BACKGROUND, id),
     stopBackground: () => privileged(driver, STOP_BACKGROUND, id),
+    tabChanges: () => privileged(driver, READ_TABS),
+    shownTabs: () => privileged(driver, SHOWN_TABS),
     refused: proxy.refused,
     quit: async () => {
       try {
@@ -179,6 +201,47 @@ const STOP_BACKGROUND = `
     ignoreDevToolsAttached: true,
     disableResetIdleForTest: true,
   });
+`;
+
+// Run on Firefox's own side: write down what becomes of each tab of the
+// window, by its tab strip's own events and its browsers' location changes,
+// which no page of the extension sees as they happen. A tab is named by its
+// panel's id. The list is kept on the window.
+const WATCH_TABS = `
+  const win = Services.wm.getMostRecentWindow("navigator:browser");
+  const changes = (win.toolkitTabChanges = []);
+  const note = (change, tab, url) =>
+    changes.push({
+      at: win.performance.now(),
+      change,
+      tab: tab.linkedPanel,
+      hidden: tab.hidden,
+      url: url ?? tab.linkedBrowser?.currentURI?.spec ?? null,
+    });
+  for (const [type, change] of [
+    ["TabOpen", "open"],
+    ["TabHide", "hide"],
+    ["TabShow", "show"],
+    ["TabClose", "close"],
+  ])
+    win.gBrowser.tabContainer.addEventListener(type, (event) => note(change, event.target));
+  win.gBrowser.addTabsProgressListener({
+    onLocationChange(browser, webProgress, request, location) {
+      if (!webProgress.isTopLevel) return;
+      const tab = win.gBrowser.getTabForBrowser(browser);
+      if (tab) note("load", tab, location.spec);
+    },
+  });
+`;
+
+const READ_TABS = `
+  return [...Services.wm.getMostRecentWindow("navigator:browser").toolkitTabChanges];
+`;
+
+const SHOWN_TABS = `
+  return Services.wm
+    .getMostRecentWindow("navigator:browser")
+    .gBrowser.visibleTabs.map((tab) => tab.linkedBrowser.currentURI.spec);
 `;
 
 /** Run a script on Firefox's privileged side, and come back to the pages. */
