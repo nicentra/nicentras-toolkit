@@ -3,12 +3,15 @@ import { fakeBrowser } from "wxt/testing/fake-browser";
 import {
   clampInt,
   DEFAULTS,
+  isScriptName,
+  isSettingName,
   get,
   getAll,
   readSavedSearches,
   readSetting,
   readToolbarItems,
   readVolume,
+  SETTING_NAMES,
   set,
   setSome,
   watch,
@@ -42,7 +45,15 @@ describe("the script's rules", () => {
       volume: 1,
       loopVideos: true,
       galleryMode: false,
+      // The tool's own, not the script's (#76).
+      followOnPixiv: true,
     });
+  });
+
+  it("keeps the follow on pixiv apart from the script's twelve values", () => {
+    expect(SETTING_NAMES.filter(isScriptName)).toHaveLength(12);
+    expect(isScriptName("followOnPixiv")).toBe(false);
+    expect(isSettingName("followOnPixiv")).toBe(true);
   });
 
   it.each([

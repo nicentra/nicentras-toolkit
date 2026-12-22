@@ -837,6 +837,14 @@ html.dbx-ui {
   .dbx-lb-copy.dbx-active {
     color: var(--success-color, #3fb950);
   }
+  /* Shared: pressed until the share is taken back (#76). */
+  .dbx-lb-share[aria-pressed="true"] {
+    color: var(--link-color, #009be6);
+  }
+  .dbx-lb-share[aria-busy="true"] {
+    opacity: 0.6;
+    cursor: progress;
+  }
 
   @media (max-width: 640px) {
     .dbx-lb-stage {

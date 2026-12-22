@@ -69,6 +69,12 @@ export function PreviewSettings({
           chosen={kept.imageQuality}
           onChange={(imageQuality) => keep({ imageQuality })}
         />
+        <FoundFlag
+          label="Follow the artist on pixiv when sharing"
+          help="The share button beside the source's copies the link and bookmarks the work on pixiv, and follows its artist where this is on. A source on X goes by Twitter nHanced's settings: the link's address, and whether the poster is followed."
+          on={kept.followOnPixiv}
+          onChange={(followOnPixiv) => keep({ followOnPixiv })}
+        />
       </ToolGroup>
       <ToolGroup id="videos" title="Videos">
         <FoundFlag

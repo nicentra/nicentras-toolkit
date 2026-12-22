@@ -145,6 +145,41 @@ export function openDialog({
 }
 
 /**
+ * A toast that says each step of what is under way, then how it ended, in
+ * one place, and stays for longer than `toast` does: the sentences of a share
+ * (#76) take a moment to read.
+ */
+export function stepToast(): {
+  step(message: string): void;
+  end(message: string, type?: "info" | "error"): void;
+} {
+  const el = h("div", { class: "dbx-toast dbx-toast-info", role: "status" });
+  const show = (message: string) => {
+    el.textContent = message;
+    if (el.isConnected) return;
+    const host =
+      [...document.querySelectorAll("dialog.dbx-dialog[open]")].pop() ?? document.body;
+    host.append(el);
+    requestAnimationFrame(() => el.classList.add("dbx-show"));
+  };
+  return {
+    step: show,
+    end(message, type = "info") {
+      show(message);
+      el.classList.toggle("dbx-toast-error", type === "error");
+      el.classList.toggle("dbx-toast-info", type !== "error");
+      setTimeout(
+        () => {
+          el.classList.remove("dbx-show");
+          setTimeout(() => el.remove(), 250);
+        },
+        type === "error" ? 8000 : 6000,
+      );
+    },
+  };
+}
+
+/**
  * Say something for a moment at the foot of the page, or of the dialog that
  * is open: two seconds, or four for what went wrong.
  */

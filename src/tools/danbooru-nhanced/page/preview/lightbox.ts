@@ -37,6 +37,7 @@ import {
   tagsOf,
 } from "./post";
 import type { PostStore } from "./post-store";
+import type { ShareButton } from "./share-button";
 
 /** The thumbnails of the page's list, in its order: those shown (not blacklisted). */
 export const visibleArticles = (): HTMLElement[] =>
@@ -85,6 +86,7 @@ export function createLightbox({
   keep,
   onClosed,
   navigate = (url) => location.assign(url),
+  share,
   signal,
 }: {
   user: User;
@@ -98,6 +100,8 @@ export function createLightbox({
   onClosed: () => void;
   /** Go to another page of the site. */
   navigate?: (url: string) => void;
+  /** The share button, after "Copy source link" (#76). */
+  share?: ShareButton;
   /** Takes the listeners on the window away once it is aborted: a test's. */
   signal?: AbortSignal;
 }): Lightbox {
@@ -258,6 +262,7 @@ export function createLightbox({
         h("div", { class: "dbx-lb-group dbx-lb-source-group" }, [
           sourceLink,
           copyButton,
+          share?.button ?? null,
         ]),
       ]),
     ]);
@@ -715,6 +720,7 @@ export function createLightbox({
 
   function renderSource(shown: Post | undefined) {
     const { sourceLink, sourceHost, copyButton } = parts();
+    share?.render(shown);
     const url = sourceUrl(shown);
     let host = "";
     try {

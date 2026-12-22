@@ -1,0 +1,66 @@
+// Where a post's source is, for sharing it from the preview (#76): a post on
+// X, a work on pixiv, or anything else, worked out from the post's `source`
+// and `pixiv_id` alone, by every form Danbooru keeps them in (seen in the
+// 200 newest posts, 2026-12-22). The page works it out to copy the link at
+// once; the background script works it out again from Danbooru's own answer,
+// as what the page says is not trusted.
+import { isStatusId, type LinkHost, postLink } from "../twitter-nhanced/link";
+
+/** Where a source is: a post on X (its poster, where the source names one), a work on pixiv, or elsewhere. */
+export type SourceKind =
+  | { kind: "x"; user: string | null; id: string }
+  | { kind: "pixiv"; id: number }
+  | { kind: "other" };
+
+/** The hosts of X a source is on: X's, and Twitter's on older posts. */
+const X_HOSTS = new Set(["x.com", "twitter.com"]);
+
+/**
+ * A post's address on X: `/<user>/status/<id>`, `/i/status/<id>` and
+ * `/i/web/status/<id>`, with what X adds for one of its pictures
+ * (`/photo/1`) or a slash.
+ */
+const X_PATH =
+  /^\/(?:(i)\/(?:web\/)?|(\w{1,15})\/)status\/(\d{1,25})(?:\/(?:photo|video)\/\d+)?\/?$/;
+
+/** What a post's source is, from its `source` and its `pixiv_id`. */
+export function sourceKind({
+  source,
+  pixiv_id,
+}: {
+  source?: string | null;
+  pixiv_id?: number | null;
+}): SourceKind {
+  let url: URL | null = null;
+  try {
+    url = new URL((source ?? "").trim());
+  } catch {
+    url = null;
+  }
+  if (url && /^https?:$/.test(url.protocol) && X_HOSTS.has(url.hostname)) {
+    const [, i, user, id] = X_PATH.exec(url.pathname) ?? [];
+    if (id && isStatusId(id) && (i || user))
+      return { kind: "x", user: user ?? null, id };
+  }
+  if (typeof pixiv_id === "number" && Number.isSafeInteger(pixiv_id) && pixiv_id > 0)
+    return { kind: "pixiv", id: pixiv_id };
+  return { kind: "other" };
+}
+
+/** A work's page on pixiv. */
+export const pixivWork = (id: number) => `https://www.pixiv.net/artworks/${id}`;
+
+/**
+ * The link a share copies: the post on X at Twitter nHanced's `linkHost`,
+ * the work's page on pixiv, or else the source as the copy button copies it
+ * (`copied`).
+ */
+export function shareLink(
+  kind: SourceKind,
+  linkHost: LinkHost,
+  copied: string,
+): string {
+  if (kind.kind === "x") return postLink(linkHost, kind);
+  if (kind.kind === "pixiv") return pixivWork(kind.id);
+  return copied;
+}

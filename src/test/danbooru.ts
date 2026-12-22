@@ -124,7 +124,8 @@ export const POSTS: ReadonlyMap<number, StandInPost> = new Map(
       score: 7,
       up_score: 8,
       down_score: -1,
-      source: "https://x.com/made_up_artist/status/1",
+      // The stand-in X's post of `X_POSTS.fresh` (`x.ts`), which a share likes.
+      source: "https://x.com/made_up_artist/status/1870000000000000001",
     }),
     {
       ...picture(1003, [640, 360], { file_ext: "mp4", tag_string_meta: "video sound" }),

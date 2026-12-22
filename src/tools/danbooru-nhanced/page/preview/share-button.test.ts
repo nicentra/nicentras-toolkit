@@ -1,0 +1,229 @@
+import { fireEvent, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fakeBrowser } from "wxt/testing/fake-browser";
+import { postsPage, showDanbooru } from "../../../../test/danbooru";
+import { danbooruApi } from "../../../../test/danbooru-api";
+import { stubDanbooru } from "../../../../test/danbooru-fetch";
+import { fakePorts } from "../../../../test/ports";
+import { shareOnX } from "../../../twitter-nhanced/on-x";
+import * as twitterSettings from "../../../twitter-nhanced/settings";
+import { listen } from "../../messages";
+import { shareOnPixiv } from "../../pixiv";
+import * as settings from "../../settings";
+import { SITE } from "../../site";
+import { start } from "../main";
+
+vi.mock("../../../twitter-nhanced/on-x", () => ({ shareOnX: vi.fn() }));
+vi.mock("../../pixiv", () => ({ shareOnPixiv: vi.fn() }));
+
+const FROM_DANBOORU = {
+  id: fakeBrowser.runtime.id,
+  tab: { id: 7, cookieStoreId: "firefox-default" },
+};
+const X_POST = "1870000000000000001";
+
+let stop: AbortController;
+let writeText: ReturnType<typeof vi.fn<(text: string) => Promise<void>>>;
+
+beforeEach(() => {
+  stop = new AbortController();
+  sessionStorage.clear();
+  localStorage.clear();
+  writeText = vi.fn(async () => undefined);
+  vi.spyOn(navigator, "clipboard", "get").mockReturnValue({
+    writeText,
+  } as unknown as Clipboard);
+  vi.mocked(shareOnX).mockImplementation(async (_, undo) =>
+    undo
+      ? { undone: { signedOut: false, like: "done", repost: "done" } }
+      : {
+          shared: {
+            signedOut: false,
+            like: "done",
+            repost: "done",
+            follow: "done",
+            name: "made_up_artist",
+          },
+        },
+  );
+  vi.mocked(shareOnPixiv).mockImplementation(async (_, { undo }) => ({
+    bookmark: "done",
+    follow: undo ? "off" : "done",
+    artist: "Made-up Painter",
+  }));
+});
+
+afterEach(() => {
+  stop.abort();
+  history.replaceState(null, "", "/");
+});
+
+/**
+ * Danbooru's posts page with the tool started in it, the background script
+ * listening to it, and the preview open at `id`. `source` gives the stand-in
+ * post 2001 a source.
+ */
+async function openAt(id: number, { source }: { source?: string } = {}) {
+  const page = id > 2000 ? 2 : 1;
+  await settings.setSome({ hoverDelay: 0 });
+  history.replaceState(null, "", `/posts?page=${page}&tags=red_scarf`);
+  showDanbooru(postsPage({ tags: "red_scarf", page, csrfToken: "the page's token" }));
+  const api = danbooruApi();
+  const other = api.posts.get(2001);
+  if (other && source !== undefined) other.source = source;
+  const site = stubDanbooru({ api });
+  listen();
+  fakePorts({ ...FROM_DANBOORU, url: `${SITE}${location.pathname}${location.search}` });
+  const lightbox = await start({ navigate: () => undefined, signal: stop.signal });
+  document
+    .querySelector(`#post_${id} a.post-preview-link`)
+    ?.dispatchEvent(
+      new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" }),
+    );
+  await vi.waitFor(() =>
+    expect(document.querySelector(".dbx-lb-media")).toHaveAttribute(
+      "data-post-id",
+      String(id),
+    ),
+  );
+  return { ...site, lightbox };
+}
+
+const button = (name: string) => screen.getByRole("button", { name });
+
+/** Wait until the share's toast says `words`, among the page's live regions. */
+const said = (words: string) =>
+  vi.waitFor(() =>
+    expect(
+      screen.getAllByRole("status").map((status) => status.textContent),
+    ).toContainEqual(expect.stringContaining(words)),
+  );
+
+describe("the preview's share button", () => {
+  it("stands right after the source's copy button", async () => {
+    await openAt(1002);
+
+    const copy = button("Copy source link");
+    expect(copy.nextElementSibling).toBe(button("Copy the link, like and repost on X"));
+  });
+
+  it("copies a post on X in the click, at Twitter nHanced's address, then likes and reposts it", async () => {
+    await twitterSettings.setSome({ linkHost: "fixupx.com" });
+    const { asked } = await openAt(1002);
+    asked.length = 0;
+
+    fireEvent.click(button("Copy the link, like and repost on X"));
+
+    // In the click itself, before anything is awaited.
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(
+      `https://fixupx.com/made_up_artist/status/${X_POST}`,
+    );
+    await said(
+      "Copied the link, liked and reposted on X, and followed @made_up_artist.",
+    );
+    expect(shareOnX).toHaveBeenCalledExactlyOnceWith(X_POST, false);
+    // The background script asked Danbooru for the source, without the browser's cookies.
+    expect(asked).toEqual([
+      expect.objectContaining({ method: "GET", credentials: "omit" }),
+    ]);
+    const shared = button("Take back the like and the repost on X");
+    expect(shared).toHaveAttribute("aria-pressed", "true");
+    expect(shared).toHaveAttribute("title", "Take back the like and the repost on X");
+  });
+
+  it("takes the share back on a second click, and copies nothing", async () => {
+    await openAt(1002);
+    fireEvent.click(button("Copy the link, like and repost on X"));
+    await said("Copied the link, liked");
+    writeText.mockClear();
+
+    fireEvent.click(button("Take back the like and the repost on X"));
+
+    await vi.waitFor(() =>
+      expect(button("Copy the link, like and repost on X")).toHaveAttribute(
+        "aria-pressed",
+        "false",
+      ),
+    );
+    expect(shareOnX).toHaveBeenLastCalledWith(X_POST, true);
+    expect(writeText).not.toHaveBeenCalled();
+  });
+
+  it("follows a change of Twitter nHanced's address made elsewhere", async () => {
+    await openAt(1002);
+
+    await twitterSettings.setSome({ linkHost: "fixvx.com" });
+    fireEvent.click(button("Copy the link, like and repost on X"));
+
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(
+      `https://fixvx.com/made_up_artist/status/${X_POST}`,
+    );
+  });
+
+  it("copies a work on pixiv, then bookmarks it and follows its artist", async () => {
+    await openAt(1001);
+
+    fireEvent.click(button("Copy the link and bookmark on pixiv"));
+
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(
+      "https://www.pixiv.net/artworks/9001",
+    );
+    await said("Copied the link, bookmarked on pixiv, and followed Made-up Painter.");
+    expect(shareOnPixiv).toHaveBeenCalledExactlyOnceWith(9001, {
+      undo: false,
+      follow: true,
+    });
+    expect(button("Take back the bookmark on pixiv")).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
+  it("copies a source elsewhere, and asks nothing more", async () => {
+    const { asked } = await openAt(2001, {
+      source: "https://example.org/made-up-work",
+    });
+    asked.length = 0;
+
+    fireEvent.click(button("Copy the link"));
+
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(
+      "https://example.org/made-up-work",
+    );
+    await said("Copied the link.");
+    expect(asked).toEqual([]);
+    expect(button("Copy the link")).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("is not there for a post without a source, as the copy button is not", async () => {
+    await openAt(2001);
+
+    expect(screen.queryByRole("button", { name: "Copy source link" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Copy the link/ })).toBeNull();
+  });
+
+  it("does nothing more where the link could not be copied", async () => {
+    await openAt(1002);
+    writeText.mockRejectedValue(new Error("Document is not focused."));
+
+    fireEvent.click(button("Copy the link, like and repost on X"));
+
+    await said("The link could not be copied, so nothing else was done.");
+    expect(shareOnX).not.toHaveBeenCalled();
+  });
+
+  it("says what stood in the way, and is not pressed", async () => {
+    await openAt(1002);
+    vi.mocked(shareOnX).mockResolvedValue({ slow: true });
+
+    fireEvent.click(button("Copy the link, like and repost on X"));
+
+    await said(
+      "Copied the link. X did not show the post in time, so nothing was done there.",
+    );
+    expect(button("Copy the link, like and repost on X")).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+  });
+});
