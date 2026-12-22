@@ -76,6 +76,27 @@ What the script kept in Tampermonkey (its lists, the scores, its options and its
 
 "Export" writes the script's file of what the extension keeps, without the Transmission password, which the script's own import reads.
 
+## Twitter nHanced
+
+A tool of the extension's own, on [X](https://x.com):
+
+- **The share button**, in each post's bar right after Like. One click copies the post's link, likes the post, reposts it and follows the poster, each where it is not done already, through X's own buttons and menus; a note at the foot of the page says what came of it, and which step was not done and why. A second click, on the button shown pressed, takes the like and the repost back; the follow stays. The button is shown pressed wherever X shows the post liked and reposted, also where you did that by hand.
+- **The link** is the post's own, never that of a post it quotes, at x.com, or at fixupx.com or fixvx.com, which Discord shows with all of the post's pictures and videos.
+- Signed out, X shows its other page, which has no button.
+
+Its settings are on the tool's page of the extension's options page, and a change there shows in an open tab of X at once: the link's address, and whether the poster is followed.
+
+Firefox asks for leave to run on x.com when it installs the extension, or the update that brings this tool. Where that leave is taken back (in `about:addons`), the tool's page says so, and asks for it again from a button.
+
+The extension sends nothing of X anywhere: the buttons it clicks are X's own, in X's page.
+
+It is built and tested against a stand-in of X, made after X's page as it was seen signed in. On X itself, signed in, these are still to be tried:
+
+1. A post you have not liked: one click, then the toast's words, the like, the repost and the follow on X, and the link pasted somewhere. Then a second click: the like and the repost are gone, the follow stays.
+2. A post whose poster you follow already: the toast says so, and nothing is unfollowed.
+3. The three addresses of the link, each pasted into Discord: x.com, fixupx.com and fixvx.com.
+4. A post in the timeline, and one that quotes another: the link is the post's own.
+
 ## Set-up
 
 A machine needs [pnpm](https://pnpm.io) and Firefox. The install downloads the Node that `package.json` names.
@@ -113,7 +134,7 @@ Every command is a script in `package.json`, run as `pnpm run <script>`.
 
 ## Pictures of the pages
 
-`pnpm run shots` builds the extension and takes pictures of its pages in the states worth looking at before a change to how they look is merged: Media Toolkit's popup and page of the options page (not connected, connected, a sending under way and what came of one, the kept answers, a check under way, a sending that did not finish), Danbooru nHanced's page as it is, with some of its groups folded and searched (rows found, saved searches found in a folded group, nothing found), EH nHanced's page as it is and with its lists searched, the options page's sidebar open over a narrow window and folded in a wide one, and the tools' parts on the sites' pages. It brings each state about in a Firefox of its own against the browser tests' stand-ins, and writes the pictures into `.output/shots`, one file for each state and width. `pnpm run shots -- preview` takes only the states a word names (a tool, a state, a page, or a pattern of their ids such as `'*.preview*'`); `pnpm run shots -- --list` lists them. It asserts nothing, and is no part of `pnpm run test:all`.
+`pnpm run shots` builds the extension and takes pictures of its pages in the states worth looking at before a change to how they look is merged: Media Toolkit's popup and page of the options page (not connected, connected, a sending under way and what came of one, the kept answers, a check under way, a sending that did not finish), Danbooru nHanced's page as it is, with some of its groups folded and searched (rows found, saved searches found in a folded group, nothing found), EH nHanced's page as it is and with its lists searched, Twitter nHanced's page, the options page's sidebar open over a narrow window and folded in a wide one, and the tools' parts on the sites' pages. It brings each state about in a Firefox of its own against the browser tests' stand-ins, and writes the pictures into `.output/shots`, one file for each state and width. `pnpm run shots -- preview` takes only the states a word names (a tool, a state, a page, or a pattern of their ids such as `'*.preview*'`); `pnpm run shots -- --list` lists them. It asserts nothing, and is no part of `pnpm run test:all`.
 
 ## web-ext's lint
 
