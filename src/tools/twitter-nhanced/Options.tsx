@@ -14,8 +14,8 @@ import { useSettings } from "./use-settings";
 /** What each address of the link is, and what it is for. */
 const LINK_HOSTS: Record<LinkHost, string> = {
   "x.com": "x.com: the post on Twitter",
-  "fixupx.com": "fixupx.com: the Twitter post, its pictures and videos in Discord",
-  "fixvx.com": "fixvx.com: the Twitter post, its pictures and videos in Discord",
+  "fixupx.com": "fixupx.com: Twitter's pictures and videos in Discord",
+  "fixvx.com": "fixvx.com: Twitter's pictures and videos in Discord",
 };
 
 /**
