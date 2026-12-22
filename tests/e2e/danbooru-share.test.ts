@@ -217,6 +217,15 @@ async function remembered(driver: WebDriver, id: string) {
 
 it("shows on Danbooru a post liked and retweeted by hand on Twitter, with the share button pressed", async () => {
   const { driver } = toolkit;
+  // A post not liked yet, and nothing remembered of it, whatever a test before did.
+  x.posts.set(POST.id, { ...POST });
+  await driver.get(toolkit.page("options.html"));
+  await inExtension(
+    driver,
+    "await browser.storage.local.remove(args[0]);",
+    `twitterNhanced.seen.${POST.id}`,
+  );
+
   // On Twitter, by Twitter's own buttons, not by the share button.
   await driver.get(`https://${X}/${POST.user}/status/${POST.id}`);
   const like = await driver.wait(
