@@ -83,9 +83,11 @@ export default defineConfig({
         // (`scripts/release/`). The releases have to be readable by anyone.
         update_url:
           "https://github.com/nicentra/nicentras-toolkit/releases/latest/download/updates.json",
-        // The first version in which Firefox, on Android too, reads
-        // `data_collection_permissions`.
-        strict_min_version: "142.0",
+        // Firefox, on Android too, reads `data_collection_permissions` from
+        // 142, and lists storage's keys without their values
+        // (`storage.local.getKeys`) from 143: Twitter nHanced's record lists
+        // its own that way in Twitter's page (#81).
+        strict_min_version: "143.0",
         // Mozilla counts as transmission whatever is "handled outside the
         // add-on or the local browser", and names no exception for the site
         // the owner is on.

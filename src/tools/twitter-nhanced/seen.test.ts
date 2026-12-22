@@ -269,6 +269,25 @@ describe("the bound", () => {
     ]);
   });
 
+  it("reads the record's values alone, never another tool's, as it runs in Twitter's page", async () => {
+    await keepAt({ "31": 1, "32": 2, "33": 3 });
+    await fakeBrowser.storage.local.set({
+      "mediaToolkit.token": "a token of the app",
+      "ehNhanced.transmission": { password: "a password of transmission" },
+    });
+    const get = vi.spyOn(fakeBrowser.storage.local, "get");
+
+    await trim(2);
+    expect(await countSeen()).toBe(2);
+
+    const asked = get.mock.calls.map(([keys]) => keys);
+    expect(asked.length).toBeGreaterThan(0);
+    for (const keys of asked) {
+      expect(Array.isArray(keys)).toBe(true);
+      for (const name of keys as string[]) expect(name.startsWith(key(""))).toBe(true);
+    }
+  });
+
   it("is checked once a page writes down its first new post, and after each so many more", async () => {
     await keepAt({ "21": 1, "22": 2, "23": 3 });
     const recorder = createRecorder({ limit: 2, checkEvery: 2 });

@@ -68,15 +68,22 @@ export function watchSeen(id: string, heard: (seen: Seen | null) => void): () =>
   return storage.watch(keyOf(id), (value) => heard(readSeen(value)));
 }
 
-/** Every key kept under the prefix, without the area, with what its rule reads of it. */
+/**
+ * Every key kept under the prefix, without the area, with what its rule
+ * reads of it. The keys are listed first, and only the record's values are
+ * read: this runs in Twitter's page, which must never hold the other
+ * tools' values (Media Toolkit's token, Transmission's password).
+ */
 async function everyEntry(): Promise<{ key: string; seen: Seen | null }[]> {
-  const all = await storage.snapshot("local");
-  return Object.entries(all)
-    .filter(([key]) => key.startsWith(PREFIX))
-    .map(([key, value]) => ({
-      key,
-      seen: isStatusId(key.slice(PREFIX.length)) ? readSeen(value) : null,
-    }));
+  const keys = (await browser.storage.local.getKeys()).filter((key) =>
+    key.startsWith(PREFIX),
+  );
+  if (!keys.length) return [];
+  const values: Record<string, unknown> = await browser.storage.local.get(keys);
+  return Object.entries(values).map(([key, value]) => ({
+    key,
+    seen: isStatusId(key.slice(PREFIX.length)) ? readSeen(value) : null,
+  }));
 }
 
 /** How many posts are remembered: those whose entry reads as seen. */

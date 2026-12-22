@@ -8,6 +8,14 @@ import { resetPorts } from "./ports";
 beforeEach(() => {
   // Ports, which fakeBrowser lacks, none connected or listened to.
   resetPorts();
+  // Storage's keys without their values (`getKeys`, Firefox 143), which
+  // fakeBrowser lacks: those of what is kept. Its own `get` is taken now, so
+  // that a test that spies on `get` sees only the code's calls.
+  const local = fakeBrowser.storage.local;
+  const getAll = local.get.bind(local);
+  Object.assign(local, {
+    getKeys: async () => Object.keys(await getAll(null)),
+  });
 });
 
 afterEach(() => {
