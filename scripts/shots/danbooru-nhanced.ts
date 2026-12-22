@@ -1,11 +1,13 @@
 // Danbooru nHanced's states: its page of the options page with saved
-// searches, as it is and with some of its groups folded; the sidebar beside
-// it, open over a narrow window and folded to its icons in a wide one (the
+// searches, as it is, with some of its groups folded, and searched (rows
+// found, saved searches found in a folded group, nothing found); the sidebar
+// beside it, open over a narrow window and folded to its icons in a wide one (the
 // page of the tool with the most groups); and on the stand-in Danbooru the
 // filter bar, the menu of saved searches and its dialog, and the preview,
 // with and without its tags.
 import { By } from "selenium-webdriver";
 import { openDanbooru } from "../../tests/e2e/danbooru.ts";
+import { type } from "../../tests/e2e/pages.ts";
 import type { Scene, State } from "./scene.ts";
 
 const tool = "danbooru-nhanced";
@@ -34,6 +36,16 @@ async function optionsPage(scene: Scene): Promise<void> {
   await scene.waitFor(
     By.xpath("//ul[@aria-label='Saved searches']/li[@aria-label='Safe scarves']"),
     "The saved searches",
+  );
+}
+
+/** The tool's page of the options page, with `typed` in its search. */
+async function searched(scene: Scene, typed: string): Promise<void> {
+  await optionsPage(scene);
+  await type(
+    scene.driver,
+    scene.driver.findElement(By.css("input[aria-label='Filter the settings']")),
+    typed,
   );
 }
 
@@ -86,6 +98,45 @@ export const DANBOORU_NHANCED_STATES: State[] = [
         ),
       });
       await optionsPage(scene);
+    },
+  },
+  {
+    tool,
+    name: "search",
+    page: "options",
+    reach: async (scene) => {
+      await searched(scene, "sound");
+      await scene.waitUntil(
+        async () =>
+          (await scene.driver.findElements(By.xpath("//h3[not(ancestor::*[@hidden])]")))
+            .length === 2,
+        "The filter bar and the videos found, and nothing else",
+      );
+    },
+  },
+  {
+    tool,
+    name: "search-saved",
+    page: "options",
+    reach: async (scene) => {
+      await scene.keep({ "options.folded": [`${tool}/saved-searches`] });
+      await searched(scene, "scarf");
+      await scene.waitFor(
+        By.xpath("//button[contains(., 'folds again once the search is emptied')]"),
+        "The saved searches found, in their folded group",
+      );
+    },
+  },
+  {
+    tool,
+    name: "search-nothing",
+    page: "options",
+    reach: async (scene) => {
+      await searched(scene, "orchids");
+      await scene.waitFor(
+        By.xpath("//p[contains(., 'Nothing on this page holds')]"),
+        "What the page says where nothing is found",
+      );
     },
   },
   {
