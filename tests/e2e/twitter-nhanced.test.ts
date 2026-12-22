@@ -53,8 +53,17 @@ it("shares a post on X in one click, and takes the like and the repost back in a
     }
   };
 
+  /** Wait until the stand-in has heard of `count` things done: the page reports each as it does it. */
+  const heard = (count: number) =>
+    driver.wait(
+      () => x.done.length >= count,
+      5_000,
+      `X was told of ${JSON.stringify(x.done)}`,
+    );
+
   await button.click();
   await toastSays(`Copied the link, liked, reposted and followed @${POST.user}.`);
+  await heard(3);
   expect(x.done).toEqual([
     { action: "like", id: POST.id },
     { action: "repost", id: POST.id },
@@ -64,6 +73,7 @@ it("shares a post on X in one click, and takes the like and the repost back in a
 
   await button.click();
   await toastSays("Took back the like and the repost.");
+  await heard(5);
   expect(x.done.slice(3)).toEqual([
     { action: "unlike", id: POST.id },
     { action: "unrepost", id: POST.id },
