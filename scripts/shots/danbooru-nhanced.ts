@@ -5,9 +5,12 @@
 // page of the tool with the most groups); and on the stand-in Danbooru the
 // filter bar, the menu of saved searches and its dialog, and the preview,
 // with and without its tags, and with its source shared on the stand-in
-// pixiv.
+// pixiv. The preview's post 1001 has its source on pixiv, whose badge names
+// the site alone; 1002 has its source on the stand-in Twitter, shown once
+// not seen there and once seen liked and retweeted (#81).
 import { By } from "selenium-webdriver";
 import { PIXIV_SESSION, PIXIV_WORK } from "../../src/test/pixiv.ts";
+import { X_POSTS } from "../../src/test/x.ts";
 import { openDanbooru } from "../../tests/e2e/danbooru.ts";
 import { inExtension, type } from "../../tests/e2e/pages.ts";
 import type { Scene, State } from "./scene.ts";
@@ -71,19 +74,34 @@ async function menu(scene: Scene): Promise<void> {
   );
 }
 
-/** The preview open on the first post, its picture loaded. */
-async function preview(scene: Scene): Promise<void> {
+/** The preview open on a post, the first by default, its picture loaded. */
+async function preview(scene: Scene, id = 1001): Promise<void> {
   const { driver } = scene;
   await openDanbooru(driver, "/posts?tags=red_scarf");
-  const thumbnail = await driver.findElement(By.css("#post_1001 a.post-preview-link"));
+  const thumbnail = await driver.findElement(By.css(`#post_${id} a.post-preview-link`));
   await driver.actions().move({ origin: thumbnail }).perform();
   await scene.waitUntil(
     () =>
       driver.executeScript<boolean>(
         `const media = document.querySelector(".dbx-lb.dbx-open .dbx-lb-media");
-         return media?.dataset.postId === "1001" && media.complete && media.naturalWidth > 0;`,
+         return media?.dataset.postId === arguments[0] && media.complete && media.naturalWidth > 0;`,
+        String(id),
       ),
-    "The preview of post 1001, its picture loaded,",
+    `The preview of post ${id}, its picture loaded,`,
+  );
+}
+
+/** The preview of post 1002, whose source is on the stand-in Twitter, once its badge says `words`. */
+async function previewOnTwitter(scene: Scene, words: string): Promise<void> {
+  await preview(scene, 1002);
+  await scene.waitUntil(
+    async () =>
+      (
+        await scene.driver
+          .findElement(By.css(".dbx-lb.dbx-open .dbx-lb-site"))
+          .getAttribute("aria-label")
+      )?.startsWith(words) ?? false,
+    `The badge saying "${words}"`,
   );
 }
 
@@ -199,6 +217,35 @@ export const DANBOORU_NHANCED_STATES: State[] = [
       await scene.waitFor(
         By.css(".dbx-lb.dbx-open .dbx-lb-tags:not([hidden])"),
         "The preview's tags",
+      );
+    },
+  },
+  {
+    tool,
+    name: "preview-twitter",
+    page: "site",
+    reach: (scene) =>
+      previewOnTwitter(
+        scene,
+        "On Twitter: not seen liked or retweeted in this browser",
+      ),
+  },
+  {
+    tool,
+    name: "preview-twitter-seen",
+    page: "site",
+    reach: async (scene) => {
+      // Twitter nHanced saw the post liked and retweeted, two hours ago.
+      await scene.keep({
+        [`twitterNhanced.seen.${X_POSTS.fresh.id}`]: {
+          liked: true,
+          retweeted: true,
+          at: Date.now() - 2 * 60 * 60 * 1000 - 60_000,
+        },
+      });
+      await previewOnTwitter(
+        scene,
+        "On Twitter: seen liked and retweeted, 2 hours ago",
       );
     },
   },
