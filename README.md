@@ -29,26 +29,35 @@ My user script "Danbooru nHanced", brought over in parts. This part is what it d
 - **The gear** at the top right of the page opens the tool's settings, in the tab where the options page is open already, if it is.
 - **The preview**: rest the pointer on a thumbnail (a second, by default) and the post is shown over the page; or choose "Gallery" in the sidebar's Mode and click one. ← and → go from post to post, and on to the next or the previous page at the end of one; Esc or ↓ closes it, T shows the tags, Enter opens the post, F favourites it, W and S vote, M turns a video's sound on or off and Space plays or pauses it. Its source has a button that copies the link, and the share button beside it (below). The two toggles in the filter bar turn the hover and the sound on and off.
 
-- **The share button** in the preview, beside the source's copy button. Where the source is a post on X, one click copies its link (at the address Twitter nHanced's settings say) and has Twitter nHanced like it, repost it and follow its poster on X, in a tab the extension opens in the background and closes again. Where it is a work on pixiv, one click copies the work's link, bookmarks it and follows its artist there, the same way. Elsewhere it copies the source, and that is all. A note above the preview's bar says each step and what came of it. A second click, on the button shown pressed, takes the like and the repost, or the bookmark, back; a follow stays. It works from tabs outside containers and private windows, as it acts as the accounts signed in to X and pixiv there.
+- **The share button** in the preview, beside the source's copy button. Where the source is a post on Twitter, one click copies its link (at the address Twitter nHanced's settings say) and has Twitter nHanced like it, retweet it and follow its poster on Twitter. Where it is a work on pixiv, one click copies the work's link, bookmarks it and follows its artist there. Elsewhere it copies the source, and that is all. A note above the preview's bar says each step and what came of it. A second click, on the button shown pressed, takes the like and the retweet, or the bookmark, back; a follow stays. It works from tabs outside containers and private windows, as it acts as the accounts signed in to Twitter and pixiv there.
 
 - **The badge** right before the share button names the source's site, Twitter or pixiv; a source elsewhere has none. On Twitter it shows a heart and the retweet's arrows, each lit in Twitter's colours where Twitter nHanced saw the post liked or retweeted in this browser, and dim where not. Pointing at it says so in words, and when: "On Twitter: seen liked and retweeted, 2 hours ago". "Seen" means seen in a tab of Twitter in this browser, however it was done there: by hand, with Twitter nHanced's button, or by a share from the preview. A post you liked on your phone and have not seen here since shows as "not seen liked or retweeted in this browser", which is not the same as not liked. Where the post was seen liked and retweeted, the share button is shown pressed, and a click takes the like and the retweet back. A like on Twitter in another tab, or a share from the preview, shows in the badge and the button at once. On pixiv the badge names the site alone for now, and the share button is pressed only for what was shared from the same page, until it is left.
 
-Its settings are on the tool's page of the extension's options page, and a change there shows in an open Danbooru tab at once: which controls the filter bar shows and in which order, the tags' buttons on or off, the preview's and its videos' settings (whether a share on pixiv follows the artist among them; a share on X goes by Twitter nHanced's settings), and the saved searches, added, renamed, edited, duplicated, deleted, put in order, and exported or imported as the script's file of saved searches.
+The share is done in Twitter's or pixiv's own page, in one tab that the extension opens in the background and hides at once, so that the tab strip shows nothing of it. Shares in a row go through that tab one after the other, a note saying that a share waits for the one before it, and the tab is closed 30 seconds after the last one.
 
-Firefox asks for leave to run on danbooru.donmai.us when it installs the extension, or the update that brings this tool, and for leave to run on www.pixiv.net at the update that brings the share button. Where the leave for Danbooru is taken back (in `about:addons`), the tool's page says so, and asks for it again from a button; where the one for pixiv is, a share on pixiv says so and does nothing there.
+- While it is open, the hidden tab is in Firefox's "List all tabs" menu (the button with an arrow at the right end of the tab strip). A tab you show or close from there is yours: the extension leaves it alone, and opens another for the next share.
+- Should Firefox quit while the tab is open, it may open it again at its next start, hidden, as it restores your tabs (after a crash, or where it opens the windows and tabs of before), and the extension does not close it then: close it from "List all tabs".
+- The first time the extension hides its tab, Firefox says so in a panel of its own, "Access Your Hidden Tabs": "An extension, Nicentra's Toolkit, is hiding some of your tabs. You can still access all of your tabs from" the "List all tabs" button, which it puts into the tab strip. "Keep Tabs Hidden" keeps it so; "Disable Extension" turns the whole extension off. That is what Firefox 162 showed in the browser tests; Firefox's own code shows the panel again at the next hide until "Keep Tabs Hidden" is chosen, and shows the extension's hidden tabs again when the extension is turned off. Its "Learn more" link goes to Mozilla's page on it: https://support.mozilla.org/1/firefox/162.0.1/WINNT/en-US/extension-hiding-tabs
 
-The preview asks Danbooru itself, as its own page does, with your session there: for the posts, your favourites and votes of them, and the favourite or the vote you give. The share button sends a post's or a work's number to X or pixiv, as the address of the page it opens there; the like, the repost, the bookmark and the follow are those sites' own, made in their own pages.
+Its settings are on the tool's page of the extension's options page, and a change there shows in an open Danbooru tab at once: which controls the filter bar shows and in which order, the tags' buttons on or off, the preview's and its videos' settings (whether a share on pixiv follows the artist among them; a share on Twitter goes by Twitter nHanced's settings), and the saved searches, added, renamed, edited, duplicated, deleted, put in order, and exported or imported as the script's file of saved searches.
 
-The share button is built and tested against stand-ins of Danbooru, X and pixiv. On the real sites, signed in to X and pixiv outside containers, these are still to be tried from Danbooru's preview:
+Firefox asks for leave to run on danbooru.donmai.us when it installs the extension, or the update that brings this tool, and at the update that brings the share button for leave to run on www.pixiv.net and to "Hide and show browser tabs", for the tab the share is done in. Where the leave for Danbooru is taken back (in `about:addons`), the tool's page says so, and asks for it again from a button; where the one for pixiv is, a share on pixiv says so and does nothing there.
 
-1. A post whose source is a post on X: one click, then the note's words, the like, the repost and the follow on X, the link pasted somewhere, and no tab left open. Then a second click: the like and the repost are gone, the follow stays.
+The preview asks Danbooru itself, as its own page does, with your session there: for the posts, your favourites and votes of them, and the favourite or the vote you give. The share button sends a post's or a work's number to Twitter or pixiv, as the address of the page it opens there; the like, the retweet, the bookmark and the follow are those sites' own, made in their own pages.
+
+The share button is built and tested against stand-ins of Danbooru, Twitter and pixiv. On the real sites, signed in to Twitter and pixiv outside containers, these are still to be tried from Danbooru's preview:
+
+1. A post whose source is a post on Twitter: one click, then the note's words, the like, the retweet and the follow on Twitter, the link pasted somewhere, and nothing new in the tab strip. Then a second click: the like and the retweet are gone, the follow stays.
 2. A post whose source is on pixiv: one click, then the bookmark and the follow on pixiv, and the work's link pasted. Then a second click: the bookmark is gone. Once more on a work of an artist you follow: the note says so, and nothing is unfollowed. Once with "Follow the artist on pixiv when sharing" off.
 3. A post whose source is elsewhere (a picture of `pbs.twimg.com`, another site): the source is copied, and nothing else happens.
 4. The same from a Danbooru tab in a container: the link is copied, and the note says that sharing works from tabs outside containers.
-5. Like and retweet a post on Twitter by hand, then open a Danbooru post whose source it is: the badge says it was seen liked and retweeted, and the share button is pressed.
-6. A post whose source on Twitter you have never seen in this browser: the badge says it was not seen, its heart and arrows dim, and the share button is not pressed.
-7. Share from Danbooru, then undo, and watch the badge: its heart and arrows lit, then dim again.
-8. Forget what Twitter nHanced remembers, on its page of the options page: the badge of a post seen before says it was not seen.
+5. Several shares in a row, on Twitter and on pixiv, each click right after the one before: each note says that its share waits for the one before it, then what came of it, and the tab strip shows nothing new all along.
+6. During a share, the hidden tab in "List all tabs"; 30 seconds after the last share, gone from there.
+7. Firefox's question at the update, which asks to "Hide and show browser tabs", and its panel "Access Your Hidden Tabs" at the first share.
+8. Like and retweet a post on Twitter by hand, then open a Danbooru post whose source it is: the badge says it was seen liked and retweeted, and the share button is pressed.
+9. A post whose source on Twitter you have never seen in this browser: the badge says it was not seen, its heart and arrows dim, and the share button is not pressed.
+10. Share from Danbooru, then undo, and watch the badge: its heart and arrows lit, then dim again.
+11. Forget what Twitter nHanced remembers, on its page of the options page: the badge of a post seen before says it was not seen.
 
 ### Bringing over what the user script kept
 
@@ -93,27 +102,27 @@ What the script kept in Tampermonkey (its lists, the scores, its options and its
 
 ## Twitter nHanced
 
-A tool of the extension's own, on [X](https://x.com):
+A tool of the extension's own, on [Twitter](https://x.com):
 
-- **The share button**, in each post's bar right after Like. One click copies the post's link, likes the post, reposts it and follows the poster, each where it is not done already, through X's own buttons and menus; a note at the foot of the page says what came of it, and which step was not done and why. A second click, on the button shown pressed, takes the like and the repost back; the follow stays. The button is shown pressed wherever X shows the post liked and reposted, also where you did that by hand.
+- **The share button**, in each post's bar right after Like. One click copies the post's link, likes the post, retweets it and follows the poster, each where it is not done already, through Twitter's own buttons and menus; a note at the foot of the page says what came of it, and which step was not done and why. A second click, on the button shown pressed, takes the like and the retweet back; the follow stays. The button is shown pressed wherever Twitter shows the post liked and retweeted, also where you did that by hand.
 - **What it remembers**: each post it sees liked or retweeted in a tab of Twitter, and when, so that Danbooru nHanced's preview can show it (see "Danbooru nHanced"). It asks Twitter nothing for it: it writes down what the posts' bars show as you scroll. A post seen neither liked nor retweeted again is forgotten, and so are those seen longest ago, past 10,000.
 - **The link** is the post's own, never that of a post it quotes, at x.com, or at fixupx.com or fixvx.com, which Discord shows with all of the post's pictures and videos.
-- Signed out, X shows its other page, which has no button.
+- Signed out, Twitter shows its other page, which has no button.
 
-Its settings are on the tool's page of the extension's options page, and a change there shows in an open tab of X at once: the link's address, and whether the poster is followed. Below them it says how many posts it remembers, with a button that forgets them all.
+Its settings are on the tool's page of the extension's options page, and a change there shows in an open tab of Twitter at once: the link's address, and whether the poster is followed. Below them it says how many posts it remembers, with a button that forgets them all.
 
 Firefox asks for leave to run on x.com when it installs the extension, or the update that brings this tool. Where that leave is taken back (in `about:addons`), the tool's page says so, and asks for it again from a button.
 
-The extension sends nothing of X anywhere: the buttons it clicks are X's own, in X's page, and what it remembers stays in the extension.
+The extension sends nothing of Twitter anywhere: the buttons it clicks are Twitter's own, in Twitter's page, and what it remembers stays in the extension.
 
-It is built and tested against a stand-in of X, made after X's page as it was seen signed in. On X itself, signed in, these are still to be tried:
+It is built and tested against a stand-in of Twitter, made after Twitter's page as it was seen signed in. On Twitter itself, signed in, these are still to be tried:
 
-1. A post you have not liked: one click, then the toast's words, the like, the repost and the follow on X, and the link pasted somewhere. Then a second click: the like and the repost are gone, the follow stays.
+1. A post you have not liked: one click, then the toast's words, the like, the retweet and the follow on Twitter, and the link pasted somewhere. Then a second click: the like and the retweet are gone, the follow stays.
 2. A post whose poster you follow already: the toast says so, and nothing is unfollowed.
 3. The three addresses of the link, each pasted into Discord: x.com, fixupx.com and fixvx.com.
 4. A post in the timeline, and one that quotes another: the link is the post's own.
 
-Danbooru nHanced's share button has Twitter nHanced share a post on X too, by its settings: see "Danbooru nHanced".
+Danbooru nHanced's share button has Twitter nHanced share a post on Twitter too, by its settings, in the extension's hidden tab: see "Danbooru nHanced".
 
 ## Set-up
 
