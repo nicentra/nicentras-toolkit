@@ -1,0 +1,90 @@
+/*
+ * Twitter nHanced in X's pages. The share button takes the classes of X's
+ * own buttons of the bar (`lookOf` of `x.ts`), and this gives it what X does
+ * with its own by script: the grey of its icon, the blue and the round light
+ * under the pointer, as the reply's and the bookmark's have them, and the
+ * blue where the post is shared. The toast is the tool's own, in X's look.
+ * Every rule is under the class the content script sets on `<html>`, so that
+ * it outranks X's without `!important`.
+ */
+html.tnx-ui {
+  .tnx-share-button {
+    cursor: pointer;
+  }
+  .tnx-share-face {
+    color: var(--tnx-grey, rgb(113, 118, 123));
+    transition: color 0.2s;
+  }
+  .tnx-share-ring {
+    display: inline-flex;
+    padding: 8px;
+    margin: -8px;
+    border-radius: 9999px;
+    transition: background-color 0.2s;
+  }
+  .tnx-icon {
+    width: 1.25em;
+    height: 1.25em;
+    flex-shrink: 0;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .tnx-share-button:hover .tnx-share-face,
+  .tnx-share-button:focus-visible .tnx-share-face,
+  .tnx-share-button.tnx-pressed .tnx-share-face {
+    color: rgb(29, 155, 240);
+  }
+  .tnx-share-button:hover .tnx-share-ring,
+  .tnx-share-button:focus-visible .tnx-share-ring {
+    background-color: rgb(29 155 240 / 0.1);
+  }
+  .tnx-share-button[aria-busy="true"] {
+    cursor: progress;
+    opacity: 0.6;
+  }
+
+  .tnx-toast {
+    position: fixed;
+    left: 50%;
+    bottom: 24px;
+    z-index: 2147483647;
+    max-width: min(90vw, 600px);
+    box-sizing: border-box;
+    padding: 12px 16px;
+    border-radius: 4px;
+    background: rgb(29, 155, 240);
+    color: #fff;
+    font:
+      15px/20px -apple-system,
+      BlinkMacSystemFont,
+      "Segoe UI",
+      Roboto,
+      Helvetica,
+      Arial,
+      sans-serif;
+    box-shadow:
+      rgb(101 119 134 / 0.2) 0 0 15px,
+      rgb(101 119 134 / 0.15) 0 0 3px 1px;
+    opacity: 0;
+    transform: translate(-50%, 12px);
+    pointer-events: none;
+    transition:
+      opacity 0.2s,
+      transform 0.2s;
+  }
+  .tnx-toast.tnx-show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .tnx-share-face,
+    .tnx-share-ring,
+    .tnx-toast {
+      transition: none;
+    }
+  }
+}
