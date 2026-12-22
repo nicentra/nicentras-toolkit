@@ -89,6 +89,15 @@ it("opens on hovering after the delay, goes on with →, closes with Esc", async
   await shows(driver, 1001);
   // The default delay is a second.
   expect(Date.now() - hovered).toBeGreaterThanOrEqual(1000);
+  // The picture is the original, as the setting says. Firefox asks the CDN for
+  // it as the post is shown, which a busy machine takes a moment for: going
+  // on at once may leave it unasked (it did in CI, with the test files run side
+  // by side).
+  await driver.wait(
+    () => cdn.asked.includes("/original/10/01/post1001.png"),
+    10_000,
+    `The CDN was asked for ${JSON.stringify(cdn.asked)}`,
+  );
 
   await press(driver, Key.ARROW_RIGHT);
   await shows(driver, 1002);
@@ -100,13 +109,12 @@ it("opens on hovering after the delay, goes on with →, closes with Esc", async
   );
 
   // The page's posts were read in one batch, the shown one first, with the
-  // page's session; and the picture is the original, as the setting says.
+  // page's session; and the sample was never asked for.
   const batch = danbooru.requests.find(
     (request) =>
       new URL(request.url, ORIGIN).searchParams.get("tags") === "id:1001,1002,1003",
   );
   expect(batch).toMatchObject({ method: "GET", session: "right", status: 200 });
-  expect(cdn.asked).toContain("/original/10/01/post1001.png");
   expect(cdn.asked).not.toContain("/sample/10/01/sample-post1001.png");
 });
 
