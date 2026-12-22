@@ -14,24 +14,24 @@ const shared = (values: Partial<Extract<Shared, { signedOut: false }>>): Shared 
 describe("what a share says", () => {
   it("names each step done, and the poster followed", () => {
     expect(sharedWords(shared({}))).toBe(
-      "Copied the link, liked, reposted and followed @made_up_artist.",
+      "Copied the link, liked, retweeted and followed @made_up_artist.",
     );
     expect(sharedWords(shared({ follow: "off" }))).toBe(
-      "Copied the link, liked and reposted.",
+      "Copied the link, liked and retweeted.",
     );
   });
 
   it("says where it was done, from another tool", () => {
     expect(sharedWords(shared({}), { onX: true })).toBe(
-      "Copied the link, liked and reposted on X, and followed @made_up_artist.",
+      "Copied the link, liked and retweeted on Twitter, and followed @made_up_artist.",
     );
     expect(sharedWords(shared({ follow: "off" }), { onX: true })).toBe(
-      "Copied the link, liked and reposted on X.",
+      "Copied the link, liked and retweeted on Twitter.",
     );
     expect(
       sharedWords(shared({ like: "already", repost: "done" }), { onX: true }),
     ).toBe(
-      "Copied the link, reposted on X, and followed @made_up_artist. It was liked already.",
+      "Copied the link, retweeted on Twitter, and followed @made_up_artist. It was liked already.",
     );
   });
 
@@ -39,19 +39,19 @@ describe("what a share says", () => {
     expect(
       sharedWords(shared({ like: "already", repost: "already", follow: "already" })),
     ).toBe(
-      "Copied the link. It was liked and reposted already. You follow @made_up_artist already.",
+      "Copied the link. It was liked and retweeted already. You follow @made_up_artist already.",
     );
   });
 
   it("says which step was not done, and why", () => {
     expect(sharedWords(shared({ like: "slow", follow: "missing" }))).toBe(
-      "Copied the link and reposted. Not liked: X did not answer in time. @made_up_artist not followed: no such control of X's was found.",
+      "Copied the link and retweeted. Not liked: Twitter did not answer in time. @made_up_artist not followed: no such control of Twitter's was found.",
     );
   });
 
-  it("says that X is signed out", () => {
+  it("says that Twitter is signed out", () => {
     expect(sharedWords({ signedOut: true })).toBe(
-      "Copied the link. X is signed out, so nothing else was done: sign in to like, repost and follow.",
+      "Copied the link. Twitter is signed out, so nothing else was done: sign in to like, retweet and follow.",
     );
   });
 });
@@ -59,19 +59,19 @@ describe("what a share says", () => {
 describe("what taking a share back says", () => {
   it("names what was taken back, and what was not there", () => {
     expect(undoneWords({ signedOut: false, like: "done", repost: "done" })).toBe(
-      "Took back the like and the repost.",
+      "Took back the like and the retweet.",
     );
     expect(
       undoneWords({ signedOut: false, like: "already", repost: "done" }, { onX: true }),
-    ).toBe("Took back the repost on X. It was not liked.");
+    ).toBe("Took back the retweet on Twitter. It was not liked.");
     expect(undoneWords({ signedOut: false, like: "already", repost: "already" })).toBe(
-      "It was neither liked nor reposted.",
+      "It was neither liked nor retweeted.",
     );
   });
 
   it("says which was not taken back, and why", () => {
     expect(undoneWords({ signedOut: false, like: "done", repost: "slow" })).toBe(
-      "Took back the like. The repost was not taken back: X did not answer in time.",
+      "Took back the like. The retweet was not taken back: Twitter did not answer in time.",
     );
   });
 });

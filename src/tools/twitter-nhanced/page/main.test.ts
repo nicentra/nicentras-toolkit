@@ -17,7 +17,7 @@ it("draws by the settings kept, and follows a change made on the options page", 
 
   expect(document.documentElement).toHaveClass("tnx-ui");
   expect(
-    screen.getByRole("button", { name: "Copy the link, like and repost" }),
+    screen.getByRole("button", { name: "Copy the link, like and retweet" }),
   ).toBeInTheDocument();
 
   await settings.setSome({ follow: true });
@@ -25,7 +25,7 @@ it("draws by the settings kept, and follows a change made on the options page", 
   await waitFor(() =>
     expect(
       screen.getByRole("button", {
-        name: "Copy the link, like, repost and follow @made_up_artist",
+        name: "Copy the link, like, retweet and follow @made_up_artist",
       }),
     ).toBeInTheDocument(),
   );

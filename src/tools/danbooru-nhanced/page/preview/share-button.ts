@@ -31,8 +31,8 @@ import { createSourceBadge } from "./source-badge";
 export function shareLabel(kind: SourceKind, pressed: boolean): string {
   if (kind.kind === "x")
     return pressed
-      ? "Take back the like and the repost on X"
-      : "Copy the link, like and repost on X";
+      ? "Take back the like and the retweet on Twitter"
+      : "Copy the link, like and retweet on Twitter";
   if (kind.kind === "pixiv")
     return pressed
       ? "Take back the bookmark on pixiv"

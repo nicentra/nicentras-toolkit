@@ -65,14 +65,21 @@ export async function sharePost(
     const onX = await shareOnX(kind.id, undo, {
       waiting: () => step(WAITING),
       begins: () =>
-        step(undo ? "Taking the share back on X…" : "Liking and reposting on X…"),
+        step(
+          undo
+            ? "Taking the share back on Twitter…"
+            : "Liking and retweeting on Twitter…",
+        ),
     });
     if ("slow" in onX)
-      throw failed(undo, "X did not show the post in time, so nothing was done there.");
+      throw failed(
+        undo,
+        "Twitter did not show the post in time, so nothing was done there.",
+      );
     if ("notShown" in onX)
       throw failed(
         undo,
-        "X did not show the post: it may be gone, or hidden from you. Nothing was done there.",
+        "Twitter did not show the post: it may be gone, or hidden from you. Nothing was done there.",
       );
     if ("shared" in onX) {
       const { shared } = onX;
@@ -105,7 +112,7 @@ export async function sharePost(
   }
   throw failed(
     undo,
-    "The post's source is on neither X nor pixiv: there is nothing to share.",
+    "The post's source is on neither Twitter nor pixiv: there is nothing to share.",
   );
 }
 

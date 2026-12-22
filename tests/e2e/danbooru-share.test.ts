@@ -115,20 +115,20 @@ const tabs = async (driver: WebDriver) => (await driver.getAllWindowHandles()).l
 
 const POST = X_POSTS.fresh;
 
-it("shares a post's source on X, and takes it back", async () => {
+it("shares a post's source on Twitter, and takes it back", async () => {
   const { driver } = toolkit;
   await openDanbooru(driver, "/posts?tags=red_scarf");
   await openAt(driver, 1002);
   const button = await shareButton(driver);
   expect(await button.getAttribute("aria-label")).toBe(
-    "Copy the link, like and repost on X",
+    "Copy the link, like and retweet on Twitter",
   );
   danbooru.requests.length = 0;
 
   await button.click();
   await toastSays(
     driver,
-    `Copied the link, liked and reposted on X, and followed @${POST.user}.`,
+    `Copied the link, liked and retweeted on Twitter, and followed @${POST.user}.`,
   );
   await heard(driver, 3);
   expect(x.done).toEqual([
@@ -150,7 +150,7 @@ it("shares a post's source on X, and takes it back", async () => {
   expect(await button.getAttribute("aria-pressed")).toBe("true");
 
   await button.click();
-  await toastSays(driver, "Took back the like and the repost on X.");
+  await toastSays(driver, "Took back the like and the retweet on Twitter.");
   await heard(driver, 5);
   expect(x.done.slice(3)).toEqual([
     { action: "unlike", id: POST.id },
@@ -263,6 +263,6 @@ it("shows on Danbooru a post liked and retweeted by hand on Twitter, with the sh
   const button = await shareButton(driver);
   expect(await button.getAttribute("aria-pressed")).toBe("true");
   expect(await button.getAttribute("aria-label")).toBe(
-    "Take back the like and the repost on X",
+    "Take back the like and the retweet on Twitter",
   );
 });

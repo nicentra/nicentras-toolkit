@@ -42,7 +42,7 @@ describe("the share button's settings", () => {
     await shown();
 
     expect(screen.getByRole("combobox", { name: "Link's address" })).toHaveTextContent(
-      "fixvx.com: pictures and videos in Discord",
+      "fixvx.com: the Twitter post, its pictures and videos in Discord",
     );
     expect(screen.getByRole("switch", { name: "Follow the poster" })).not.toBeChecked();
   });
@@ -50,7 +50,10 @@ describe("the share button's settings", () => {
   it("keep the link's address chosen, each saying what it is for", async () => {
     await shown();
 
-    await choose("Link's address", "fixupx.com: pictures and videos in Discord");
+    await choose(
+      "Link's address",
+      "fixupx.com: the Twitter post, its pictures and videos in Discord",
+    );
 
     await vi.waitFor(async () => expect((await kept()).linkHost).toBe("fixupx.com"));
   });
@@ -75,13 +78,13 @@ describe("the share button's settings", () => {
   });
 });
 
-describe("the leave to run on X", () => {
+describe("the leave to run on Twitter", () => {
   it("is asked for again, from the click, where it was taken away", async () => {
     leaveOnX(false);
     const request = vi.spyOn(promised.permissions, "request").mockResolvedValue(true);
     await shown();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Allow it on X" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Allow it on Twitter" }));
 
     expect(request).toHaveBeenCalledExactlyOnceWith({ origins: ["https://x.com/*"] });
   });

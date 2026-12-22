@@ -33,10 +33,10 @@ export function labelOf(
   follows: boolean,
   user: string | null,
 ): string {
-  if (pressed) return "Take back the like and the repost";
+  if (pressed) return "Take back the like and the retweet";
   return follows
-    ? `Copy the link, like, repost and follow ${user ? `@${user}` : "the poster"}`
-    : "Copy the link, like and repost";
+    ? `Copy the link, like, retweet and follow ${user ? `@${user}` : "the poster"}`
+    : "Copy the link, like and retweet";
 }
 
 /** Whether the post is shared, as X says it: liked and reposted. */
