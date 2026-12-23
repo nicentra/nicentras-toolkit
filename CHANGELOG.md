@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.1.0](https://github.com/nicentra/nicentras-toolkit/compare/v1.0.0...v1.1.0) (2026-12-23)
+
+
+### Features
+
+* **danbooru-nhanced:** share a post's source from the preview ([#78](https://github.com/nicentra/nicentras-toolkit/issues/78)) ([e9fdb08](https://github.com/nicentra/nicentras-toolkit/commit/e9fdb08e081eb6155c47bf19c7ad549e6a4c2865)), refs [#76](https://github.com/nicentra/nicentras-toolkit/issues/76)
+* **danbooru-nhanced:** show whether a post's source is shared on Twitter ([#82](https://github.com/nicentra/nicentras-toolkit/issues/82)) ([ffa5acc](https://github.com/nicentra/nicentras-toolkit/commit/ffa5acc75d44317af52d0a844946254084a16f7d))
+* **pixiv-nhanced:** share an artwork on pixiv in one click ([#83](https://github.com/nicentra/nicentras-toolkit/issues/83)) ([b92c307](https://github.com/nicentra/nicentras-toolkit/commit/b92c307cddb9960af498ac33239ff0f6c67b1e4b)), refs [#80](https://github.com/nicentra/nicentras-toolkit/issues/80) [#81](https://github.com/nicentra/nicentras-toolkit/issues/81)
+* **twitter-nhanced:** share a post on Twitter in one click ([#77](https://github.com/nicentra/nicentras-toolkit/issues/77)) ([6a67674](https://github.com/nicentra/nicentras-toolkit/commit/6a67674299674aa33fc426f92ce58427f5ce5fe0)), refs [#75](https://github.com/nicentra/nicentras-toolkit/issues/75)
+
 ## [1.0.0](https://github.com/nicentra/nicentras-toolkit/compare/v0.2.2...v1.0.0) (2026-12-22)
 
 
