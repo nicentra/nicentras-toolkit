@@ -3,9 +3,15 @@
 // link names the id asked, then runs the share button's steps on it, or the
 // undo, with the follow as the settings say. Signed out, it says so and
 // does nothing; where X shows another post, or none in time, it says that.
+//
+// What the steps did is written down (#81, `record.ts`) before the page
+// answers, so that the background script, which then moves on from the
+// page, finds the record up to date, and so does the preview that asked.
 import { browser } from "wxt/browser";
 import { fromBackground, isShareAsk, type ShareAnswer } from "../messages";
+import type { Recorder } from "../seen";
 import type { Settings } from "../settings";
+import { noteBar } from "./record";
 import { share, TIMES, type Times, undo } from "./steps";
 import { isSignedOut, ownStatus, postsIn } from "./x";
 
@@ -31,10 +37,13 @@ export function listenToBackground({
   kept,
   times = TIMES,
   shownTime = SHOWN_TIME,
+  recorder,
 }: {
   kept: Settings;
   times?: Times;
   shownTime?: number;
+  /** What writes down each post's bar (#81). */
+  recorder?: Recorder;
 }): () => void {
   const heard = (message: unknown, sender: Parameters<typeof fromBackground>[0]) => {
     if (!isShareAsk(message) || !fromBackground(sender)) return undefined;
@@ -46,9 +55,15 @@ export function listenToBackground({
           : { shared: { signedOut: true } };
       }
       if (!post) return { notShown: true };
-      return message.ask === "undo"
-        ? { undone: await undo(post, times) }
-        : { shared: await share(post, { follows: kept.follow }, times) };
+      const answer: ShareAnswer =
+        message.ask === "undo"
+          ? { undone: await undo(post, times) }
+          : { shared: await share(post, { follows: kept.follow }, times) };
+      if (recorder) {
+        noteBar(recorder, post);
+        await recorder.flush();
+      }
+      return answer;
     };
     return answered();
   };

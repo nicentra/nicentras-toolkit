@@ -2,7 +2,7 @@
 
 A Firefox extension that holds my own browser tools, among them what used to be my user scripts. Each tool has a page of its own on the options page, and a block of its own in the popup that the toolbar button opens where it has something to say there. The sidebar on the left of the options page moves between the tools, and lists the groups of settings of the tool shown, marking the one on screen; in a narrow window it is behind the button at the top left. The page's address names the tool shown (`#danbooru-nhanced`), and a group (`#danbooru-nhanced/saved-searches`). A group of settings folds away by a click on its heading, and stays folded until it is unfolded, on the next visit too; a folded group that has something to say about what stands in the way (a refused value, leave that Firefox does not give) shows unfolded while it does, and going to a group from the sidebar unfolds it. The field at the top of a tool's page finds a setting by what it is called or says, every word typed, and the entries of its lists: a saved search by its name or its query, a tag of EH nHanced's lists, a site by its name. What holds none of it is hidden while the field holds something, in the sidebar as well, and a folded group with something found shows unfolded until the field is emptied; what stands in the way is said whatever is typed. Escape empties the field.
 
-It is built with [WXT](https://wxt.dev), React and TypeScript, for Firefox only (Manifest V3, Firefox 142 or newer).
+It is built with [WXT](https://wxt.dev), React and TypeScript, for Firefox only (Manifest V3, Firefox 143 or newer).
 
 Its pages look like a page of Media Toolkit, and are built the same way: Tailwind 4, the app's theme, Geist, [lucide](https://lucide.dev)'s icons and the app's [shadcn/ui](https://ui.shadcn.com) primitives on [Base UI](https://base-ui.com). The theme, the primitives and the blocks every tool's part is built from are in `src/ui`; each tool is a folder of its own in `src/tools`; `src/entrypoints` has the popup, the options page, the background script and a content script for each site a tool runs on, which only list the tools' parts. What a tool draws in a site's page is built for that page, with the tool's own style sheet, and none of this: the little that the tools share there, which has no look, is in `src/page`.
 
@@ -31,6 +31,8 @@ My user script "Danbooru nHanced", brought over in parts. This part is what it d
 
 - **The share button** in the preview, beside the source's copy button. Where the source is a post on Twitter, one click copies its link (at the address Twitter nHanced's settings say) and has Twitter nHanced like it, retweet it and follow its poster on Twitter. Where it is a work on pixiv, one click copies the work's link, bookmarks it and follows its artist there. Elsewhere it copies the source, and that is all. A note above the preview's bar says each step and what came of it. A second click, on the button shown pressed, takes the like and the retweet, or the bookmark, back; a follow stays. It works from tabs outside containers and private windows, as it acts as the accounts signed in to Twitter and pixiv there.
 
+- **The badge** right before the share button names the source's site, Twitter or pixiv; a source elsewhere has none. On Twitter it shows a heart and the retweet's arrows, each lit in Twitter's colours where Twitter nHanced saw the post liked or retweeted in this browser, and dim where not. Pointing at it says so in words, and when: "On Twitter: seen liked and retweeted, 2 hours ago". "Seen" means seen in a tab of Twitter in this browser, however it was done there: by hand, with Twitter nHanced's button, or by a share from the preview. A post you liked on your phone and have not seen here since shows as "not seen liked or retweeted in this browser", which is not the same as not liked. Where the post was seen liked and retweeted, the share button is shown pressed, and a click takes the like and the retweet back. A like on Twitter in another tab, or a share from the preview, shows in the badge and the button at once. On pixiv the badge names the site alone for now, and the share button is pressed only for what was shared from the same page, until it is left.
+
 The share is done in Twitter's or pixiv's own page, in one tab that the extension opens in the background and hides at once, so that the tab strip shows nothing of it. Shares in a row go through that tab one after the other, a note saying that a share waits for the one before it, and the tab is closed 30 seconds after the last one.
 
 - While it is open, the hidden tab is in Firefox's "List all tabs" menu (the button with an arrow at the right end of the tab strip). A tab you show or close from there is yours: the extension leaves it alone, and opens another for the next share.
@@ -52,6 +54,10 @@ The share button is built and tested against stand-ins of Danbooru, Twitter and 
 5. Several shares in a row, on Twitter and on pixiv, each click right after the one before: each note says that its share waits for the one before it, then what came of it, and the tab strip shows nothing new all along.
 6. During a share, the hidden tab in "List all tabs"; 30 seconds after the last share, gone from there.
 7. Firefox's question at the update, which asks to "Hide and show browser tabs", and its panel "Access Your Hidden Tabs" at the first share.
+8. Like and retweet a post on Twitter by hand, then open a Danbooru post whose source it is: the badge says it was seen liked and retweeted, and the share button is pressed.
+9. A post whose source on Twitter you have never seen in this browser: the badge says it was not seen, its heart and arrows dim, and the share button is not pressed.
+10. Share from Danbooru, then undo, and watch the badge: its heart and arrows lit, then dim again.
+11. Forget what Twitter nHanced remembers, on its page of the options page: the badge of a post seen before says it was not seen.
 
 ### Bringing over what the user script kept
 
@@ -99,14 +105,15 @@ What the script kept in Tampermonkey (its lists, the scores, its options and its
 A tool of the extension's own, on [Twitter](https://x.com):
 
 - **The share button**, in each post's bar right after Like. One click copies the post's link, likes the post, retweets it and follows the poster, each where it is not done already, through Twitter's own buttons and menus; a note at the foot of the page says what came of it, and which step was not done and why. A second click, on the button shown pressed, takes the like and the retweet back; the follow stays. The button is shown pressed wherever Twitter shows the post liked and retweeted, also where you did that by hand.
+- **What it remembers**: each post it sees liked or retweeted in a tab of Twitter, and when, so that Danbooru nHanced's preview can show it (see "Danbooru nHanced"). It asks Twitter nothing for it: it writes down what the posts' bars show as you scroll. A post seen neither liked nor retweeted again is forgotten, and so are those seen longest ago, past 10,000.
 - **The link** is the post's own, never that of a post it quotes, at x.com, or at fixupx.com or fixvx.com, which Discord shows with all of the post's pictures and videos.
 - Signed out, Twitter shows its other page, which has no button.
 
-Its settings are on the tool's page of the extension's options page, and a change there shows in an open tab of Twitter at once: the link's address, and whether the poster is followed.
+Its settings are on the tool's page of the extension's options page, and a change there shows in an open tab of Twitter at once: the link's address, and whether the poster is followed. Below them it says how many posts it remembers, with a button that forgets them all.
 
 Firefox asks for leave to run on x.com when it installs the extension, or the update that brings this tool. Where that leave is taken back (in `about:addons`), the tool's page says so, and asks for it again from a button.
 
-The extension sends nothing of Twitter anywhere: the buttons it clicks are Twitter's own, in Twitter's page.
+The extension sends nothing of Twitter anywhere: the buttons it clicks are Twitter's own, in Twitter's page, and what it remembers stays in the extension.
 
 It is built and tested against a stand-in of Twitter, made after Twitter's page as it was seen signed in. On Twitter itself, signed in, these are still to be tried:
 
@@ -154,7 +161,7 @@ Every command is a script in `package.json`, run as `pnpm run <script>`.
 
 ## Pictures of the pages
 
-`pnpm run shots` builds the extension and takes pictures of its pages in the states worth looking at before a change to how they look is merged: Media Toolkit's popup and page of the options page (not connected, connected, a sending under way and what came of one, the kept answers, a check under way, a sending that did not finish), Danbooru nHanced's page as it is, with some of its groups folded and searched (rows found, saved searches found in a folded group, nothing found), EH nHanced's page as it is and with its lists searched, Twitter nHanced's page, the options page's sidebar open over a narrow window and folded in a wide one, and the tools' parts on the sites' pages, Danbooru's preview with a source shared among them. It brings each state about in a Firefox of its own against the browser tests' stand-ins, and writes the pictures into `.output/shots`, one file for each state and width. `pnpm run shots -- preview` takes only the states a word names (a tool, a state, a page, or a pattern of their ids such as `'*.preview*'`); `pnpm run shots -- --list` lists them. It asserts nothing, and is no part of `pnpm run test:all`.
+`pnpm run shots` builds the extension and takes pictures of its pages in the states worth looking at before a change to how they look is merged: Media Toolkit's popup and page of the options page (not connected, connected, a sending under way and what came of one, the kept answers, a check under way, a sending that did not finish), Danbooru nHanced's page as it is, with some of its groups folded and searched (rows found, saved searches found in a folded group, nothing found), EH nHanced's page as it is and with its lists searched, Twitter nHanced's page, the options page's sidebar open over a narrow window and folded in a wide one, and the tools' parts on the sites' pages, Danbooru's preview with a source shared, and with a source on Twitter seen there and not, among them, and Twitter nHanced's page with the posts it remembers and its question before it forgets them. It brings each state about in a Firefox of its own against the browser tests' stand-ins, and writes the pictures into `.output/shots`, one file for each state and width. `pnpm run shots -- preview` takes only the states a word names (a tool, a state, a page, or a pattern of their ids such as `'*.preview*'`); `pnpm run shots -- --list` lists them. It asserts nothing, and is no part of `pnpm run test:all`.
 
 ## web-ext's lint
 

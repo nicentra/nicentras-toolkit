@@ -6,6 +6,7 @@ import { Problem, Standing } from "@/ui/standing";
 import { ToolGroup } from "@/ui/tool-group";
 import { ToolPart, ToolSection } from "@/ui/tool-section";
 import type { LinkHost } from "./link";
+import { SeenPosts } from "./SeenPosts";
 import type { Settings } from "./settings";
 import { SITE_ORIGINS } from "./site";
 import { TWITTER_NHANCED } from "./tool";
@@ -21,16 +22,16 @@ const LINK_HOSTS: Record<LinkHost, string> = {
 /**
  * Twitter nHanced's section of the options page. Its settings are the
  * browser's own: a change counts at once, in every tab of Twitter that is open,
- * and there is nothing to save.
+ * and there is nothing to save. Below them, the posts it remembers (#81).
  */
 export function TwitterNhancedOptions() {
   const { kept, change } = useSettings();
   const [leave, askLeave] = useLeave();
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
 
   const keep = (values: Partial<Settings>) => {
-    setFailed(false);
-    change(values).catch(() => setFailed(true));
+    setFailure(null);
+    change(values).catch(() => setFailure("The change could not be kept."));
   };
 
   return (
@@ -72,8 +73,9 @@ export function TwitterNhancedOptions() {
           <Standing tone="busy">Reading the settings…</Standing>
         </ToolPart>
       )}
+      <SeenPosts onFailed={setFailure} />
       <ToolPart aria-live="polite">
-        {failed && <Standing tone="danger">The change could not be kept.</Standing>}
+        {failure && <Standing tone="danger">{failure}</Standing>}
       </ToolPart>
     </ToolSection>
   );

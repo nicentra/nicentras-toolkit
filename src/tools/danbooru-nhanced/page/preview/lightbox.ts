@@ -100,7 +100,7 @@ export function createLightbox({
   onClosed: () => void;
   /** Go to another page of the site. */
   navigate?: (url: string) => void;
-  /** The share button, after "Copy source link" (#76). */
+  /** The share button, after "Copy source link" (#76), with the badge of the source's site before it (#81). */
   share?: ShareButton;
   /** Takes the listeners on the window away once it is aborted: a test's. */
   signal?: AbortSignal;
@@ -262,6 +262,7 @@ export function createLightbox({
         h("div", { class: "dbx-lb-group dbx-lb-source-group" }, [
           sourceLink,
           copyButton,
+          share?.badge ?? null,
           share?.button ?? null,
         ]),
       ]),

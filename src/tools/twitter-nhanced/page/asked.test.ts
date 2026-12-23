@@ -3,6 +3,7 @@ import { browser } from "wxt/browser";
 import { fakeBrowser } from "wxt/testing/fake-browser";
 import { showPage } from "../../../test/show-page";
 import { X_POSTS, type XDone, xPostPage, xScript } from "../../../test/x";
+import { createRecorder, getSeen, type Recorder } from "../seen";
 import { DEFAULTS } from "../settings";
 import { listenToBackground } from "./asked";
 
@@ -17,7 +18,17 @@ let stop: () => void = () => undefined;
 afterEach(() => stop());
 
 /** The post's page of the stand-in X, its script, and the page's listener. */
-function onX({ signedOut = false, follow = true, shownTime = 200 } = {}) {
+function onX({
+  signedOut = false,
+  follow = true,
+  shownTime = 200,
+  recorder,
+}: {
+  signedOut?: boolean;
+  follow?: boolean;
+  shownTime?: number;
+  recorder?: Recorder;
+} = {}) {
   showPage(xPostPage(X_POSTS.fresh, { signedOut }));
   const done: XDone[] = [];
   const stopScript = xScript(document, (what) => done.push(what));
@@ -25,6 +36,7 @@ function onX({ signedOut = false, follow = true, shownTime = 200 } = {}) {
     kept: { ...DEFAULTS, follow },
     times: TIMES,
     shownTime,
+    recorder,
   });
   stop = () => {
     stopListening();
@@ -66,6 +78,20 @@ describe("the page asked by the background script", () => {
     expect(await asked({ ...SHARE, ask: "undo" })).toEqual({
       undone: { signedOut: false, like: "done", repost: "done" },
     });
+  });
+
+  it("writes down what it did before it answers, whatever the batch would wait for", async () => {
+    // A batch that would not be written within the test.
+    onX({ recorder: createRecorder({ every: 60_000 }) });
+
+    await asked(SHARE);
+    expect(await getSeen(X_POSTS.fresh.id)).toMatchObject({
+      liked: true,
+      retweeted: true,
+    });
+
+    await asked({ ...SHARE, ask: "undo" });
+    expect(await getSeen(X_POSTS.fresh.id)).toBeNull();
   });
 
   it("says X is signed out, and clicks nothing", async () => {

@@ -8,8 +8,10 @@
 // back. The background script asks Danbooru for the source itself, without
 // cookies. That the tab is closed once no share has come for 30 seconds is
 // the unit tests' (`src/background/hidden-tab.test.ts`): the built
-// extension's wait cannot be made shorter.
-import { By, Key, type WebDriver } from "selenium-webdriver";
+// extension's wait cannot be made shorter. A post liked and retweeted by
+// hand on the stand-in Twitter shows in the preview as Twitter nHanced
+// remembers it (#81).
+import { By, Key, until, type WebDriver } from "selenium-webdriver";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import { PIXIV_SESSION, PIXIV_WORK } from "../../src/test/pixiv.ts";
 import { X_POSTS } from "../../src/test/x.ts";
@@ -311,4 +313,89 @@ it("shares two sources in a row in the one hidden tab, the second after the firs
   const worked = await workedHidden();
   expect(worked.map(({ url }) => new URL(url).host)).toEqual([X, PIXIV]);
   expect(new Set(worked.map(({ tab }) => tab)).size).toBe(1);
+});
+
+/** Wait until Twitter nHanced remembers the post `id` liked and retweeted, as the extension's own page reads it. */
+async function remembered(driver: WebDriver, id: string) {
+  const tab = await driver.getWindowHandle();
+  await driver.switchTo().newWindow("tab");
+  try {
+    await driver.get(toolkit.page("options.html"));
+    await driver.wait(
+      async () => {
+        const seen = await inExtension<{ liked?: boolean; retweeted?: boolean } | null>(
+          driver,
+          "return (await browser.storage.local.get(args[0]))[args[0]] ?? null;",
+          `twitterNhanced.seen.${id}`,
+        );
+        return !!seen?.liked && !!seen.retweeted;
+      },
+      5_000,
+      `Twitter nHanced does not remember post ${id} liked and retweeted.`,
+    );
+  } finally {
+    await driver.close();
+    await driver.switchTo().window(tab);
+  }
+}
+
+it("shows on Danbooru a post liked and retweeted by hand on Twitter, with the share button pressed", async () => {
+  const { driver } = toolkit;
+  // A post not liked yet, and nothing remembered of it, whatever a test before did.
+  x.posts.set(POST.id, { ...POST });
+  await driver.get(toolkit.page("options.html"));
+  await inExtension(
+    driver,
+    "await browser.storage.local.remove(args[0]);",
+    `twitterNhanced.seen.${POST.id}`,
+  );
+
+  // On Twitter, by Twitter's own buttons, not by the share button.
+  await driver.get(`https://${X}/${POST.user}/status/${POST.id}`);
+  const like = await driver.wait(
+    until.elementLocated(By.css('article button[data-testid="like"]')),
+    10_000,
+  );
+  await like.click();
+  await driver.wait(
+    until.elementLocated(By.css('article button[data-testid="unlike"]')),
+    5_000,
+  );
+  await driver.findElement(By.css('article button[data-testid="retweet"]')).click();
+  const repost = await driver.wait(
+    until.elementLocated(By.css('[role="menu"] [data-testid="retweetConfirm"]')),
+    5_000,
+  );
+  await repost.click();
+  await driver.wait(
+    until.elementLocated(By.css('article button[data-testid="unretweet"]')),
+    5_000,
+  );
+  expect(x.done.slice(-2)).toEqual([
+    { action: "like", id: POST.id },
+    { action: "repost", id: POST.id },
+  ]);
+  await remembered(driver, POST.id);
+
+  // Later, on Danbooru: the post whose source it is.
+  await openDanbooru(driver, "/posts?tags=red_scarf");
+  // The pointer is taken off the thumbnail a test before may have left it on.
+  await driver.actions().move({ x: 1, y: 1 }).perform();
+  await openAt(driver, 1002);
+
+  const badge = await driver.findElement(By.css(".dbx-lb.dbx-open .dbx-lb-site"));
+  await driver.wait(
+    async () =>
+      (await badge.getAttribute("aria-label"))?.startsWith(
+        "On Twitter: seen liked and retweeted, ",
+      ) ?? false,
+    5_000,
+    "The badge does not say the post was seen liked and retweeted.",
+  );
+  expect(await badge.getText()).toBe("Twitter");
+  const button = await shareButton(driver);
+  expect(await button.getAttribute("aria-pressed")).toBe("true");
+  expect(await button.getAttribute("aria-label")).toBe(
+    "Take back the like and the retweet on Twitter",
+  );
 });

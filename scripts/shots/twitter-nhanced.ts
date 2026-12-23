@@ -1,4 +1,5 @@
-// Twitter nHanced's states: its page of the options page, and on the
+// Twitter nHanced's states: its page of the options page, with the posts
+// it remembers (#81) and with the question before it forgets them, and on the
 // stand-in X a post with its share button as it is, the same post once the
 // button was clicked (pressed, with the toast saying what came of it), and
 // a list of posts, one shared already.
@@ -11,6 +12,33 @@ const tool = "twitter-nhanced";
 const POST = X_POSTS.quoting;
 const BUTTON = By.css("button.tnx-share-button");
 
+/** Made-up posts Twitter nHanced remembers, seen liked, retweeted or both. */
+const REMEMBERED = Object.fromEntries(
+  [
+    { liked: true, retweeted: true },
+    { liked: true, retweeted: false },
+    { liked: false, retweeted: true },
+  ].map((sight, at) => [
+    `twitterNhanced.seen.18700000000000001${at}`,
+    { ...sight, at: Date.now() - at * 60_000 },
+  ]),
+);
+
+/** The tool's page of the options page, with a link's address chosen and posts remembered. */
+async function optionsPage(scene: Scene): Promise<void> {
+  await scene.driver.get(scene.page("options.html#twitter-nhanced"));
+  await scene.keep({ "twitterNhanced.linkHost": "fixupx.com", ...REMEMBERED });
+  await scene.driver.navigate().refresh();
+  await scene.waitFor(
+    By.xpath("//*[@role='combobox'][contains(., 'fixupx.com')]"),
+    "The link's address chosen",
+  );
+  await scene.waitFor(
+    By.xpath("//*[normalize-space()='3 posts']"),
+    "The posts it remembers",
+  );
+}
+
 /** The post's own page, with the share button drawn. */
 async function post(scene: Scene): Promise<void> {
   await scene.driver.get(`https://${X}/${POST.user}/status/${POST.id}`);
@@ -22,13 +50,22 @@ export const TWITTER_NHANCED_STATES: State[] = [
     tool,
     name: "page",
     page: "options",
+    reach: optionsPage,
+  },
+  {
+    tool,
+    name: "forget",
+    page: "options",
     reach: async (scene) => {
-      await scene.driver.get(scene.page("options.html#twitter-nhanced"));
-      await scene.keep({ "twitterNhanced.linkHost": "fixupx.com" });
-      await scene.driver.navigate().refresh();
+      await optionsPage(scene);
+      await scene.driver
+        .findElement(By.xpath("//button[normalize-space()='Forget them']"))
+        .click();
       await scene.waitFor(
-        By.xpath("//*[@role='combobox'][contains(., 'fixupx.com')]"),
-        "The link's address chosen",
+        By.xpath(
+          "//*[@role='dialog'][contains(., 'Forget the 3 posts it remembers?')]",
+        ),
+        "The question before the posts are forgotten",
       );
     },
   },

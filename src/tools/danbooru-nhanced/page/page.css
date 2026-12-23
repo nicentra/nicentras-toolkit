@@ -869,6 +869,41 @@ html.dbx-ui {
     opacity: 0.6;
     cursor: progress;
   }
+  /*
+   * The badge of the source's site, before the share button (#81): the
+   * site's name in the bar's small type, as the rating's pill has it, and on
+   * Twitter the like and the retweet, lit in Twitter's own colours (a liked
+   * heart filled, as Twitter draws it) where they were seen so, dim where not.
+   */
+  .dbx-lb-site {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    margin: 0 0.35rem;
+    padding: 0.1rem 0.5rem;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    font-size: 0.75rem;
+    color: rgba(255, 255, 255, 0.75);
+    white-space: nowrap;
+    cursor: default;
+  }
+  .dbx-lb-site-mark {
+    display: inline-flex;
+    color: rgba(255, 255, 255, 0.3);
+  }
+  .dbx-lb-site-mark .dbx-icon {
+    font-size: 0.85rem;
+  }
+  .dbx-lb-site-liked.dbx-lit {
+    color: rgb(249, 24, 128);
+  }
+  .dbx-lb-site-liked.dbx-lit .dbx-icon {
+    fill: currentColor;
+  }
+  .dbx-lb-site-retweeted.dbx-lit {
+    color: rgb(0, 186, 124);
+  }
 
   @media (max-width: 640px) {
     .dbx-lb-stage {
