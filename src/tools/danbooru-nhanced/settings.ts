@@ -1,9 +1,8 @@
 // What the tool keeps, in `browser.storage.local`, each key under the tool's
 // own name: the values the user script kept in Tampermonkey, by the script's
 // names, each with the script's default and read through the script's rule for
-// it (`RULES`), wherever it is read: here, by the page and by the import. The
-// preview's values are among them, though the preview is not here yet, so that
-// what the script kept is brought over once.
+// it (`RULES`), wherever it is read: here, by the page and by the import; and
+// one of the tool's own, which the script never kept (`followOnPixiv`, #76).
 import { storage, type WxtStorageItem } from "#imports";
 
 /** A search the owner saved: its name, empty where it is called by its query. */
@@ -118,6 +117,11 @@ const RULES = {
   loopVideos: notOff,
   /** The site's "Gallery" mode: a click on a thumbnail opens the preview. */
   galleryMode: onlyOn,
+  /**
+   * Sharing a post's source on pixiv from the preview follows its artist too
+   * (#76). The tool's own, and none of the script's values.
+   */
+  followOnPixiv: notOff,
 } satisfies Record<string, (value?: unknown) => unknown>;
 
 export type Settings = { [K in keyof typeof RULES]: ReturnType<(typeof RULES)[K]> };
@@ -129,6 +133,16 @@ export const SETTING_NAMES = Object.keys(RULES) as SettingName[];
 /** Whether `name` is the name of a value the tool keeps. */
 export const isSettingName = (name: string): name is SettingName =>
   Object.hasOwn(RULES, name);
+
+/** The values that are the tool's own, which the user script never kept. */
+const OWN_NAMES = ["followOnPixiv"] as const satisfies readonly SettingName[];
+
+/** A value the user script kept, by its name: the twelve, not the tool's own. */
+export type ScriptName = Exclude<SettingName, (typeof OWN_NAMES)[number]>;
+
+/** Whether `name` is the name of a value the user script kept. */
+export const isScriptName = (name: string): name is ScriptName =>
+  isSettingName(name) && !(OWN_NAMES as readonly string[]).includes(name);
 
 /** What a value is read as, by its rule: `undefined` is nothing kept. */
 export function readSetting<K extends SettingName>(

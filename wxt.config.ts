@@ -40,7 +40,13 @@ export default defineConfig({
     // (`entrypoints/<tool>.content.ts`), which Firefox asks the owner for
     // when the extension is installed or updated to a version that first has
     // them.
-    permissions: ["storage", "cookies", "scripting", "contextualIdentities"],
+    //
+    // Danbooru nHanced: sharing a post's source from the preview works in one
+    // tab of the background script's, which Firefox keeps out of the tab
+    // strip (`tabHide`, `src/background/hidden-tab.ts`). Firefox names it at
+    // install, "Hide and show browser tabs", and asks the owner for it at the
+    // update that brings it.
+    permissions: ["storage", "cookies", "scripting", "contextualIdentities", "tabHide"],
     host_permissions: [
       // Media Toolkit: the app is called on this machine only (`address.ts`).
       // With these, the browser hands its answers over without CORS. EH
@@ -57,6 +63,11 @@ export default defineConfig({
       // it to Transmission (`eh-nhanced/torrent.ts`).
       "https://api.e-hentai.org/*",
       "https://ehtracker.org/*",
+      // Danbooru nHanced: a post's source shared on pixiv from the preview,
+      // by a script the background script runs in the work's page, in its
+      // hidden tab (`danbooru-nhanced/pixiv.ts`). Twitter needs none: Twitter
+      // nHanced's content script does the share there.
+      "https://www.pixiv.net/*",
     ],
     // Media Toolkit: leave to read a site is asked for that site, from a click
     // on the options page, never for every site at install. EH nHanced: leave
@@ -91,6 +102,12 @@ export default defineConfig({
         //   tracker, and a name made of the gallery's title to the owner's
         //   Transmission, which may be on another machine, when the owner
         //   clicks the torrent's button: what the site serves, its content.
+        // - Danbooru nHanced sends the post or the work a post's source names
+        //   (its id, read from Danbooru's answer) to Twitter or to pixiv, as the
+        //   address of the page it opens there, when the owner clicks the
+        //   preview's share button: what Danbooru's page shows, its content.
+        //   The like, the retweet, the bookmark and the follow are Twitter's and
+        //   pixiv's own requests on their own pages, as the owner's are.
         // Nothing else is collected.
         data_collection_permissions: {
           required: ["authenticationInfo", "searchTerms", "websiteContent"],

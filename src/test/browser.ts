@@ -23,6 +23,33 @@ const contextualIdentities = {
 };
 Object.assign(fakeBrowser, { contextualIdentities });
 
+/**
+ * Firefox's `tabs.hide`, which neither the types nor `fakeBrowser` have. As
+ * Firefox does, it hides each tab that is there, and neither active nor
+ * hidden already, which then says `hidden` (and `tabs.onUpdated` says so),
+ * and answers the ids it hid; a tab that is not there is an error. Where
+ * Firefox refuses: `vi.spyOn(promised.tabs, "hide").mockResolvedValue([])`.
+ */
+const fakeUpdate = fakeBrowser.tabs.update.bind(fakeBrowser.tabs) as (
+  tabId: number,
+  properties: Browser.tabs.UpdateProperties,
+) => Promise<Browser.tabs.Tab>;
+
+async function hide(tabIds: number | number[]): Promise<number[]> {
+  const hidden: number[] = [];
+  for (const id of [tabIds].flat()) {
+    const tab: (Browser.tabs.Tab & { hidden?: boolean }) | undefined =
+      await fakeBrowser.tabs.get(id);
+    if (!tab) throw new Error(`Invalid tab ID: ${id}`);
+    if (tab.active || tab.hidden) continue;
+    // The in-memory browser's own, which a test's spy on `update` does not see.
+    await fakeUpdate(id, { hidden: true } as Browser.tabs.UpdateProperties);
+    hidden.push(id);
+  }
+  return hidden;
+}
+const tabs = Object.assign(fakeBrowser.tabs, { hide });
+
 export const promised = {
   contextualIdentities,
   cookies: fakeBrowser.cookies as {
@@ -41,7 +68,7 @@ export const promised = {
       injection: Browser.scripting.ScriptInjection<[string[]], PageValues>,
     ): Promise<Browser.scripting.InjectionResult<PageValues>[]>;
   },
-  tabs: fakeBrowser.tabs as {
+  tabs: tabs as {
     query(
       query: Browser.tabs.QueryInfo & { cookieStoreId?: string },
     ): Promise<(Browser.tabs.Tab & { cookieStoreId?: string })[]>;
@@ -49,6 +76,12 @@ export const promised = {
       properties: Browser.tabs.CreateProperties & { cookieStoreId?: string },
     ): Promise<Browser.tabs.Tab>;
     get(tabId: number): Promise<Browser.tabs.Tab>;
+    update(
+      tabId: number,
+      properties: Browser.tabs.UpdateProperties,
+    ): Promise<Browser.tabs.Tab>;
     remove(tabIds: number | number[]): Promise<void>;
+    sendMessage(tabId: number, message: unknown): Promise<unknown>;
+    hide(tabIds: number | number[]): Promise<number[]>;
   },
 };

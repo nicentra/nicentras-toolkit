@@ -4,10 +4,12 @@
 // beside it, open over a narrow window and folded to its icons in a wide one (the
 // page of the tool with the most groups); and on the stand-in Danbooru the
 // filter bar, the menu of saved searches and its dialog, and the preview,
-// with and without its tags.
+// with and without its tags, and with its source shared on the stand-in
+// pixiv.
 import { By } from "selenium-webdriver";
+import { PIXIV_SESSION, PIXIV_WORK } from "../../src/test/pixiv.ts";
 import { openDanbooru } from "../../tests/e2e/danbooru.ts";
-import { type } from "../../tests/e2e/pages.ts";
+import { inExtension, type } from "../../tests/e2e/pages.ts";
 import type { Scene, State } from "./scene.ts";
 
 const tool = "danbooru-nhanced";
@@ -197,6 +199,37 @@ export const DANBOORU_NHANCED_STATES: State[] = [
       await scene.waitFor(
         By.css(".dbx-lb.dbx-open .dbx-lb-tags:not([hidden])"),
         "The preview's tags",
+      );
+    },
+  },
+  {
+    tool,
+    name: "preview-shared",
+    page: "site",
+    reach: async (scene) => {
+      const { driver } = scene;
+      // Signed in to the stand-in pixiv, outside containers.
+      await driver.get(scene.page("options.html"));
+      await inExtension(
+        driver,
+        `await browser.cookies.set({
+           url: "https://www.pixiv.net/", name: args[0], value: args[1],
+           secure: true, storeId: "firefox-default",
+         });`,
+        PIXIV_SESSION.name,
+        PIXIV_SESSION.value,
+      );
+      await preview(scene);
+      await driver.findElement(By.css(".dbx-lb.dbx-open button.dbx-lb-share")).click();
+      const words = `Copied the link, bookmarked on pixiv, and followed ${PIXIV_WORK.userName}.`;
+      await scene.waitUntil(
+        () =>
+          driver.executeScript<boolean>(
+            `return [...document.querySelectorAll(".dbx-toast.dbx-show")].some((toast) => toast.textContent === arguments[0])`,
+            words,
+          ),
+        "The share on pixiv",
+        45_000,
       );
     },
   },

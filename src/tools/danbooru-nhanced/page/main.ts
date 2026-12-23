@@ -5,6 +5,7 @@
 // another tab or here, counts at once: what is drawn is drawn again, and
 // what the preview reads as it goes is read at its next use.
 import { Settings as Gear } from "lucide";
+import * as twitterSettings from "../../twitter-nhanced/settings";
 import { ask } from "../messages";
 import { userOf } from "../query";
 import * as settings from "../settings";
@@ -70,7 +71,19 @@ export async function start({
   });
   if (bar) initTagButtons(bar, signal);
   showTagButtons(kept.tagButtons);
-  const preview = startPreview({ user, kept, keep, navigate, signal });
+  // A share of a source on X copies a link at Twitter nHanced's address (#76).
+  let linkHost = await twitterSettings.get("linkHost");
+  twitterSettings.watch("linkHost", (value) => {
+    linkHost = value;
+  });
+  const preview = startPreview({
+    user,
+    kept,
+    keep,
+    navigate,
+    linkHost: () => linkHost,
+    signal,
+  });
   document.body.append(
     h(
       "button",

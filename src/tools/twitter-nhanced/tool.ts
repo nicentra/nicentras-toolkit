@@ -8,5 +8,5 @@ export const TWITTER_NHANCED: Tool = {
   icon: Bird,
   title: "Twitter nHanced",
   blurb:
-    "A button in each post's bar on X that copies the post's link, likes it, reposts it and follows the poster, in one click; a second click takes the like and the repost back.",
+    "A button in each post's bar on Twitter that copies the post's link, likes it, retweets it and follows the poster, in one click; a second click takes the like and the retweet back.",
 };

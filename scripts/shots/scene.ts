@@ -21,6 +21,7 @@ import {
 import { type EHentaiStandIn, standInEHentai } from "../../tests/e2e/e-hentai.ts";
 import { startFirefox, type Toolkit } from "../../tests/e2e/firefox.ts";
 import { inExtension } from "../../tests/e2e/pages.ts";
+import { PIXIV, type PixivServer, standInPixivServer } from "../../tests/e2e/pixiv.ts";
 import {
   type AppStandIn,
   standInTransmission,
@@ -42,6 +43,8 @@ export type Scene = {
   ehentai: EHentaiStandIn;
   /** The stand-in X, at its own address, signed in. */
   x: XStandIn;
+  /** The stand-in pixiv, at its own address: signed in once a state puts its cookie in. */
+  pixiv: PixivServer;
   /** Start a stand-in Transmission on 127.0.0.1, closed with the scene. */
   transmission: (options?: TransmissionOptions) => Promise<TransmissionServer>;
   /**
@@ -86,12 +89,14 @@ export async function openScene(): Promise<Scene & { close(): Promise<void> }> {
     const danbooru = standInDanbooru();
     const ehentai = standInEHentai();
     const x = standInX();
+    const pixiv = standInPixivServer();
     const toolkit: Toolkit = await startFirefox({
       sites: {
         [DANBOORU]: danbooru.answer,
         [CDN]: standInCdn().answer,
         ...ehentai.sites,
         [X]: x.answer,
+        [PIXIV]: pixiv.listener,
         ...madeUpSites(),
       },
       preferences: {
@@ -124,6 +129,7 @@ export async function openScene(): Promise<Scene & { close(): Promise<void> }> {
       danbooru,
       ehentai,
       x,
+      pixiv,
       transmission: async (options) => {
         const server = await standInTransmission(options);
         closing.push(server.close);

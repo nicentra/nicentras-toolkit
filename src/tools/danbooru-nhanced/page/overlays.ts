@@ -145,6 +145,58 @@ export function openDialog({
 }
 
 /**
+ * A toast that says each step of what is under way, then how it ended, in
+ * one place, and stays for longer than `toast` does: the sentences of a share
+ * (#76) take a moment to read. Those that are up at once stand one above the
+ * other (`.dbx-toasts`), the newest at the foot, so that a share asked while
+ * one is under way hides nothing of what the one before says.
+ */
+export function stepToast(): {
+  step(message: string): void;
+  end(message: string, type?: "info" | "error"): void;
+} {
+  const el = h("div", { class: "dbx-toast dbx-toast-info", role: "status" });
+  const show = (message: string) => {
+    el.textContent = message;
+    if (el.isConnected) return;
+    const host =
+      [...document.querySelectorAll("dialog.dbx-dialog[open]")].pop() ?? document.body;
+    toastStack(host).append(el);
+    requestAnimationFrame(() => el.classList.add("dbx-show"));
+  };
+  return {
+    step: show,
+    end(message, type = "info") {
+      show(message);
+      el.classList.toggle("dbx-toast-error", type === "error");
+      el.classList.toggle("dbx-toast-info", type !== "error");
+      setTimeout(
+        () => {
+          el.classList.remove("dbx-show");
+          setTimeout(() => {
+            const stack = el.parentElement;
+            el.remove();
+            if (stack && !stack.childElementCount) stack.remove();
+          }, 250);
+        },
+        type === "error" ? 8000 : 6000,
+      );
+    },
+  };
+}
+
+/** The stack of step toasts in `host`, made where there is none. */
+function toastStack(host: Element): Element {
+  const there = [...host.children].find((child) =>
+    child.classList.contains("dbx-toasts"),
+  );
+  if (there) return there;
+  const stack = h("div", { class: "dbx-toasts" });
+  host.append(stack);
+  return stack;
+}
+
+/**
  * Say something for a moment at the foot of the page, or of the dialog that
  * is open: two seconds, or four for what went wrong.
  */
