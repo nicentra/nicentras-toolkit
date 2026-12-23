@@ -5,18 +5,20 @@
 // in words, which the preview shows.
 //
 // On X, the share is Twitter nHanced's (`shareOnX`), by its settings; on
-// pixiv, it is this tool's (`shareOnPixiv`), with its `followOnPixiv`. Both
+// pixiv, it is Pixiv nHanced's (`shareOnPixiv`), by its settings. Both
 // act as the account signed in in Firefox's default cookie store, so only a
 // tab outside containers and private windows asks. Both work in the
 // background script's one hidden tab, one share after the other
 // (`inHiddenTab`): a share asked while another is under way waits for it,
 // and says so.
 
-import { browser } from "wxt/browser";
+import { shareOnPixiv } from "../pixiv-nhanced/on-pixiv";
+import {
+  sharedWords as pixivSharedWords,
+  undoneWords as pixivUndoneWords,
+} from "../pixiv-nhanced/words";
 import { shareOnX } from "../twitter-nhanced/on-x";
 import { sharedWords, undoneWords } from "../twitter-nhanced/words";
-import { PIXIV_ORIGINS, type PixivEnd, type PixivOutcome, shareOnPixiv } from "./pixiv";
-import * as settings from "./settings";
 import { SITE } from "./site";
 import { sourceKind } from "./source";
 
@@ -95,20 +97,38 @@ export async function sharePost(
     };
   }
   if (kind.kind === "pixiv") {
-    // Where the owner took the leave back (in about:addons), the tab would
-    // show a page the extension may not read: that is said instead.
-    if (!(await browser.permissions.contains({ origins: PIXIV_ORIGINS })))
-      throw failed(
-        undo,
-        "Firefox does not let the extension into pixiv, so nothing was done there: allow it in the extension's permissions, in about:addons.",
-      );
-    const follow = await settings.get("followOnPixiv");
-    const onPixiv = await shareOnPixiv(kind.id, { undo, follow }, undefined, {
+    const onPixiv = await shareOnPixiv(String(kind.id), undo, {
       waiting: () => step(WAITING),
       begins: () =>
         step(undo ? "Taking the bookmark back on pixiv…" : "Bookmarking on pixiv…"),
     });
-    return pixivEnd(onPixiv, undo);
+    if ("noLeave" in onPixiv)
+      throw failed(
+        undo,
+        "Firefox does not let the extension into pixiv, so nothing was done there: allow it in the extension's permissions, in about:addons.",
+      );
+    if ("slow" in onPixiv)
+      throw failed(
+        undo,
+        "pixiv did not show the work in time, so nothing was done there.",
+      );
+    if ("notShown" in onPixiv)
+      throw failed(
+        undo,
+        "pixiv did not show the work: it may be gone, or hidden from you. Nothing was done there.",
+      );
+    if ("shared" in onPixiv) {
+      const { shared } = onPixiv;
+      return {
+        words: pixivSharedWords(shared, { onPixiv: true }),
+        shared: "bookmark" in shared && through(shared.bookmark),
+      };
+    }
+    const { undone } = onPixiv;
+    return {
+      words: pixivUndoneWords(undone, { onPixiv: true }),
+      shared: !("bookmark" in undone) || !through(undone.bookmark),
+    };
   }
   throw failed(
     undo,
@@ -145,58 +165,4 @@ async function sourceOf(
     source: typeof source === "string" ? source : null,
     pixiv_id: typeof pixiv_id === "number" ? pixiv_id : null,
   };
-}
-
-/** Why a step on pixiv was not done. */
-const PIXIV_WHY: Partial<Record<PixivOutcome, string>> = {
-  missing: "no Follow button was found on pixiv's page",
-  slow: "pixiv did not answer in time",
-  refused: "pixiv refused it",
-  unclear: "pixiv's button said neither Follow nor Following, so it was left alone",
-};
-
-/** What came of it on pixiv, in words, and whether the work is shared now. */
-export function pixivEnd(end: PixivEnd, undo: boolean): ShareEnd {
-  if ("slow" in end)
-    throw failed(
-      undo,
-      "pixiv did not show the work in time, so nothing was done there.",
-    );
-  if ("elsewhere" in end)
-    throw failed(undo, "pixiv led to another page, so nothing was done there.");
-  if ("unread" in end)
-    throw failed(undo, "pixiv's page could not be read, so nothing was done there.");
-  if ("signedOut" in end)
-    throw failed(
-      undo,
-      "pixiv is signed out in Firefox's tabs outside containers, so nothing was done there: sign in to pixiv there.",
-    );
-  if ("gone" in end)
-    throw failed(undo, "pixiv shows no such work, so nothing was done there.");
-
-  const { bookmark, follow, artist } = end;
-  const who = artist ?? "the artist";
-  const sentences: string[] = [];
-  if (undo) {
-    if (bookmark === "done") sentences.push("Took back the bookmark on pixiv.");
-    else if (bookmark === "already") sentences.push("It was not bookmarked on pixiv.");
-    else sentences.push(`The bookmark was not taken back: ${PIXIV_WHY[bookmark]}.`);
-    return { words: sentences.join(" "), shared: !through(bookmark) };
-  }
-
-  sentences.push(
-    bookmark === "done" && follow === "done"
-      ? `Copied the link, bookmarked on pixiv, and followed ${who}.`
-      : bookmark === "done"
-        ? "Copied the link and bookmarked on pixiv."
-        : follow === "done"
-          ? `Copied the link and followed ${who} on pixiv.`
-          : "Copied the link.",
-  );
-  if (bookmark === "already") sentences.push("It was bookmarked on pixiv already.");
-  if (follow === "already") sentences.push(`You follow ${who} on pixiv already.`);
-  if (!through(bookmark)) sentences.push(`Not bookmarked: ${PIXIV_WHY[bookmark]}.`);
-  if (!through(follow) && follow !== "off")
-    sentences.push(`${artist ?? "The artist"} was not followed: ${PIXIV_WHY[follow]}.`);
-  return { words: sentences.join(" "), shared: through(bookmark) };
 }

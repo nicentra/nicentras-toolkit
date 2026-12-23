@@ -4,7 +4,12 @@
 // 200 newest posts, 2026-12-22). The page works it out to copy the link at
 // once; the background script works it out again from Danbooru's own answer,
 // as what the page says is not trusted.
-import { isStatusId, type LinkHost, postLink } from "../twitter-nhanced/link";
+import { type LinkHost as PixivLinkHost, workLink } from "../pixiv-nhanced/link";
+import {
+  isStatusId,
+  type LinkHost as XLinkHost,
+  postLink,
+} from "../twitter-nhanced/link";
 
 /** Where a source is: a post on X (its poster, where the source names one), a work on pixiv, or elsewhere. */
 export type SourceKind =
@@ -47,20 +52,16 @@ export function sourceKind({
   return { kind: "other" };
 }
 
-/** A work's page on pixiv. */
-export const pixivWork = (id: number) => `https://www.pixiv.net/artworks/${id}`;
+/** Where a share's link goes: Twitter nHanced's `linkHost` and Pixiv nHanced's. */
+export type LinkHosts = { x: XLinkHost; pixiv: PixivLinkHost };
 
 /**
  * The link a share copies: the post on X at Twitter nHanced's `linkHost`,
- * the work's page on pixiv, or else the source as the copy button copies it
- * (`copied`).
+ * the work on pixiv at Pixiv nHanced's, or else the source as the copy
+ * button copies it (`copied`).
  */
-export function shareLink(
-  kind: SourceKind,
-  linkHost: LinkHost,
-  copied: string,
-): string {
-  if (kind.kind === "x") return postLink(linkHost, kind);
-  if (kind.kind === "pixiv") return pixivWork(kind.id);
+export function shareLink(kind: SourceKind, hosts: LinkHosts, copied: string): string {
+  if (kind.kind === "x") return postLink(hosts.x, kind);
+  if (kind.kind === "pixiv") return workLink(hosts.pixiv, kind.id);
   return copied;
 }

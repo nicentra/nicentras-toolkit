@@ -85,20 +85,6 @@ describe("the preview's settings", () => {
     );
   });
 
-  it("keep whether a share on pixiv follows the artist, which is on at first", async () => {
-    await shown();
-    const follow = screen.getByRole("switch", {
-      name: "Follow the artist on pixiv when sharing",
-    });
-    expect(follow).toBeChecked();
-
-    fireEvent.click(follow);
-
-    await vi.waitFor(async () =>
-      expect(await kept()).toMatchObject({ followOnPixiv: false }),
-    );
-  });
-
   it("keep a number as it is typed, within its bounds, and show it so once it is left", async () => {
     await shown();
     const delay = field("Hover delay");

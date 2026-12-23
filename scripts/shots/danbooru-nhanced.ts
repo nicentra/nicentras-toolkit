@@ -6,13 +6,16 @@
 // filter bar, the menu of saved searches and its dialog, and the preview,
 // with and without its tags, and with its source shared on the stand-in
 // pixiv. The preview's post 1001 has its source on pixiv, whose badge names
-// the site alone; 1002 has its source on the stand-in Twitter, shown once
-// not seen there and once seen liked and retweeted (#81).
+// the site alone where pixiv could not tell (signed out), and says whether
+// the work is bookmarked where it could, once not and once so (#81); 1002
+// has its source on the stand-in Twitter, shown once not seen there and once
+// seen liked and retweeted (#81).
 import { By } from "selenium-webdriver";
-import { PIXIV_SESSION, PIXIV_WORK } from "../../src/test/pixiv.ts";
+import { PIXIV_WORK } from "../../src/test/pixiv.ts";
 import { X_POSTS } from "../../src/test/x.ts";
 import { openDanbooru } from "../../tests/e2e/danbooru.ts";
-import { inExtension, type } from "../../tests/e2e/pages.ts";
+import { type } from "../../tests/e2e/pages.ts";
+import { signInToPixiv } from "./pixiv-nhanced.ts";
 import type { Scene, State } from "./scene.ts";
 
 const tool = "danbooru-nhanced";
@@ -91,9 +94,9 @@ async function preview(scene: Scene, id = 1001): Promise<void> {
   );
 }
 
-/** The preview of post 1002, whose source is on the stand-in Twitter, once its badge says `words`. */
-async function previewOnTwitter(scene: Scene, words: string): Promise<void> {
-  await preview(scene, 1002);
+/** The preview of post `id` once its badge says `words`. */
+async function previewSaying(scene: Scene, id: number, words: string): Promise<void> {
+  await preview(scene, id);
   await scene.waitUntil(
     async () =>
       (
@@ -225,8 +228,9 @@ export const DANBOORU_NHANCED_STATES: State[] = [
     name: "preview-twitter",
     page: "site",
     reach: (scene) =>
-      previewOnTwitter(
+      previewSaying(
         scene,
+        1002,
         "On Twitter: not seen liked or retweeted in this browser",
       ),
   },
@@ -243,10 +247,31 @@ export const DANBOORU_NHANCED_STATES: State[] = [
           at: Date.now() - 2 * 60 * 60 * 1000 - 60_000,
         },
       });
-      await previewOnTwitter(
+      await previewSaying(
         scene,
+        1002,
         "On Twitter: seen liked and retweeted, 2 hours ago",
       );
+    },
+  },
+  {
+    tool,
+    name: "preview-pixiv",
+    page: "site",
+    reach: async (scene) => {
+      await signInToPixiv(scene);
+      await previewSaying(scene, 1001, "On pixiv: not bookmarked");
+    },
+  },
+  {
+    tool,
+    name: "preview-pixiv-bookmarked",
+    page: "site",
+    reach: async (scene) => {
+      // The work was bookmarked on pixiv, by hand or by a share.
+      scene.pixiv.bookmarks.set(PIXIV_WORK.id, "5000");
+      await signInToPixiv(scene);
+      await previewSaying(scene, 1001, "On pixiv: bookmarked");
     },
   },
   {
@@ -255,17 +280,7 @@ export const DANBOORU_NHANCED_STATES: State[] = [
     page: "site",
     reach: async (scene) => {
       const { driver } = scene;
-      // Signed in to the stand-in pixiv, outside containers.
-      await driver.get(scene.page("options.html"));
-      await inExtension(
-        driver,
-        `await browser.cookies.set({
-           url: "https://www.pixiv.net/", name: args[0], value: args[1],
-           secure: true, storeId: "firefox-default",
-         });`,
-        PIXIV_SESSION.name,
-        PIXIV_SESSION.value,
-      );
+      await signInToPixiv(scene);
       await preview(scene);
       await driver.findElement(By.css(".dbx-lb.dbx-open button.dbx-lb-share")).click();
       const words = `Copied the link, bookmarked on pixiv, and followed ${PIXIV_WORK.userName}.`;

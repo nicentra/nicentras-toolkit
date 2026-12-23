@@ -48,22 +48,35 @@ describe("where a post's source is", () => {
 describe("the link a share copies", () => {
   const COPIED = "https://example.org/copied";
 
+  const HOSTS = { x: "x.com", pixiv: "www.pixiv.net" } as const;
+
   it("is the post on X at Twitter nHanced's address", () => {
     expect(
-      shareLink({ kind: "x", user: "made_up_artist", id: "7" }, "fixvx.com", COPIED),
+      shareLink(
+        { kind: "x", user: "made_up_artist", id: "7" },
+        { ...HOSTS, x: "fixvx.com" },
+        COPIED,
+      ),
     ).toBe("https://fixvx.com/made_up_artist/status/7");
-    expect(shareLink({ kind: "x", user: null, id: "7" }, "x.com", COPIED)).toBe(
+    expect(shareLink({ kind: "x", user: null, id: "7" }, HOSTS, COPIED)).toBe(
       "https://x.com/i/status/7",
     );
   });
 
-  it("is the work's page on pixiv", () => {
-    expect(shareLink({ kind: "pixiv", id: 9001 }, "fixupx.com", COPIED)).toBe(
+  it("is the work on pixiv at Pixiv nHanced's address", () => {
+    expect(shareLink({ kind: "pixiv", id: 9001 }, HOSTS, COPIED)).toBe(
       "https://www.pixiv.net/artworks/9001",
     );
+    expect(
+      shareLink(
+        { kind: "pixiv", id: 9001 },
+        { x: "fixupx.com", pixiv: "www.phixiv.net" },
+        COPIED,
+      ),
+    ).toBe("https://www.phixiv.net/artworks/9001");
   });
 
   it("is the source as the copy button copies it, elsewhere", () => {
-    expect(shareLink({ kind: "other" }, "x.com", COPIED)).toBe(COPIED);
+    expect(shareLink({ kind: "other" }, HOSTS, COPIED)).toBe(COPIED);
   });
 });

@@ -873,7 +873,9 @@ html.dbx-ui {
    * The badge of the source's site, before the share button (#81): the
    * site's name in the bar's small type, as the rating's pill has it, and on
    * Twitter the like and the retweet, lit in Twitter's own colours (a liked
-   * heart filled, as Twitter draws it) where they were seen so, dim where not.
+   * heart filled, as Twitter draws it) where they were seen so, dim where not;
+   * on pixiv the heart, filled in pixiv's red where the work is bookmarked, as
+   * pixiv draws its own, dim where not.
    */
   .dbx-lb-site {
     display: inline-flex;
@@ -903,6 +905,12 @@ html.dbx-ui {
   }
   .dbx-lb-site-retweeted.dbx-lit {
     color: rgb(0, 186, 124);
+  }
+  .dbx-lb-site-bookmarked.dbx-lit {
+    color: rgb(255, 64, 96);
+  }
+  .dbx-lb-site-bookmarked.dbx-lit .dbx-icon {
+    fill: currentColor;
   }
 
   @media (max-width: 640px) {

@@ -4,6 +4,7 @@
 import { DANBOORU_NHANCED_STATES } from "./danbooru-nhanced.ts";
 import { EH_NHANCED_STATES } from "./eh-nhanced.ts";
 import { MEDIA_TOOLKIT_STATES } from "./media-toolkit.ts";
+import { PIXIV_NHANCED_STATES } from "./pixiv-nhanced.ts";
 import type { State } from "./scene.ts";
 import { TWITTER_NHANCED_STATES } from "./twitter-nhanced.ts";
 
@@ -12,4 +13,5 @@ export const STATES: readonly State[] = [
   ...DANBOORU_NHANCED_STATES,
   ...EH_NHANCED_STATES,
   ...TWITTER_NHANCED_STATES,
+  ...PIXIV_NHANCED_STATES,
 ];

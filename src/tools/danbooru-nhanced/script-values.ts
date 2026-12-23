@@ -7,10 +7,10 @@
 // every value is read through its rule (`settings.ts`).
 import { readSearchFile } from "./saved-searches";
 import {
-  isScriptName,
+  isSettingName,
   readSetting,
   type SavedSearch,
-  type ScriptName,
+  type SettingName,
   type Settings,
 } from "./settings";
 
@@ -19,14 +19,14 @@ export type Found = {
   /** The saved searches, where the values have them. */
   searches: SavedSearch[] | null;
   /** The other values found, as their rules read them. */
-  settings: Partial<Pick<Settings, Exclude<ScriptName, "savedSearches">>>;
+  settings: Partial<Omit<Settings, "savedSearches">>;
 };
 
 /** What reading gives: what was found, or why nothing was. */
 export type Read = { found: Found } | { refusal: string };
 
 /** What each value is called, where the page says which were found. */
-export const SETTING_WORDS: Record<Exclude<ScriptName, "savedSearches">, string> = {
+export const SETTING_WORDS: Record<Exclude<SettingName, "savedSearches">, string> = {
   toolbarItems: "the filter bar's controls",
   tagButtons: "the buttons beside the tags",
   hoverPreview: "the preview on hover",
@@ -54,7 +54,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 const hasScriptKeys = (value: Record<string, unknown>) =>
-  Object.keys(value).some(isScriptName);
+  Object.keys(value).some(isSettingName);
 
 /** The script's values in `text`, read tolerantly. */
 export function readScriptValues(text: string): Read {
@@ -79,7 +79,7 @@ export function readScriptValues(text: string): Read {
 
   const found: Found = { searches: null, settings: {} };
   for (const [name, value] of Object.entries(values)) {
-    if (!isScriptName(name) || value === undefined || value === null) continue;
+    if (!isSettingName(name) || value === undefined || value === null) continue;
     const read = readSetting(name, unwrapped(value));
     if (name === "savedSearches") found.searches = read as SavedSearch[];
     else Object.assign(found.settings, { [name]: read });

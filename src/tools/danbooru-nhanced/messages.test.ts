@@ -6,15 +6,15 @@ import contentScript from "../../entrypoints/danbooru-nhanced.content";
 import { promised } from "../../test/browser";
 import { stubDanbooru } from "../../test/danbooru-fetch";
 import { fakePorts } from "../../test/ports";
+import { isBookmarked, shareOnPixiv } from "../pixiv-nhanced/on-pixiv";
 import { shareOnX } from "../twitter-nhanced/on-x";
-import { askShare, type Heard, listen } from "./messages";
-import { shareOnPixiv } from "./pixiv";
+import { askBookmarked, askShare, type Heard, listen } from "./messages";
 import { SITE } from "./site";
 
 vi.mock("../twitter-nhanced/on-x", () => ({ shareOnX: vi.fn() }));
-vi.mock("./pixiv", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./pixiv")>()),
+vi.mock("../pixiv-nhanced/on-pixiv", () => ({
   shareOnPixiv: vi.fn(),
+  isBookmarked: vi.fn(),
 }));
 
 const OPEN = { tool: "danbooru-nhanced", ask: "openOptions" };
@@ -208,7 +208,6 @@ describe("a share over a port", () => {
 
   it("says nothing of an error it does not know but that something went wrong", async () => {
     stubDanbooru();
-    vi.spyOn(promised.permissions, "contains").mockResolvedValue(true);
     vi.mocked(shareOnPixiv).mockRejectedValue(
       new Error("tabs.create: a secret detail"),
     );
@@ -300,5 +299,75 @@ describe("a share over a port", () => {
     vi.advanceTimersByTime(AWAKE_EVERY * 3);
     expect(stirred).toHaveBeenCalledTimes(3);
     vi.useRealTimers();
+  });
+});
+
+describe("whether a work is bookmarked, asked by the preview", () => {
+  const ASK = { tool: "danbooru-nhanced", ask: "bookmarked", work: "9001" };
+
+  /** What the listener answers `message` from `sender`: undefined where it refuses it. */
+  async function answered(message: unknown, sender: object = FROM_PAGE) {
+    listen();
+    const answers = await fakeBrowser.runtime.onMessage.trigger(
+      message,
+      sender,
+      () => undefined,
+    );
+    return answers.find((answer) => answer !== undefined);
+  }
+
+  it.each([true, false, null])(
+    "answers what Pixiv nHanced says of it (%s), and nothing more",
+    async (said) => {
+      vi.mocked(isBookmarked).mockResolvedValue(said);
+
+      expect(await answered(ASK)).toEqual({ bookmarked: said });
+      expect(isBookmarked).toHaveBeenCalledExactlyOnceWith("9001");
+    },
+  );
+
+  it.each([
+    ["a container", "firefox-container-2"],
+    ["a private window", "firefox-private"],
+  ])("cannot tell a tab of %s, and asks pixiv nothing", async (_, store) => {
+    vi.mocked(isBookmarked).mockResolvedValue(true);
+
+    expect(
+      await answered(ASK, { ...FROM_PAGE, tab: { id: 7, cookieStoreId: store } }),
+    ).toEqual({ bookmarked: null });
+    expect(isBookmarked).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["another tool's message", { ...ASK, tool: "pixiv-nhanced" }],
+    ["a field too many", { ...ASK, post: 1001 }],
+    ["a work as a number", { ...ASK, work: 9001 }],
+    ["a work that is no work's", { ...ASK, work: "9001/../../ajax/user/1" }],
+    ["a work of 0", { ...ASK, work: "0" }],
+  ])("refuses %s", async (_, message) => {
+    expect(await answered(message)).toBeUndefined();
+    expect(isBookmarked).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["another extension", { ...FROM_PAGE, id: "someone-else@example.org" }],
+    ["a page of another site", { ...FROM_PAGE, url: "https://example.org/posts" }],
+    ["a page of pixiv", { ...FROM_PAGE, url: "https://www.pixiv.net/artworks/9001" }],
+  ])("refuses it from %s", async (_, sender) => {
+    expect(await answered(ASK, sender)).toBeUndefined();
+    expect(isBookmarked).not.toHaveBeenCalled();
+  });
+
+  it("is asked by the page of the work alone, and could not be told where nothing answers", async () => {
+    const sendMessage = vi
+      .spyOn(promised.runtime, "sendMessage")
+      .mockResolvedValueOnce({ bookmarked: true })
+      .mockRejectedValueOnce(new Error("Could not establish connection."))
+      .mockResolvedValueOnce({ bookmarked: "yes" });
+
+    expect(await askBookmarked(9001)).toBe(true);
+    expect(sendMessage).toHaveBeenCalledWith(ASK);
+    expect(await askBookmarked(9001)).toBeNull();
+    expect(await askBookmarked(9001)).toBeNull();
   });
 });

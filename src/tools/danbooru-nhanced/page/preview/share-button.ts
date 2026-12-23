@@ -14,14 +14,17 @@
 // button or by a share from here, whose tab it sees as well. The preview
 // hears of each change of it for the post it shows, and reads it again once
 // a share of its own ended, which Twitter nHanced writes down before it
-// answers. On pixiv it is the page's memory of what it did for each post,
-// until it is left, until Pixiv nHanced (#80) asks pixiv.
+// answers. On pixiv it is whether pixiv says the work is bookmarked, which
+// the background script asks with Pixiv nHanced (`askBookmarked`), once the
+// post has been shown a moment (`BOOKMARK_DELAY`), so that going from post
+// to post asks pixiv nothing; the answer is kept for the page's life, by
+// the work, and a share or its undo from here puts what came of it in its
+// place.
 import { SHARE_ICON } from "../../../twitter-nhanced/icon";
-import type { LinkHost } from "../../../twitter-nhanced/link";
 import { getSeen, type Seen, watchSeen } from "../../../twitter-nhanced/seen";
-import { askShare } from "../../messages";
+import { askBookmarked, askShare } from "../../messages";
 import type { ShareAsk, ShareEnd } from "../../share";
-import { shareLink, type SourceKind, sourceKind } from "../../source";
+import { type LinkHosts, shareLink, type SourceKind, sourceKind } from "../../source";
 import { h, icon } from "../h";
 import { stepToast } from "../overlays";
 import { type Post, sourceUrl } from "./post";
@@ -57,23 +60,42 @@ export type SeenRecord = {
 /** The post on Twitter the preview shows, and what was seen of it: undefined while it is read. */
 type Watched = { id: string; seen: Seen | null | undefined; stop: () => void };
 
+/**
+ * How long a post whose source is on pixiv is shown before pixiv is asked
+ * whether the work is bookmarked, in ms: a post gone past asks nothing.
+ */
+export const BOOKMARK_DELAY = 300;
+
 export function createShareButton({
-  linkHost,
+  linkHosts,
   ask = askShare,
   copy = (text) => navigator.clipboard.writeText(text),
   seen = { get: getSeen, watch: watchSeen },
+  bookmarked = askBookmarked,
+  delay = BOOKMARK_DELAY,
 }: {
-  /** Twitter nHanced's address of a link to X, as it is now. */
-  linkHost: () => LinkHost;
+  /** Twitter nHanced's and Pixiv nHanced's addresses of a link, as they are now. */
+  linkHosts: () => LinkHosts;
   /** Ask the background script to share: its port, or a test's. */
   ask?: (share: ShareAsk, onStep: (words: string) => void) => Promise<ShareEnd>;
   /** Put the link on the clipboard: the browser's, or a test's. */
   copy?: (text: string) => Promise<void>;
   /** Twitter nHanced's record of the posts it saw liked or retweeted. */
   seen?: SeenRecord;
+  /** Ask whether a work is bookmarked on pixiv: the background script, or a test's. */
+  bookmarked?: (work: number) => Promise<boolean | null>;
+  /** How long a post is shown before pixiv is asked, in ms. */
+  delay?: number;
 }): ShareButton {
-  /** The works shared on pixiv from this page, until taken back. */
-  const sharedOnPixiv = new Set<number>();
+  /**
+   * Whether pixiv says each work is bookmarked, for the page's life: as asked
+   * (null where it could not tell), or as a share or its undo from here left it.
+   */
+  const bookmarks = new Map<number, boolean | null>();
+  /** The works pixiv is being asked of. */
+  const asking = new Set<number>();
+  /** The work that pixiv is asked of once its post has been shown `delay`. */
+  let waiting: { id: number; timer: ReturnType<typeof setTimeout> } | null = null;
   const busy = new Set<number>();
   let shown: Post | undefined;
   let watched: Watched | null = null;
@@ -116,17 +138,44 @@ export function createShareButton({
     );
   }
 
+  /** Ask pixiv of the work a source names once its post has been shown `delay`, and of no other. */
+  function askLater(kind: SourceKind | null) {
+    const id =
+      kind?.kind === "pixiv" && !bookmarks.has(kind.id) && !asking.has(kind.id)
+        ? kind.id
+        : null;
+    if (waiting?.id === id) return;
+    if (waiting) clearTimeout(waiting.timer);
+    waiting = null;
+    if (id === null) return;
+    waiting = {
+      id,
+      timer: setTimeout(() => {
+        waiting = null;
+        asking.add(id);
+        void bookmarked(id)
+          .catch(() => null)
+          .then((answer) => {
+            asking.delete(id);
+            // A share or its undo ended meanwhile: what came of it is newer.
+            if (!bookmarks.has(id)) bookmarks.set(id, answer);
+            render(shown);
+          });
+      }, delay),
+    };
+  }
+
   /** What was seen on Twitter of the post of a source there, as far as it is read. */
   const seenOf = (kind: SourceKind) =>
     kind.kind === "x" && watched?.id === kind.id ? watched.seen : undefined;
 
-  /** Whether the post is shared already: seen liked and retweeted on Twitter, or shared on pixiv from here. */
-  function isShared(post: Post, kind: SourceKind): boolean {
+  /** Whether the post is shared already: seen liked and retweeted on Twitter, or bookmarked on pixiv. */
+  function isShared(kind: SourceKind): boolean {
     if (kind.kind === "x") {
       const now = seenOf(kind);
       return !!now?.liked && now.retweeted;
     }
-    return kind.kind === "pixiv" && sharedOnPixiv.has(post.id);
+    return kind.kind === "pixiv" && bookmarks.get(kind.id) === true;
   }
 
   function render(post: Post | undefined) {
@@ -135,13 +184,18 @@ export function createShareButton({
     button.hidden = !post || !copied;
     if (!post) {
       badge.element.hidden = true;
+      askLater(null);
       return;
     }
     const kind = sourceKind(post);
     follow(kind);
-    badge.render(kind, seenOf(kind));
+    askLater(button.hidden ? null : kind);
+    badge.render(kind, {
+      seen: seenOf(kind),
+      bookmarked: kind.kind === "pixiv" ? bookmarks.get(kind.id) : undefined,
+    });
     if (button.hidden) badge.element.hidden = true;
-    const pressed = isShared(post, kind);
+    const pressed = isShared(kind);
     const words = shareLabel(kind, pressed);
     button.setAttribute("aria-pressed", String(pressed));
     button.setAttribute("aria-label", words);
@@ -161,9 +215,9 @@ export function createShareButton({
     const copied = sourceUrl(post);
     if (!post || !copied || busy.has(post.id)) return;
     const kind = sourceKind(post);
-    const undo = isShared(post, kind);
+    const undo = isShared(kind);
     // At once, in the click: the clipboard takes it only while the click counts.
-    const copying = undo ? null : copy(shareLink(kind, linkHost(), copied));
+    const copying = undo ? null : copy(shareLink(kind, linkHosts(), copied));
     const said = stepToast();
     busy.add(post.id);
     render(shown);
@@ -183,8 +237,7 @@ export function createShareButton({
       try {
         const end = await ask({ post: post.id, undo }, (words) => said.step(words));
         if (kind.kind === "x") await readAgain(kind.id);
-        else if (end.shared) sharedOnPixiv.add(post.id);
-        else sharedOnPixiv.delete(post.id);
+        else bookmarks.set(kind.id, end.shared);
         said.end(end.words);
       } catch (error) {
         if (kind.kind === "x") await readAgain(kind.id);

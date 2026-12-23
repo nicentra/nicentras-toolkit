@@ -2,7 +2,8 @@
 // preview: a post whose source is on the stand-in Twitter is liked,
 // retweeted and its poster followed there, by Twitter nHanced's part in
 // Twitter's page; a post whose source is on the stand-in pixiv is bookmarked
-// and its artist followed, by a script in the work's page. Both are done in
+// and its artist followed, by Pixiv nHanced's part in the work's page (#80).
+// Both are done in
 // the one tab the background script keeps hidden, one share after the other,
 // and the tab strip shows Danbooru's page alone. A second click takes each
 // back. The background script asks Danbooru for the source itself, without
@@ -10,7 +11,8 @@
 // the unit tests' (`src/background/hidden-tab.test.ts`): the built
 // extension's wait cannot be made shorter. A post liked and retweeted by
 // hand on the stand-in Twitter shows in the preview as Twitter nHanced
-// remembers it (#81).
+// remembers it, and a work bookmarked on the stand-in pixiv as pixiv says,
+// asked with the default store's cookies (#81).
 import { By, Key, until, type WebDriver } from "selenium-webdriver";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import { PIXIV_SESSION, PIXIV_WORK } from "../../src/test/pixiv.ts";
@@ -95,6 +97,19 @@ async function shows(driver: WebDriver, id: number) {
 
 const shareButton = (driver: WebDriver) =>
   driver.findElement(By.css(".dbx-lb.dbx-open button.dbx-lb-share"));
+
+/** Wait until the badge of the source's site says `words`. */
+async function badgeSays(driver: WebDriver, words: string) {
+  const badge = await driver.findElement(By.css(".dbx-lb.dbx-open .dbx-lb-site"));
+  await driver
+    .wait(async () => (await badge.getAttribute("aria-label")) === words, 10_000)
+    .catch(async (error: unknown) => {
+      throw new Error(
+        `The badge said ${JSON.stringify(await badge.getAttribute("aria-label"))}; pixiv was asked ${JSON.stringify(pixiv.asked)}`,
+        { cause: error },
+      );
+    });
+}
 
 /** Wait for a toast of the shares to say `words`, else say what they and the stand-ins said. */
 async function toastSays(driver: WebDriver, words: string) {
@@ -245,6 +260,14 @@ it("shares a post's source on pixiv, and takes it back", async () => {
   expect(await button.getAttribute("aria-label")).toBe(
     "Copy the link and bookmark on pixiv",
   );
+  // pixiv was asked whether the work is bookmarked, with the session of the
+  // default store, by the background script.
+  await badgeSays(driver, "On pixiv: not bookmarked");
+  expect(pixiv.asked).toContainEqual({
+    method: "GET",
+    path: `/ajax/illust/${PIXIV_WORK.id}/bookmarkData`,
+    signedIn: true,
+  });
 
   await button.click();
   await toastSays(
@@ -258,13 +281,36 @@ it("shares a post's source on pixiv, and takes it back", async () => {
   expect(pixiv.refused).toEqual([]);
   await onlyDanbooruShown();
   expect(await button.getAttribute("aria-pressed")).toBe("true");
+  await badgeSays(driver, "On pixiv: bookmarked");
 
   await button.click();
   await toastSays(driver, "Took back the bookmark on pixiv.");
   expect(pixiv.done.slice(2)).toEqual([{ action: "unbookmark", id: PIXIV_WORK.id }]);
   expect(pixiv.following).toContain(PIXIV_WORK.userId);
   await onlyDanbooruShown();
+  await badgeSays(driver, "On pixiv: not bookmarked");
   expect(new Set((await workedHidden()).map(({ tab }) => tab)).size).toBe(1);
+});
+
+it("shows on Danbooru a work pixiv says is bookmarked, with the share button pressed", async () => {
+  const { driver } = toolkit;
+  // Bookmarked by hand on pixiv, as the stand-in keeps it.
+  pixiv.bookmarks.set(PIXIV_WORK.id, "a bookmark made by hand");
+  try {
+    // A page of its own: the page before keeps what pixiv said for its life.
+    await openDanbooru(driver, "/posts?tags=red_scarf");
+    await driver.actions().move({ x: 1, y: 1 }).perform();
+    await openAt(driver, 1001);
+
+    await badgeSays(driver, "On pixiv: bookmarked");
+    const button = await shareButton(driver);
+    expect(await button.getAttribute("aria-pressed")).toBe("true");
+    expect(await button.getAttribute("aria-label")).toBe(
+      "Take back the bookmark on pixiv",
+    );
+  } finally {
+    pixiv.bookmarks.delete(PIXIV_WORK.id);
+  }
 });
 
 it("shares two sources in a row in the one hidden tab, the second after the first", async () => {
