@@ -1,9 +1,11 @@
 {
   "mcpServers": {
     "firefox": {
-      "command": "node",
+      "command": "pnpm",
       "args": [
-        "node_modules/@mozilla/firefox-mcp/dist/index.js",
+        "run",
+        "--silent",
+        "firefox-mcp",
         "--headless",
         "--tool-preset",
         "developer",

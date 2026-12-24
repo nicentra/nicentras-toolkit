@@ -221,4 +221,4 @@ The version and `CHANGELOG.md` are never edited by hand. `.github/workflows/rele
 
 ## Firefox for an agent
 
-`.mcp.json` gives Claude Code Mozilla's [Firefox MCP server](https://github.com/mozilla/firefox-mcp), installed with the project's other dependencies. It starts a headless Firefox with an empty profile, never your own, and can install the built extension there, open its pages, click, read the console and take screenshots.
+`.mcp.json` gives Claude Code Mozilla's [Firefox MCP server](https://github.com/mozilla/firefox-mcp), one of the project's dependencies, which starting it installs where they are missing. It starts a headless Firefox with an empty profile, never your own, and can install the built extension there, open its pages, click, read the console and take screenshots.
