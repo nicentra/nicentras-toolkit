@@ -438,8 +438,9 @@ A change to how a page looks is looked at before it is merged (#19). `pnpm run s
 
 ## Firefox MCP
 
-`.mcp.json` starts Mozilla's Firefox MCP server from `node_modules`: a headless Firefox with an empty profile, for looking at the extension while working on it.
+`.mcp.json` starts Mozilla's Firefox MCP server through the script `firefox-mcp`: a headless Firefox with an empty profile, for looking at the extension while working on it.
 
+- `pnpm run` installs the dependencies first where they are missing, as in a worktree another tool made: Claude Code starts the server once, as a session starts, and one that is not installed by then stays away (#84). `--silent` keeps pnpm's own lines out of the server's standard output, which is the protocol's.
 - `install_extension` with `type: "path"` and the absolute path of `.output/firefox-mv3` loads the build (run `pnpm run build` first).
 - The extension's pages are then at `moz-extension://6e1c3f6a-3c9e-4b7e-9d53-0a1f4d2b7c11/`, the host the browser tests use: `popup.html` is the popup, `options.html` the options page. They open because the server's Firefox is given `MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1`; without it, Firefox refuses the navigation.
 - It is for looking and trying. What has to hold is a test.
