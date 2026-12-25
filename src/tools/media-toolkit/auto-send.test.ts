@@ -567,6 +567,116 @@ describe("A click", () => {
   });
 });
 
+// A visit without signing in leaves cookies too: only the owner can tell which
+// container's session is the right one.
+describe("A site with cookies in more than one container", () => {
+  const inWork = cookie("the account's", ".patreon.com", WORK);
+  const visit = cookie("a visit's", ".patreon.com");
+  const HELD = "It would be read from no container now";
+
+  /** The browser has these cookies of the site, and may be given others. */
+  function browserWith(...cookies: Browser.cookies.Cookie[]) {
+    browserHas({
+      leave: LEAVE,
+      cookies,
+      containers: [{ cookieStoreId: WORK, name: "Work" }],
+    });
+    return cookies;
+  }
+
+  /** The cookies of the site's session that the app has. */
+  const has = (media: ReturnType<typeof app>) =>
+    (
+      media.sessions().get("patreon.com") as { cookies: { name: string }[] }
+    ).cookies.map(({ name }) => name);
+
+  it("is not sent from another one than before, says so, and is once a click has sent it from there", async () => {
+    const media = app();
+    const cookies = browserWith(inWork);
+    await turnedOn();
+    await send(["patreon.com"]);
+
+    cookies.push(visit);
+    changes(visit);
+    await pass(REST);
+    expect(has(media)).toEqual(["the account's"]);
+    expect(await says("patreon.com")).toContain(HELD);
+
+    await send(["patreon.com"]);
+    expect(await says("patreon.com")).toBeNull();
+    media.arrived.length = 0;
+    changes(visit);
+    await pass(REST);
+    expect(media.sent()).toEqual(["patreon.com"]);
+  });
+
+  it("goes on being sent from the one before, whatever changes in another", async () => {
+    const media = app();
+    const cookies = browserWith(visit);
+    await turnedOn();
+    await send(["patreon.com"]);
+    media.arrived.length = 0;
+
+    cookies.push(inWork);
+    changes(inWork);
+    await pass(REST);
+    expect(media.sent()).toEqual([]);
+
+    changes(visit);
+    await pass(REST);
+    expect(media.sent()).toEqual(["patreon.com"]);
+    expect(has(media)).toEqual(["a visit's"]);
+  });
+
+  it("is sent from the one chosen in its row, wherever it was sent from before", async () => {
+    const media = app();
+    browserWith(inWork, visit);
+    await turnedOn();
+    await send(["patreon.com"]);
+    expect(has(media)).toEqual(["a visit's"]);
+    await settings.chosenStores.setValue({ "patreon.com": WORK });
+
+    changes(inWork);
+    await pass(REST);
+
+    expect(has(media)).toEqual(["the account's"]);
+  });
+
+  it("says why it waits also as its session changes where it was sent from before", async () => {
+    app();
+    const cookies = browserWith(inWork);
+    await turnedOn();
+    await send(["patreon.com"]);
+
+    // A visit from before the switch was turned on: no change was heard of it.
+    cookies.push(visit);
+    changes(inWork);
+    await pass(REST);
+
+    expect(await says("patreon.com")).toContain(HELD);
+  });
+
+  it.each<{ where: string; cookies: Browser.cookies.Cookie[]; chosen?: string }>([
+    { where: "nothing is chosen", cookies: [inWork, visit] },
+    { where: "the one chosen has none any more", cookies: [visit], chosen: WORK },
+  ])(
+    "waits where it was never sent since that is kept, and $where",
+    async ({ cookies, chosen }) => {
+      const media = app();
+      browserWith(...cookies);
+      if (chosen) await settings.chosenStores.setValue({ "patreon.com": chosen });
+      await turnedOn();
+
+      changes(visit);
+      changes(inWork);
+      await pass(REST);
+
+      expect(media.sent()).toEqual([]);
+      expect(await says("patreon.com")).toContain(HELD);
+    },
+  );
+});
+
 it("passes over a site that the app does not want any more", async () => {
   const media = app({ sites: [{ ...patreon, wanted: false }, onlyfans] });
   signedIn();

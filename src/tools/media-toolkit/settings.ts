@@ -114,6 +114,16 @@ export const wantedSites = storage.defineItem<string[] | null>(
 );
 
 /**
+ * The cookie store the session that the app last took of each site was read
+ * from, by site, as the store's `cookieStoreId`: a sending by itself goes from
+ * no other, unless it was chosen (`chosenStores`).
+ */
+export const sentFrom = storage.defineItem<Record<string, string>>(
+  "local:mediaToolkit.sentFrom",
+  { fallback: {} },
+);
+
+/**
  * A site whose session changed, and whose new one the app has not taken yet
  * (`to-send.ts`). Times, in ms, and what stood in the way: nothing of a
  * cookie.

@@ -165,11 +165,15 @@ async function writeDown(): Promise<void> {
   heard.clear();
   const wanted = (await settings.wantedSites.getValue()) ?? [];
   const chosen = await settings.chosenStores.getValue();
+  const sentFrom = await settings.sentFrom.getValue();
   const changed = new Map<string, number>();
   for (const site of wanted) {
     for (const { storeId, at, ...place } of changes) {
       if (!isOfSession(place, site) || (changed.get(site) ?? 0) >= at) continue;
-      if (await isReadFrom(site, storeId, chosen[site])) changed.set(site, at);
+      // The store the app's session came from counts also where a visit in
+      // another one has the site read from there: its row then says why it waits.
+      if (storeId === sentFrom[site] || (await isReadFrom(site, storeId, chosen[site])))
+        changed.set(site, at);
     }
   }
   if (changed.size) await noteChanges(changed);

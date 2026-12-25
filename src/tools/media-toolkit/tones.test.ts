@@ -64,6 +64,11 @@ it.each<[string, Tone, SiteResult]>([
     "warn",
     { site, kind: "noPage", missing: ["bcTokenSha"], read: false, container: null },
   ],
+  [
+    "that would come from another container than before",
+    "warn",
+    { site, kind: "otherStore", container: null },
+  ],
   ["the app refused", "danger", { site, kind: "refused", detail: "Not a site." }],
   [
     "that met a problem",

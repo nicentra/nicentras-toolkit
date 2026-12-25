@@ -95,6 +95,8 @@ export type Session = {
   page: PageRead;
   /** The store the cookies were read from; none where no store has any. */
   store: Store | null;
+  /** Whether no other store has cookies of the site. */
+  alone: boolean;
   /** When the reading of the cookies began, in ms: a change since may not be in them. */
   readAt: number;
 };
@@ -191,16 +193,17 @@ export async function readSession(
   const readAt = Date.now();
   const { stores, cookies: found } = await cookiesByStore(site, chosen);
   const { read: store } = stores;
+  const alone = stores.having.length < 2;
   const cookies = store ? (found.get(store.id) ?? []).map(sentCookie) : [];
   if (!store || !cookies.length || !storage.length)
-    return { cookies, storage: {}, page: "unasked", store, readAt };
+    return { cookies, storage: {}, page: "unasked", store, alone, readAt };
   const { opened, ...page } = await readPage(site, storage, store.id, ownTab);
-  if (!opened) return { cookies, ...page, store, readAt };
+  if (!opened) return { cookies, ...page, store, alone, readAt };
   // The page the extension opened may have set cookies of its own, which are
   // no change to send again (`inOwnTab`): what is sent is what there is now.
   const again = Date.now();
   const now = (await cookiesIn(site, store.id)).map(sentCookie);
-  return { cookies: now, ...page, store, readAt: again };
+  return { cookies: now, ...page, store, alone, readAt: again };
 }
 
 /** The session cookies of the site in each store, and which store is read. */

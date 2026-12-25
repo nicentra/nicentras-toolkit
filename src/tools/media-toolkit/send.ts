@@ -70,6 +70,16 @@ export type SiteResult = { site: string } & (
       /** The container the site is read from; null for the default store. */
       container: string | null;
     }
+  /**
+   * Sent by itself, it would have been read from another store than the
+   * session the app keeps, as far as is known, and nobody chose that store:
+   * nothing was sent, as a visit without signing in leaves cookies too.
+   */
+  | {
+      kind: "otherStore";
+      /** The container the site is read from now; null for the default store. */
+      container: string | null;
+    }
   /** The app said no, and why. */
   | { kind: "refused"; detail: string }
   | { kind: "problem"; problem: Problem }
@@ -375,7 +385,8 @@ function sameEntries<T>(one: Record<string, T>, other: Record<string, T>): boole
 
 /**
  * Send one site, and tell the list of those that wait (`to-send.ts`) what
- * came of it. By itself, no tab is opened and nothing is checked.
+ * came of it. By itself, no tab is opened, nothing is checked, and it is read
+ * from no other store than before (`otherStore`).
  */
 async function sendOne(
   connection: Connection,
@@ -415,8 +426,15 @@ async function sendSession(
       detail: error instanceof Error ? error.message : String(error),
     };
   }
-  if (!session.cookies.length) return { site, kind: "noCookies" };
-  const container = session.store?.container ?? null;
+  const from = session.store;
+  if (!from || !session.cookies.length) return { site, kind: "noCookies" };
+  const { container } = from;
+  if (byItself && from.id !== store) {
+    const before = (await settings.sentFrom.getValue())[site];
+    // Never sent since this is kept: sure where there is nothing to mix up.
+    const sure = before ? before === from.id : session.alone && !store;
+    if (!sure) return { site, kind: "otherStore", container };
+  }
   const missing = listed.storage.filter((name) => !(name in session.storage));
   if (byItself && missing.length)
     return { site, kind: "noPage", missing, read: session.page === "read", container };
@@ -429,6 +447,9 @@ async function sendSession(
   if (kept.kind === "refused") return { site, kind: "refused", detail: kept.detail };
   if (kept.kind !== "ok") return { site, kind: "problem", problem: kept };
   await taken(site, session.readAt);
+  await keepBySite(settings.sentFrom, (kept) => {
+    kept[site] = from.id;
+  });
 
   return {
     site,

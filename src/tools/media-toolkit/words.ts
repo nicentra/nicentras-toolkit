@@ -64,6 +64,10 @@ export function resultWords(result: SiteResult, address: string): string[] {
           : `No open ${tab} to read ${names} from, which the app wants with the session: open one.`,
       ];
     }
+    case "otherStore":
+      return [
+        `It would be read from ${storeWords(result.container)} now, and the app may have its session from elsewhere: see that this row reads it from the right place, then send it yourself.`,
+      ];
     case "refused":
       return [`Refused: ${result.detail}`];
     case "problem":

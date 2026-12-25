@@ -42,6 +42,7 @@ export function resultTone(result: SiteResult): Tone {
     }
     case "noLeave":
     case "noPage":
+    case "otherStore":
       return "warn";
     case "noCookies":
     case "unread":

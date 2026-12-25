@@ -138,6 +138,7 @@ describe("reading a site's session", () => {
     expect(session).toEqual({
       cookies: [expect.objectContaining({ name: "sess" })],
       storage: {},
+      alone: true,
       page: "unasked",
       store: { id: "firefox-default", container: null },
       readAt: expect.any(Number),

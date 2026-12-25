@@ -20,7 +20,8 @@ The first tool sends the browser's session of a site to [Media Toolkit](https://
   - The app was not there: it is tried again about every 15 minutes, after a restart of Firefox too, and when you open the popup or the options page.
   - The app refused it: it goes when you open the popup or the options page, with the site's next change, or with a click.
   - The app wants a value of the site's page, and no tab of the site is open and loaded to read it from: open one. It goes with the site's next change, or with a click.
-- While that is off, nothing is sent but on a click. Nothing is ever checked but on a click: a check is a request to the site with your session, which some sites count. Sessions go only to the app at the address you gave. The extension keeps the token and never a session; of a change it keeps the site's name and when it was.
+  - The site would now be read from another container than its last session, as after a visit outside the container you are signed in to it in: choose the right one in its row, then send it with a click. From then on it goes by itself from there.
+- While that is off, nothing is sent but on a click. Nothing is ever checked but on a click: a check is a request to the site with your session, which some sites count. Sessions go only to the app at the address you gave. The extension keeps the token and never a session; of a change it keeps the site's name and when it was, and of a sending which container each site was read from.
 - A sending goes on when the popup closes, however long the app takes to check a session. Where Firefox was closed in the middle of one, the popup and the options page say that the last sending did not finish, and which of its sites the app had taken by then, so that only the others need sending again.
 
 ## Danbooru nHanced
