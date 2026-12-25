@@ -4,6 +4,7 @@
 // through a page, and a sending goes on when the popup closes.
 import { browser } from "wxt/browser";
 import { keptAwake } from "@/background/awake";
+import { mayReach } from "./address";
 import {
   type Checked,
   type Connection,
@@ -328,11 +329,18 @@ async function sendOne(
   };
 }
 
-/** The address and the token, once the app has said that both are right. */
+/**
+ * The address and the token, once the app has said that both are right. An
+ * address that Firefox does not let the extension call is not asked: without
+ * that leave, the browser would say of an app that is there that nothing
+ * answers.
+ */
 async function reach(): Promise<Reached<Connection>> {
   const address = await settings.address.getValue();
   const connection = await settings.connection();
   if (!connection) return { address, kind: "problem", problem: { kind: "unset" } };
+  if (!(await mayReach(address)))
+    return { address, kind: "problem", problem: { kind: "noLeave" } };
   const greeted = await hello(connection);
   return greeted.kind === "ok"
     ? { address, kind: "done", value: connection }

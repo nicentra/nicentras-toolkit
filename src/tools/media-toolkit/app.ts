@@ -14,6 +14,8 @@ export type Connection = { address: string; token: string };
 export type Problem =
   /** No token was given yet. */
   | { kind: "unset" }
+  /** Firefox does not let the extension call the address. Nothing was asked. */
+  | { kind: "noLeave" }
   /** Nothing answers at the address. */
   | { kind: "unreachable" }
   /** Something answers, but not in time. */

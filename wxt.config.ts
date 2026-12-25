@@ -48,8 +48,10 @@ export default defineConfig({
     // update that brings it.
     permissions: ["storage", "cookies", "scripting", "contextualIdentities", "tabHide"],
     host_permissions: [
-      // Media Toolkit: the app is called on this machine only (`address.ts`).
-      // With these, the browser hands its answers over without CORS. EH
+      // Media Toolkit: the app on this machine, called over http:// here and
+      // nowhere else (`address.ts`). With these, the browser hands its answers
+      // over without CORS; the app at any other address, over https://, is an
+      // optional host permission, asked from the click on "Connect". EH
       // nHanced reaches Transmission at its default address under
       // `http://localhost/*` too; any other address of Transmission is an
       // optional host permission, asked from a click on the options page.
@@ -69,8 +71,9 @@ export default defineConfig({
       // site's API.
     ],
     // Media Toolkit: leave to read a site is asked for that site, from a click
-    // on the options page, never for every site at install. EH nHanced: leave
-    // to reach Transmission at an address the owner gives, likewise.
+    // on the options page, never for every site at install; and so is leave to
+    // reach the app at an address that is not on this machine. EH nHanced:
+    // leave to reach Transmission at an address the owner gives, likewise.
     optional_host_permissions: ["*://*/*"],
     browser_specific_settings: {
       gecko: {
@@ -92,7 +95,8 @@ export default defineConfig({
         // the owner is on.
         // - Media Toolkit sends a site's session (its cookies, the browser's
         //   user agent, values of the page's storage) to the app. The app is
-        //   on this machine, but a session is authentication information.
+        //   the owner's, on this machine or at the https:// address they gave,
+        //   but a session is authentication information.
         //   So are Transmission's user name and password, which EH nHanced
         //   sends to the owner's Transmission with each request to it.
         // - EH nHanced sends what is typed into the query builder's artist

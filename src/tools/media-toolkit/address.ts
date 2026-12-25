@@ -1,12 +1,12 @@
-// Where Media Toolkit is: an address on this machine, and nowhere else.
+// Where Media Toolkit is: on this machine, or on another one over HTTPS.
+import { browser } from "wxt/browser";
 
 /** The address the app listens on when it is started as it comes. */
 export const DEFAULT_ADDRESS = "http://127.0.0.1:8000";
 
 /**
- * The hosts the extension may call the app on, as `host_permissions` in
- * `wxt.config.ts` lists them. A session must not cross a network in the clear,
- * and with these the browser hands the app's answers to the extension.
+ * This machine's own names, the only ones the app is called on over `http://`:
+ * a session must not cross a network in the clear.
  */
 const LOOPBACK = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
@@ -16,8 +16,9 @@ export type TakenAddress =
 
 /**
  * The app's address as typed into the options, written as its origin
- * (`http://127.0.0.1:8000`), or why it is not taken. An address without a
- * scheme is taken as `http://`; a path after it is left out.
+ * (`http://127.0.0.1:8000`, `https://media-toolkit.example`), or why it is not
+ * taken. An address without a scheme is taken as `http://` on this machine and
+ * as `https://` anywhere else; a path after it is left out.
  */
 export function takeAddress(typed: string): TakenAddress {
   const text = typed.trim();
@@ -30,25 +31,47 @@ export function takeAddress(typed: string): TakenAddress {
   let url: URL;
   try {
     url = new URL(text.includes("://") ? text : `http://${text}`);
+    if (!text.includes("://") && !LOOPBACK.has(url.hostname))
+      url = new URL(`https://${text}`);
   } catch {
     return { ok: false, reason: `"${text}" is not an address.` };
   }
-  if (url.protocol !== "http:") {
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
     return {
       ok: false,
-      reason:
-        "Only an address that starts with http:// is taken: the app answers on this machine without TLS.",
+      reason: "Only an address that starts with https:// or http:// is taken.",
     };
   }
-  if (!LOOPBACK.has(url.hostname)) {
+  if (url.protocol === "http:" && !LOOPBACK.has(url.hostname)) {
     return {
       ok: false,
       reason:
-        "Only an address on this machine is taken (127.0.0.1, localhost or [::1]): a session must not cross a network in the clear.",
+        "An address that is not on this machine (127.0.0.1, localhost or [::1]) has to start with https://: a session must not cross a network in the clear.",
     };
   }
   if (url.username || url.password) {
     return { ok: false, reason: "The address takes no user name or password." };
   }
   return { ok: true, address: url.origin };
+}
+
+/**
+ * The leave Firefox gives to call the app at `address`, one `takeAddress`
+ * took: its host, at any port. With it, the browser hands the app's answers to
+ * the extension without CORS. The manifest has this machine's names over
+ * `http://` (`host_permissions` in `wxt.config.ts`); any other is an optional
+ * host permission, asked from the click on "Connect".
+ */
+export function leaveFor(address: string): string[] {
+  const { protocol, hostname } = new URL(address);
+  return [`${protocol}//${hostname}/*`];
+}
+
+/** Whether Firefox lets the extension call the app at `address`. */
+export async function mayReach(address: string): Promise<boolean> {
+  try {
+    return await browser.permissions.contains({ origins: leaveFor(address) });
+  } catch {
+    return false;
+  }
 }
