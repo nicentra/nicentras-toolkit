@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.1.1](https://github.com/nicentra/nicentras-toolkit/compare/v1.1.0...v1.1.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* **media-toolkit:** keep the tab a site's page is read in hidden ([#87](https://github.com/nicentra/nicentras-toolkit/issues/87)) ([b0e0088](https://github.com/nicentra/nicentras-toolkit/commit/b0e0088f86de2fb0d1dae47589c1b300cf01ef29))
+* **media-toolkit:** take the app's address over https ([#86](https://github.com/nicentra/nicentras-toolkit/issues/86)) ([19c3c26](https://github.com/nicentra/nicentras-toolkit/commit/19c3c26472468b4abf368910ab57aab377e69b64))
+
 ## [1.1.0](https://github.com/nicentra/nicentras-toolkit/compare/v1.0.0...v1.1.0) (2026-12-23)
 
 
