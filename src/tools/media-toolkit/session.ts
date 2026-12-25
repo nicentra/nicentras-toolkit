@@ -52,8 +52,7 @@ const LOOK_EVERY = 250;
 /**
  * How long the cookies of a page the extension opened are waited for once its
  * tab is closed, in ms, where a change of a site is sent by itself: a page may
- * send word as it is closed, and the answer sets a cookie (measured with a
- * beacon answered after 300).
+ * send word as it is closed, and the answer to that sets a cookie.
  */
 export const LAST_COOKIES_TIME = 1_000;
 
