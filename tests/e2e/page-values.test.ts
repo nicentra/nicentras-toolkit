@@ -49,7 +49,7 @@ beforeEach(({ onTestFailed }) => {
   });
 });
 
-it("reads the page's value in a tab of its own where the site's tab is unloaded, and leaves that tab unloaded", async () => {
+it("reads the page's value in a hidden tab of its own where the site's tab is unloaded, and leaves that tab unloaded", async () => {
   const { driver } = toolkit;
   await driver.get(toolkit.page("options.html"));
 
@@ -65,6 +65,7 @@ it("reads the page's value in a tab of its own where the site's tab is unloaded,
   await waitForTab(driver, owners, "complete", true);
 
   await connect(driver, app.url, TOKEN);
+  const from = (await toolkit.tabChanges()).length;
   expect(await sendAndSay(driver)).toBe("localhost Sent 1 cookie.");
 
   expect(lastPut()).toEqual({
@@ -76,6 +77,18 @@ it("reads the page's value in a tab of its own where the site's tab is unloaded,
     { url: toolkit.page("options.html"), discarded: false },
     { url: `${site.url}/`, discarded: true },
   ]);
+  // The tab strip had it for the moment until it was hidden, and the site's
+  // page was loaded only after that.
+  const changes = (await toolkit.tabChanges())
+    .slice(from)
+    .filter(({ change, url }) => change !== "load" || url !== "about:blank");
+  expect(changes.map(({ change, hidden }) => ({ change, hidden }))).toEqual([
+    { change: "open", hidden: false },
+    { change: "hide", hidden: true },
+    { change: "load", hidden: true },
+    { change: "close", hidden: true },
+  ]);
+  expect(changes[2]?.url).toBe(`${site.url}/`);
 });
 
 it("says that the page could not be read where the site has no tab, and leaves no tab behind", async () => {

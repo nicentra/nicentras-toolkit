@@ -216,10 +216,12 @@ describe("reading the values of a site's page", () => {
     // No script was tried in the owner's tab, and nothing else was done to it.
     expect(tabs.scripted()).not.toContain(4);
     expect(tabs.create).toHaveBeenCalledExactlyOnceWith({
-      url: "http://onlyfans.com:8080/",
+      url: "about:blank",
       active: false,
       cookieStoreId: "firefox-default",
     });
+    // Out of the tab strip before it goes to the site.
+    expect(tabs.sent).toEqual([{ url: "http://onlyfans.com:8080/", hidden: true }]);
     expect(tabs.remove).toHaveBeenCalledExactlyOnceWith(OWN_TAB);
     expect(session).toMatchObject({
       storage: { bcTokenSha: "the page's value" },
@@ -236,9 +238,7 @@ describe("reading the values of a site's page", () => {
 
     const session = await readSession("onlyfans.com", ["bcTokenSha"]);
 
-    expect(tabs.create).toHaveBeenCalledWith(
-      expect.objectContaining({ url: "https://onlyfans.com/" }),
-    );
+    expect(tabs.sent).toEqual([{ url: "https://onlyfans.com/", hidden: true }]);
     expect(session).toMatchObject({
       storage: { bcTokenSha: "kept from a visit before" },
       page: "read",
@@ -365,6 +365,27 @@ describe("reading the values of a site's page", () => {
     expect(session).toMatchObject({ storage: {}, page: "failed" });
     expect(session.cookies).toHaveLength(1);
     expect(tabs.ownOpen()).toBe(false);
+  });
+
+  it("reads its own tab on where the owner shows it meanwhile, and leaves it open for them", async () => {
+    const tabs = browserTabs({
+      own: (url): Look[] => [
+        { url, status: "loading", values: null },
+        { url, status: "loading", values: null },
+        { url, status: "complete", values: { bcTokenSha: "the page's value" } },
+      ],
+      shownAfter: 1,
+    });
+
+    const { value: session } = await overTime(() =>
+      readSession("onlyfans.com", ["bcTokenSha"]),
+    );
+
+    expect(session).toMatchObject({
+      storage: { bcTokenSha: "the page's value" },
+      page: "read",
+    });
+    expect(tabs.remove).not.toHaveBeenCalled();
   });
 
   it("keeps no value of a page that moved on to another site before its script ran", async () => {
@@ -567,10 +588,11 @@ describe("which cookie store a site is read from", () => {
     expect(tabs.scripted()).toEqual([OWN_TAB]);
     // Another store's tab says nothing of where the site is.
     expect(tabs.create).toHaveBeenCalledExactlyOnceWith({
-      url: "https://onlyfans.com/",
+      url: "about:blank",
       active: false,
       cookieStoreId: WORK,
     });
+    expect(tabs.sent).toEqual([{ url: "https://onlyfans.com/", hidden: true }]);
     expect(tabs.remove).toHaveBeenCalledExactlyOnceWith(OWN_TAB);
     expect(session).toMatchObject({ storage: { bcTokenSha: "its own" }, page: "read" });
     expect(session.cookies).toHaveLength(1);
