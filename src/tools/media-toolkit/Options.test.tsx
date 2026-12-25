@@ -68,8 +68,40 @@ it("asks leave to read a wanted site from the click itself, before anything is a
   );
 });
 
-it("takes no address that is not on this machine, and asks nothing of it", async () => {
+it("asks leave to reach an app on another machine from the click itself, then connects", async () => {
   const sendMessage = background([]);
+  let answer: (given: boolean) => void = () => undefined;
+  const request = vi
+    .spyOn(promised.permissions, "request")
+    .mockReturnValue(new Promise((resolve) => (answer = resolve)));
+  render(<MediaToolkitOptions />);
+  const address = await screen.findByLabelText("Address of the app", {
+    selector: "input",
+  });
+  await vi.waitFor(() => expect(address).toHaveValue(ADDRESS));
+
+  fireEvent.change(address, { target: { value: "https://media-toolkit.example/" } });
+  fireEvent.change(screen.getByLabelText("Token", { selector: "input" }), {
+    target: { value: "the token of the test" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Connect" }));
+
+  // Firefox asks the owner only for a request made while it handles the click.
+  expect(request).toHaveBeenCalledWith({
+    origins: ["https://media-toolkit.example/*"],
+  });
+  expect(sendMessage).not.toHaveBeenCalled();
+  answer(true);
+  await vi.waitFor(() =>
+    expect(sendMessage).toHaveBeenCalledWith({ tool: "media-toolkit", ask: "status" }),
+  );
+  expect(await settings.address.getValue()).toBe("https://media-toolkit.example");
+  expect(await settings.token.getValue()).toBe("the token of the test");
+});
+
+it("takes no http:// address of another machine, and asks nothing of it", async () => {
+  const sendMessage = background([]);
+  const request = vi.spyOn(promised.permissions, "request");
   render(<MediaToolkitOptions />);
   // A label names its field, and the row it heads as well.
   const address = await screen.findByLabelText("Address of the app", {
@@ -84,8 +116,9 @@ it("takes no address that is not on this machine, and asks nothing of it", async
   fireEvent.click(screen.getByRole("button", { name: "Connect" }));
 
   expect(await screen.findByRole("status")).toHaveTextContent(
-    "Only an address on this machine is taken",
+    "has to start with https://",
   );
+  expect(request).not.toHaveBeenCalled();
   expect(await settings.address.getValue()).toBe(ADDRESS);
   expect(await settings.token.getValue()).toBe("");
   expect(sendMessage).not.toHaveBeenCalled();

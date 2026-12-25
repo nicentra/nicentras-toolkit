@@ -4,6 +4,7 @@ import { fakeBrowser } from "wxt/testing/fake-browser";
 import { promised } from "../../test/browser";
 import { fakeMediaToolkit, tokenRefused } from "../../test/fake-media-toolkit";
 import { browserTabs, type Look, type OpenTab, overTime } from "../../test/tabs";
+import { leaveFor } from "./address";
 import type { Checked, ListedSite } from "./app";
 import { AWAKE_EVERY, check, type SiteResult, send, sites, unfinished } from "./send";
 import { PAGE_TIME } from "./session";
@@ -70,6 +71,14 @@ function cookie(
   };
 }
 
+/** The browser lets the extension call the app, and read the sites of `leave`. */
+function leaveGiven(leave: string[] = []) {
+  const granted = [...leaveFor(ADDRESS), ...leave.flatMap(originsFor)];
+  vi.spyOn(promised.permissions, "contains").mockImplementation(
+    async ({ origins = [] }) => origins.every((origin) => granted.includes(origin)),
+  );
+}
+
 /**
  * The browser: the sites the extension may read, its containers, the sites'
  * cookies in each store and their open tabs (in the default store unless a
@@ -90,10 +99,7 @@ function browserHas({
   own?: (address: string, store: string) => Look[];
 }) {
   vi.spyOn(promised.contextualIdentities, "query").mockResolvedValue(containers);
-  const granted = leave.flatMap(originsFor);
-  vi.spyOn(promised.permissions, "contains").mockImplementation(
-    async ({ origins = [] }) => origins.every((origin) => granted.includes(origin)),
-  );
+  leaveGiven(leave);
   const getAll = vi
     .spyOn(promised.cookies, "getAll")
     .mockImplementation(async ({ domain = "", storeId }) =>
@@ -126,6 +132,7 @@ function said(results: SiteResult[]): Record<string, string[]> {
 beforeEach(async () => {
   await settings.address.setValue(ADDRESS);
   await settings.token.setValue(TOKEN);
+  leaveGiven();
 });
 
 describe("Send sessions", () => {
@@ -409,6 +416,20 @@ describe("Send sessions", () => {
     expect(
       report.kind === "problem" && problemWords(report.problem, report.address),
     ).toBe("Not connected yet: give the app's address and token in the options.");
+    expect(app.arrived).toEqual([]);
+  });
+
+  it("asks nothing of an app that Firefox does not let the extension reach, and says so", async () => {
+    await settings.address.setValue("https://media-toolkit.example");
+    const app = fakeMediaToolkit({ token: TOKEN, sites: [onlyfans] });
+
+    const report = await send();
+
+    expect(
+      report.kind === "problem" && problemWords(report.problem, report.address),
+    ).toBe(
+      'Firefox does not let the extension reach https://media-toolkit.example yet: click "Connect" on the options page, which asks for it.',
+    );
     expect(app.arrived).toEqual([]);
   });
 

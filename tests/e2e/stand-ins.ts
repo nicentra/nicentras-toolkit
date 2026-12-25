@@ -48,6 +48,8 @@ export type AppStandIn = StandIn & {
   signedInAs: string;
   /** How long a check takes to be answered, in ms, from now on. */
   checkAfter: number;
+  /** What answers a request, for the proxy to have it at an https:// address as well. */
+  answer: RequestListener;
 };
 
 /**
@@ -99,7 +101,7 @@ export async function standInApp({
   const checks = { signedInAs, checkAfter };
   // A copy, which a session that is put marks as saved, with what it lacks.
   const sites = given.map((site) => ({ ...site, missing: site.missing ?? [] }));
-  const server = createServer(async (request, response) => {
+  const answer: RequestListener = async (request, response) => {
     const body = await read(request);
     const path = new URL(request.url ?? "/", "http://stand-in").pathname;
     const method = request.method ?? "GET";
@@ -166,9 +168,10 @@ export async function standInApp({
       });
     }
     return json(response, 404, { detail: "Not Found" });
-  });
+  };
   return {
-    ...(await listen(server, "127.0.0.1")),
+    ...(await listen(createServer(answer), "127.0.0.1")),
+    answer,
     arrived,
     happened,
     get signedInAs() {

@@ -11,6 +11,8 @@ export function problemWords(problem: Problem, address: string): string {
   switch (problem.kind) {
     case "unset":
       return "Not connected yet: give the app's address and token in the options.";
+    case "noLeave":
+      return `Firefox does not let the extension reach ${address} yet: click "Connect" on the options page, which asks for it.`;
     case "unreachable":
       return `Nothing answers at ${address}. Is Media Toolkit running there?`;
     case "slow":

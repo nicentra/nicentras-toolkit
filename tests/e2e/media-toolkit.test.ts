@@ -1,12 +1,15 @@
 import { By, until } from "selenium-webdriver";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { startFirefox, type Toolkit } from "./firefox.ts";
-import { button, field, type } from "./pages.ts";
+import { button, connect, field, inExtension, type } from "./pages.ts";
 import { type AppStandIn, type StandIn, standInApp, standInSite } from "./stand-ins.ts";
 
 const TOKEN = "the token of the test";
 const COOKIE = { name: "session", value: "the session of the test" };
 const STORAGE = { name: "bcTokenSha", value: "the page value of the test" };
+
+/** A host the app answers at over HTTPS, as behind a proxy on another machine. */
+const ELSEWHERE = "media-toolkit.example";
 
 let toolkit: Toolkit;
 let app: AppStandIn;
@@ -27,7 +30,7 @@ beforeAll(async () => {
     signedInAs: "the account of the test",
   });
   site = await standInSite({ cookie: COOKIE, storage: STORAGE });
-  toolkit = await startFirefox();
+  toolkit = await startFirefox({ sites: { [ELSEWHERE]: app.answer } });
 });
 
 afterAll(async () => {
@@ -171,4 +174,30 @@ it("sends a site's session to the app from the options page", async () => {
     By.xpath("//p[starts-with(text(), 'Last sent')]"),
   );
   expect(await last.getText()).toMatch(/: 1 of 1 site sent\.$/);
+});
+
+it("connects to the app on another machine over HTTPS, with leave to reach it from the click", async () => {
+  const { driver } = toolkit;
+  const address = `https://${ELSEWHERE}`;
+  const mayReach = () =>
+    inExtension<boolean>(
+      driver,
+      "return await browser.permissions.contains({ origins: [args[0]] });",
+      `${address}/*`,
+    );
+  await driver.get(toolkit.page("options.html"));
+  await driver.wait(until.elementLocated(By.css("output")), 10_000);
+  expect(await mayReach()).toBe(false);
+  const before = app.arrived.length;
+
+  await connect(driver, address, TOKEN);
+
+  expect(await mayReach()).toBe(true);
+  // The app sends no CORS headers: only the leave has Firefox hand its answers over.
+  expect(app.arrived.slice(before)).toContainEqual({
+    method: "GET",
+    path: "/api/extension/hello",
+    authorization: `Bearer ${TOKEN}`,
+    body: undefined,
+  });
 });

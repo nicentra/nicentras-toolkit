@@ -19,7 +19,7 @@ import { Problem, Standing, type Tone } from "@/ui/standing";
 import { ToolGroup } from "@/ui/tool-group";
 import { ToolPart, ToolSection } from "@/ui/tool-section";
 import { cn, tw } from "@/ui/utils";
-import { takeAddress } from "./address";
+import { leaveFor, takeAddress } from "./address";
 import { ask } from "./messages";
 import { Results } from "./Results";
 import type { Reached, SiteResult, SiteStanding, Unfinished } from "./send";
@@ -125,6 +125,13 @@ export function MediaToolkitOptions() {
     })();
   }, [tellStanding, askUnfinished]);
 
+  /**
+   * Keep the address and the token, and ask the app whether both are right.
+   * Leave to reach the address is asked first, from the click itself: Firefox
+   * asks the owner only for a request that a click made, and nothing may be
+   * awaited before it. It asks nothing where the leave is given already, as it
+   * is for this machine.
+   */
   async function connect(event: FormEvent) {
     event.preventDefault();
     const taken = takeAddress(address);
@@ -139,6 +146,9 @@ export function MediaToolkitOptions() {
       });
       return;
     }
+    await browser.permissions
+      .request({ origins: leaveFor(taken.address) })
+      .catch(() => false);
     setAddress(taken.address);
     await settings.address.setValue(taken.address);
     await settings.token.setValue(token.trim());

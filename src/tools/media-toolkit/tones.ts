@@ -10,11 +10,13 @@ export function problemTone(problem: Problem): Tone {
     case "unset":
       // Not connected yet: nothing has gone wrong.
       return "quiet";
+    case "noLeave":
     case "unreachable":
     case "slow":
     case "protocol":
     case "garbled":
-      // The app is not running, or one of the two is to be updated.
+      // Leave is to be given, the app is not running, or one of the two is to be
+      // updated.
       return "warn";
     case "token":
     case "notApp":
