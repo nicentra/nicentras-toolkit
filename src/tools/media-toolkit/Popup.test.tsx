@@ -44,6 +44,32 @@ it("says how the tool stands and when it last sent", async () => {
   expect(await screen.findByText(/^Last sent .*: 1 of 2 sites sent\.$/)).toBeVisible();
 });
 
+it("says the last sending as one by itself where it was, and which sites went", async () => {
+  background();
+  await settings.lastSent.setValue({
+    at: Date.UTC(2026, 11, 4, 9, 30),
+    byItself: true,
+    results: [
+      {
+        site: "onlyfans.com",
+        kind: "sent",
+        cookies: 8,
+        missing: [],
+        page: "read",
+        saved: 1796378400,
+        container: null,
+        check: null,
+      },
+    ],
+  });
+
+  render(<MediaToolkitPopup />);
+
+  expect(
+    await screen.findByText(/^Last sent by itself .*: onlyfans\.com\.$/),
+  ).toBeVisible();
+});
+
 describe("The kept answers", () => {
   const AT = Date.UTC(2026, 11, 4, 9, 30);
 

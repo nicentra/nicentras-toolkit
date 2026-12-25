@@ -4,7 +4,7 @@ import { browser } from "wxt/browser";
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { FieldReason } from "@/ui/field-reason";
-import { FoundSettingsRow } from "@/ui/found-rows";
+import { FoundFlag, FoundSettingsRow } from "@/ui/found-rows";
 import { Input } from "@/ui/input";
 import { DIVIDED_SHOWN, Found } from "@/ui/search";
 import { SettingsRow } from "@/ui/section-card";
@@ -26,8 +26,9 @@ import type { Reached, SiteResult, SiteStanding, Unfinished } from "./send";
 import * as settings from "./settings";
 import { originsFor, siteOf } from "./sites";
 import type { Stores } from "./stores";
-import { answerTone, checkTone, problemTone } from "./tones";
+import { answerTone, checkTone, problemTone, waitingTone } from "./tones";
 import { MEDIA_TOOLKIT } from "./tool";
+import { useSwitches } from "./use-settings";
 import {
   answerWords,
   checkWords,
@@ -36,6 +37,7 @@ import {
   storeChoiceWords,
   storesWords,
   unfinishedWords,
+  waitingWords,
   when,
 } from "./words";
 
@@ -61,6 +63,9 @@ export function MediaToolkitOptions() {
   const [checking, setChecking] = useState<string[]>([]);
   const [notes, setNotes] = useState<Record<string, Said>>({});
   const [unfinished, setUnfinished] = useState<Unfinished | null>(null);
+  const [waiting, setWaiting] = useState<Record<string, settings.ToSend>>({});
+  const { kept: switches, change } = useSwitches();
+  const [switchNote, setSwitchNote] = useState("");
 
   const askUnfinished = useCallback(() => {
     ask("unfinished").then(setUnfinished, () => setUnfinished(null));
@@ -103,6 +108,33 @@ export function MediaToolkitOptions() {
     settings.missed.getValue().then(setMissed, () => undefined);
     return settings.missed.watch((kept) => setMissed(kept ?? {}));
   }, []);
+
+  // The sites that wait to be sent by themselves, and why.
+  useEffect(() => {
+    settings.toSend.getValue().then(setWaiting, () => undefined);
+    return settings.toSend.watch((kept) => setWaiting(kept ?? {}));
+  }, []);
+
+  // Sent by itself meanwhile: the app lists the site's new session.
+  useEffect(
+    () =>
+      settings.lastSent.watch((sent) => {
+        if (sent?.byItself) listSites();
+      }),
+    [listSites],
+  );
+
+  /** Keep whether sites are sent by themselves, and have the background script do so. */
+  function sendOnChange(on: boolean) {
+    setSwitchNote("");
+    change({ sendOnChange: on }).then(
+      () =>
+        ask("followSwitch").catch(() =>
+          setSwitchNote("The extension's background script did not answer."),
+        ),
+      () => setSwitchNote("The change could not be kept."),
+    );
+  }
 
   useEffect(() => {
     void (async () => {
@@ -276,6 +308,8 @@ export function MediaToolkitOptions() {
     onSend: send,
     answers,
     missed,
+    waiting,
+    address: sites?.address ?? address,
     checking,
     notes,
     onCheck: check,
@@ -283,7 +317,7 @@ export function MediaToolkitOptions() {
   };
 
   return (
-    <ToolSection tool={MEDIA_TOOLKIT} ready={sites !== null}>
+    <ToolSection tool={MEDIA_TOOLKIT} ready={sites !== null && switches !== null}>
       <form onSubmit={connect}>
         <ToolGroup
           id="connection"
@@ -329,6 +363,17 @@ export function MediaToolkitOptions() {
         </ToolGroup>
       </form>
 
+      {switches && (
+        <ToolGroup id="by-itself" title="Sending by itself">
+          <FoundFlag
+            label="Send a site again when its session changes"
+            help='The sites sent by "Send sessions" are sent again by themselves when their session changes in this browser, about a minute after the change. This opens no tab and checks nothing. While it is off, only a click sends.'
+            on={switches.sendOnChange}
+            onChange={sendOnChange}
+          />
+        </ToolGroup>
+      )}
+
       {sites?.kind === "problem" && (
         <ToolPart>
           <Problem tone={problemTone(sites.problem)}>
@@ -342,7 +387,7 @@ export function MediaToolkitOptions() {
             <SiteList sites={wanted} {...siteList} />
           ) : (
             <p className="px-5 py-4 text-xs-plus text-muted-foreground">
-              None yet: a site is sent with the others once it was sent by itself.
+              None yet: a site is sent with the others once you have sent it alone.
             </p>
           )}
           <div className="flex justify-end px-5 py-4">
@@ -394,6 +439,7 @@ export function MediaToolkitOptions() {
       )}
 
       <ToolPart aria-live="polite">
+        {switchNote && <Standing tone="danger">{switchNote}</Standing>}
         {sending && <Standing tone="busy">Sending…</Standing>}
         {unfinished && !sending && (
           <Standing tone="warn">{unfinishedWords(unfinished)}</Standing>
@@ -410,6 +456,8 @@ function SiteList({
   onSend,
   answers,
   missed,
+  waiting,
+  address,
   checking,
   notes,
   onCheck,
@@ -422,6 +470,10 @@ function SiteList({
   answers: Record<string, settings.Answer>;
   /** What the last sending of each site missed of its page. */
   missed: Record<string, settings.Missed>;
+  /** The sites that wait to be sent by themselves. */
+  waiting: Record<string, settings.ToSend>;
+  /** The app's address. */
+  address: string;
   /** The sites being checked now. */
   checking: string[];
   /** Why a site's check came to nothing, by site. */
@@ -438,6 +490,7 @@ function SiteList({
         const answer = answers[site.site];
         const note = notes[site.site];
         const lacks = lackingWords(site, missed[site.site]);
+        const waits = waiting[site.site];
         return (
           // The page's search finds a site by its name.
           <Found as="li" key={site.site} words={[site.site]}>
@@ -457,6 +510,11 @@ function SiteList({
               }
               under={
                 <div className="mt-1.5 space-y-1.5">
+                  {waits && (
+                    <Standing tone={waitingTone(waits)}>
+                      {waitingWords(waits, address)}
+                    </Standing>
+                  )}
                   {lacks && <Standing tone="warn">{lacks}</Standing>}
                   {site.stores && (
                     <StoreOfSite
