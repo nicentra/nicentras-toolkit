@@ -264,10 +264,12 @@ html.dbx-ui {
     padding-top: 0.25rem;
     border-top: 1px solid var(--divider-border-color, var(--default-border-color));
   }
+  /* Halves of the menu, but never less than a button's words need on one line (#67). */
   .dbx-popover-footer .dbx-menu-item {
     width: auto;
     flex: 1;
     justify-content: center;
+    white-space: nowrap;
   }
 
   .dbx-date-panel {
