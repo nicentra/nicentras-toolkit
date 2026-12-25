@@ -5,6 +5,7 @@
 // to the app (`app.ts`) and nowhere else: never shown, logged, kept or put
 // into an error.
 import { type Browser, browser } from "wxt/browser";
+import { closeHidden, openHidden, type OwnTab } from "@/background/hidden-tab";
 import { isOfSite, originsFor } from "./sites";
 import { knownStores, type Store, type Stores, storeToRead } from "./stores";
 
@@ -25,11 +26,6 @@ interface FirefoxTabsQuery extends Browser.tabs.QueryInfo {
 
 /** Firefox's tab, which the types (Chrome's) lack: the cookie store it is in. */
 interface FirefoxTab extends Browser.tabs.Tab {
-  cookieStoreId?: string;
-}
-
-/** Firefox's properties of a new tab, which the types (Chrome's) lack: its cookie store. */
-interface FirefoxCreateProperties extends Browser.tabs.CreateProperties {
   cookieStoreId?: string;
 }
 
@@ -180,8 +176,7 @@ async function cookiesByStore(
  * host first: a host below it keeps a storage of its own. A tab that is not
  * loaded (Firefox's restored and unloaded tabs) is passed over, and never
  * woken. Where values are still missing, from a tab the extension opens for
- * it, in the background and in that same store, and closes again
- * (`readOwnTab`). A tab of another store is never read: it would be another
+ * it, hidden and in that same store, and closes again (`readOwnTab`). A tab of another store is never read: it would be another
  * account's page.
  */
 async function readPage(
@@ -228,13 +223,13 @@ async function readPage(
 }
 
 /**
- * Open the site's page at `address` in a tab of the extension's own, in the
- * background and in the store `storeId`, and read the values of `names` that
- * `storage` lacks into it: as soon as a script runs in the page, and again
+ * Open the site's page at `address` in a tab of the extension's own, hidden
+ * before it goes there and in the store `storeId`, and read the values of
+ * `names` that `storage` lacks into it: as soon as a script runs in the page, and again
  * until every one is there, the page has finished loading and `SETTLE_TIME`
  * has passed, or `PAGE_TIME` is up. A page that ends on another site is not
- * read. The tab is closed again whatever came of it, and no other tab is
- * touched.
+ * read. The tab is closed again whatever came of it, unless the owner has
+ * shown it meanwhile and it is theirs, and no other tab is touched.
  */
 async function readOwnTab(
   site: string,
@@ -252,15 +247,11 @@ async function readOwnTab(
       resolve(null);
     }, PAGE_TIME);
   });
-  let id: number | undefined;
+  let own: OwnTab | undefined;
   try {
-    const properties: FirefoxCreateProperties = {
-      url: address,
-      active: false,
-      cookieStoreId: storeId,
-    };
-    id = (await browser.tabs.create(properties)).id;
-    if (id === undefined) return "failed";
+    own = await openHidden(storeId);
+    const { id } = own;
+    await browser.tabs.update(id, { url: address });
 
     let read = false;
     /** Since when, in looks, the tab has been loaded at the same address. */
@@ -295,8 +286,8 @@ async function readOwnTab(
     return "failed";
   } finally {
     clearTimeout(timer);
-    // Only the tab the extension made. One the owner closed first is gone already.
-    if (id !== undefined) await browser.tabs.remove(id).catch(() => undefined);
+    // Only the tab the extension made, and only while it is the extension's.
+    if (own) await closeHidden(own);
   }
 }
 

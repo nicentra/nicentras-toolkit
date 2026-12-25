@@ -36,6 +36,11 @@
 //   at its next start. The extension cannot tell its own hidden tab from
 //   another extension's then, and closes no tab it did not open since it
 //   started.
+//
+// Beside it, `openHidden` and `closeHidden` are the making and the closing of
+// such a tab for work that has one of its own: Media Toolkit reads a site's
+// page in the container the site is signed in to, which the one tab is not in,
+// and closes the tab as soon as the page is read.
 import { type Browser, browser } from "wxt/browser";
 import { keptAwake } from "./awake";
 
@@ -90,8 +95,11 @@ export type HiddenJob<T> = Turn & {
 /** What came of a job: what its work came to, or that its page did not begin to load in time. */
 export type InHiddenTab<T> = { value: T } | { notThere: true };
 
-/** The tab, while there is one: its id, and whether Firefox hid it. */
-let tab: { id: number; hidden: boolean } | null = null;
+/** A tab the extension made: its id, and whether Firefox hid it. */
+export type OwnTab = { id: number; hidden: boolean };
+
+/** The tab, while there is one. */
+let tab: OwnTab | null = null;
 /** What the next job waits for: the jobs before it, their settling, a close. */
 let line: Promise<void> = Promise.resolve();
 /** The jobs asked and not through, their settling included. */
@@ -155,15 +163,28 @@ async function run<T>(
 async function ownTab(): Promise<number> {
   if (tab && (await stillOwn(tab))) return tab.id;
   tab = null;
+  tab = await openHidden(DEFAULT_STORE);
+  return tab.id;
+}
+
+/**
+ * Make a tab in the cookie store `storeId`, in the background, and hide it
+ * before it goes anywhere: it is at about:blank, for its maker to send on.
+ */
+export async function openHidden(storeId: string): Promise<OwnTab> {
   const properties: FirefoxCreateProperties = {
     url: "about:blank",
     active: false,
-    cookieStoreId: DEFAULT_STORE,
+    cookieStoreId: storeId,
   };
   const { id } = await browser.tabs.create(properties);
   if (id === undefined) throw new Error("Firefox gave the new tab no id.");
-  tab = { id, hidden: await hide(id) };
-  return id;
+  return { id, hidden: await hide(id) };
+}
+
+/** Close a tab the extension made, unless it is the owner's now: shown, or closed. */
+export async function closeHidden(own: OwnTab): Promise<void> {
+  if (await stillOwn(own)) await browser.tabs.remove(own.id).catch(() => undefined);
 }
 
 /** Hide the tab: whether Firefox did. */
@@ -176,13 +197,7 @@ async function hide(id: number): Promise<boolean> {
 }
 
 /** Whether the tab is still the extension's: there, and hidden where Firefox hid it. */
-async function stillOwn({
-  id,
-  hidden,
-}: {
-  id: number;
-  hidden: boolean;
-}): Promise<boolean> {
+async function stillOwn({ id, hidden }: OwnTab): Promise<boolean> {
   try {
     const now: FirefoxTab | undefined = await browser.tabs.get(id);
     return !!now && (!hidden || now.hidden === true);
@@ -196,8 +211,7 @@ async function stillOwn({
 async function closeTab(): Promise<void> {
   const own = tab;
   tab = null;
-  if (own && (await stillOwn(own)))
-    await browser.tabs.remove(own.id).catch(() => undefined);
+  if (own) await closeHidden(own);
 }
 
 /**

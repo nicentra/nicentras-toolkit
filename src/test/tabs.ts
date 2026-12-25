@@ -1,6 +1,6 @@
 // The browser's tabs as the unit tests make them: the tabs that are open, each
-// with what its page keeps, and the tab the extension opens for a site's page
-// (`tabs.create`), look by look as it loads.
+// with what its page keeps, and the hidden tab the extension opens for a site's
+// page (`tabs.create`, `tabs.hide`, `tabs.update`), look by look as it loads.
 import { vi } from "vitest";
 import type { Browser } from "wxt/browser";
 import { promised } from "./browser";
@@ -35,23 +35,28 @@ export const OWN_TAB = 900;
 
 /**
  * Put the tabs in place of the browser's: `open` are open, and the tab the
- * extension opens shows `own(address, store)`, one look each time it is looked at,
- * the last one again once they are through. `closedAfter` closes it, as the
- * owner might, after that many looks.
+ * extension opens shows `own(address, store)` once it is sent to an address,
+ * one look each time it is looked at, the last one again once they are
+ * through. `closedAfter` closes it, and `shownAfter` shows it in the tab
+ * strip, as the owner might, after that many looks.
  */
 export function browserTabs({
   open = [],
   own = (url) => [{ url, status: "complete", values: {} }],
   closedAfter,
+  shownAfter,
 }: {
   open?: OpenTab[];
   own?: (address: string, store: string) => Look[];
   closedAfter?: number;
+  shownAfter?: number;
 }) {
   let looks: Look[] = [];
   let looked = 0;
   let shown: Look | undefined;
   let ownOpen = false;
+  let ownHidden = false;
+  let ownStore = "";
 
   vi.spyOn(promised.tabs, "query").mockImplementation(async ({ cookieStoreId }) =>
     open
@@ -63,20 +68,38 @@ export function browserTabs({
   );
   const create = vi
     .spyOn(promised.tabs, "create")
-    .mockImplementation(async ({ url = "", cookieStoreId = "firefox-default" }) => {
-      looks = own(url, cookieStoreId);
+    .mockImplementation(async ({ cookieStoreId = "firefox-default" }) => {
+      ownStore = cookieStoreId;
       ownOpen = true;
+      ownHidden = false;
       return { id: OWN_TAB } as Browser.tabs.Tab;
     });
+  vi.spyOn(promised.tabs, "hide").mockImplementation(async () => {
+    ownHidden = true;
+    return [OWN_TAB];
+  });
+  const sent: { url: string; hidden: boolean }[] = [];
+  vi.spyOn(promised.tabs, "update").mockImplementation(async (tabId, { url = "" }) => {
+    if (tabId !== OWN_TAB || !ownOpen) throw new Error(`Invalid tab ID: ${tabId}`);
+    sent.push({ url, hidden: ownHidden });
+    looks = own(url, ownStore);
+    return { id: OWN_TAB } as Browser.tabs.Tab;
+  });
   vi.spyOn(promised.tabs, "get").mockImplementation(async (tabId) => {
     if (tabId !== OWN_TAB || !ownOpen) throw new Error(`Invalid tab ID: ${tabId}`);
     if (closedAfter !== undefined && looked >= closedAfter) {
       ownOpen = false;
       throw new Error(`Invalid tab ID: ${tabId}`);
     }
+    if (shownAfter !== undefined && looked >= shownAfter) ownHidden = false;
     shown = looks[Math.min(looked, looks.length - 1)];
     looked++;
-    return { id: OWN_TAB, url: shown?.url, status: shown?.status } as Browser.tabs.Tab;
+    return {
+      id: OWN_TAB,
+      url: shown?.url,
+      status: shown?.status,
+      hidden: ownHidden,
+    } as Browser.tabs.Tab & { hidden: boolean };
   });
   const remove = vi.spyOn(promised.tabs, "remove").mockImplementation(async (id) => {
     if (id !== OWN_TAB || !ownOpen) throw new Error(`Invalid tab ID: ${String(id)}`);
@@ -106,6 +129,8 @@ export function browserTabs({
   return {
     create,
     remove,
+    /** Each address the extension's tab was sent to, and whether it was hidden then. */
+    sent,
     executeScript,
     /** The tabs a script was run in, in order. */
     scripted: () => executeScript.mock.calls.map(([call]) => call.target.tabId),
