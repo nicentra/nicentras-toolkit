@@ -7,5 +7,5 @@ export const MEDIA_TOOLKIT: Tool = {
   icon: ArrowDownToLine,
   title: "Media Toolkit",
   blurb:
-    "Sends the browser's sessions of sites to Media Toolkit, the app that downloads with yt-dlp, so that it can download what needs an account. Only a click sends, and only to the app.",
+    "Sends the browser's sessions of sites to Media Toolkit, the app that downloads with yt-dlp, so that it can download what needs an account. A click sends them, and a change of a session where you turn that on, and only to the app.",
 };

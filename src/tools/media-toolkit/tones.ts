@@ -3,6 +3,7 @@
 import type { Tone } from "@/ui/standing";
 import type { Checked, Outcome, Problem } from "./app";
 import type { SiteResult } from "./send";
+import type { ToSend } from "./settings";
 
 /** What stands between the extension and the app, as a tone. */
 export function problemTone(problem: Problem): Tone {
@@ -40,6 +41,8 @@ export function resultTone(result: SiteResult): Tone {
       return "quiet";
     }
     case "noLeave":
+    case "noPage":
+    case "otherStore":
       return "warn";
     case "noCookies":
     case "unread":
@@ -47,6 +50,15 @@ export function resultTone(result: SiteResult): Tone {
     case "problem":
       return "danger";
   }
+}
+
+/**
+ * A site that waits to be sent by itself, as a tone: quiet while it rests, as
+ * it goes by itself then; to be seen to where the last try came to nothing,
+ * whatever it was, as the app has an older session until then.
+ */
+export function waitingTone({ changes }: ToSend): Tone {
+  return changes ? "quiet" : "warn";
 }
 
 /**

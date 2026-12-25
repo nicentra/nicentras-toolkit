@@ -50,6 +50,31 @@ async function hide(tabIds: number | number[]): Promise<number[]> {
 }
 const tabs = Object.assign(fakeBrowser.tabs, { hide });
 
+/** What Firefox says of a cookie that changed, as far as a test gives it. */
+type CookieChange = { cookie: Browser.cookies.Cookie; removed?: boolean };
+
+const cookieListeners = new Set<(change: Browser.cookies.CookieChangeInfo) => void>();
+
+/**
+ * Firefox's `cookies.onChanged`, which `fakeBrowser` lacks: the listeners the
+ * code added, and a change told to them.
+ */
+export const cookieChanges = {
+  addListener: (listener: (change: Browser.cookies.CookieChangeInfo) => void) =>
+    void cookieListeners.add(listener),
+  removeListener: (listener: (change: Browser.cookies.CookieChangeInfo) => void) =>
+    void cookieListeners.delete(listener),
+  hasListener: (listener: (change: Browser.cookies.CookieChangeInfo) => void) =>
+    cookieListeners.has(listener),
+  hasListeners: () => cookieListeners.size > 0,
+  removeAllListeners: () => cookieListeners.clear(),
+  /** Tell the listeners that a cookie was set, or removed. */
+  trigger: ({ cookie, removed = false }: CookieChange) => {
+    for (const listener of cookieListeners)
+      listener({ cookie, removed, cause: "explicit" });
+  },
+};
+
 export const promised = {
   contextualIdentities,
   cookies: fakeBrowser.cookies as {

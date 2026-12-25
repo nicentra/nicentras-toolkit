@@ -20,6 +20,7 @@ import { type PageRead, readSession, storesOf } from "./session";
 import * as settings from "./settings";
 import { originsFor } from "./sites";
 import type { Stores } from "./stores";
+import { isWaiting, notTaken, noteWanted, problemOfEach, taken } from "./to-send";
 
 /** What came of asking the app something: the answer, or what stood in the way. */
 export type Reached<T> = { address: string } & (
@@ -56,6 +57,29 @@ export type SiteResult = { site: string } & (
   | { kind: "noLeave" }
   /** The browser would not give the site's cookies. */
   | { kind: "unread"; detail: string }
+  /**
+   * Sent by itself, it would have lacked these values of the page, which no
+   * open tab of the site gave: nothing was sent, as the app would have it in
+   * place of an older session that has them.
+   */
+  | {
+      kind: "noPage";
+      missing: string[];
+      /** Whether an open tab of the site was read, and had no such value. */
+      read: boolean;
+      /** The container the site is read from; null for the default store. */
+      container: string | null;
+    }
+  /**
+   * Sent by itself, it would have been read from another store than the
+   * session the app keeps, as far as is known, and nobody chose that store:
+   * nothing was sent, as a visit without signing in leaves cookies too.
+   */
+  | {
+      kind: "otherStore";
+      /** The container the site is read from now; null for the default store. */
+      container: string | null;
+    }
   /** The app said no, and why. */
   | { kind: "refused"; detail: string }
   | { kind: "problem"; problem: Problem }
@@ -178,10 +202,82 @@ async function sendAll(
   const stores = await settings.chosenStores.getValue();
   const results: SiteResult[] = [];
   for (const site of chosen)
-    results.push(await sendOne(connection, site, stores[site.site]));
+    results.push(
+      await inTurn(site.site, () => sendOne(connection, site, stores[site.site])),
+    );
+  await keepResults(results);
+  // A sending that began since is under way, and stays written down.
+  if (latestBegun === at) await settings.begun.setValue(null);
+  return { ...reached, value: results };
+}
 
+/**
+ * Send the sites named, which wait for it (`to-send.ts`), without a click: as
+ * a click sends them, but that no tab is opened for a value of a site's page,
+ * nothing is checked, and it is not written down as begun, as a site that is
+ * cut off is on the list still. A site that the app does not want any more,
+ * or that a click has sent meanwhile, is passed over. What came of it is kept
+ * where the app took a session, and on the list where it did not.
+ */
+export function sendByItself(names: readonly string[]): Promise<void> {
+  return keptAwake(async () => {
+    const triedAt = Date.now();
+    const reached = await reach();
+    if (reached.kind !== "done")
+      return await notTaken(problemOfEach(names, reached.problem), triedAt);
+    const listed = await listAndForget(reached.value);
+    if (listed.kind !== "ok")
+      return await notTaken(problemOfEach(names, problemOf(listed)), triedAt);
+    const stores = await settings.chosenStores.getValue();
+    const results: SiteResult[] = [];
+    for (const site of listed.value) {
+      if (!site.wanted || !names.includes(site.site)) continue;
+      const result = await inTurn(site.site, async () =>
+        (await isWaiting(site.site))
+          ? await sendOne(reached.value, site, stores[site.site], { byItself: true })
+          : null,
+      );
+      if (result?.kind === "sent") results.push(result);
+    }
+    if (results.length) await keepResults(results, { byItself: true });
+    return undefined;
+  });
+}
+
+/** Have the app list its sites, for the names of those it wants, which the listing keeps. */
+export function askWanted(): Promise<void> {
+  return keptAwake(async () => {
+    const reached = await reach();
+    if (reached.kind === "done") await listAndForget(reached.value);
+  });
+}
+
+/** What each site is being sent by, a click or by itself, for the next one to wait for. */
+const turns = new Map<string, Promise<unknown>>();
+
+/** Do `work` once no other sending of the site is under way: they go one after the other. */
+async function inTurn<T>(site: string, work: () => Promise<T>): Promise<T> {
+  const before = turns.get(site);
+  const own = before ? before.catch(() => undefined).then(work) : work();
+  turns.set(site, own);
+  try {
+    return await own;
+  } finally {
+    if (turns.get(site) === own) turns.delete(site);
+  }
+}
+
+/** Keep what came of a sending: the last one, and by site its answer and what it missed. */
+async function keepResults(
+  results: SiteResult[],
+  { byItself = false }: { byItself?: boolean } = {},
+): Promise<void> {
   const sent = Date.now();
-  await settings.lastSent.setValue({ at: sent, results });
+  await settings.lastSent.setValue({
+    at: sent,
+    results,
+    ...(byItself ? { byItself } : {}),
+  });
   await keepBySite(settings.answers, (kept) => {
     // An answer is about the session it was asked of: one the app no longer
     // keeps takes its answer along, and the new one's check, if any, comes in.
@@ -204,9 +300,6 @@ async function sendAll(
       }
     }
   });
-  // A sending that began since is under way, and stays written down.
-  if (latestBegun === at) await settings.begun.setValue(null);
-  return { ...reached, value: results };
 }
 
 /**
@@ -254,6 +347,7 @@ async function listAndForget(connection: Connection): Promise<Outcome<ListedSite
     for (const [site, answer] of Object.entries(kept))
       if (gone.has(site) && answer.at <= asked) delete kept[site];
   });
+  if (await settings.sendOnChange.getValue()) await noteWanted(listed.value);
   return listed;
 }
 
@@ -289,17 +383,42 @@ function sameEntries<T>(one: Record<string, T>, other: Record<string, T>): boole
   );
 }
 
+/**
+ * Send one site, and tell the list of those that wait (`to-send.ts`) what
+ * came of it. By itself, no tab is opened, nothing is checked, and it is read
+ * from no other store than before (`otherStore`).
+ */
 async function sendOne(
   connection: Connection,
   listed: ListedSite,
   store: string | undefined,
+  { byItself = false }: { byItself?: boolean } = {},
+): Promise<SiteResult> {
+  const triedAt = Date.now();
+  const result = await sendSession(connection, listed, store, byItself);
+  if (result.kind !== "sent") {
+    await notTaken([result], triedAt);
+    return result;
+  }
+  // Asked once the list knows: the site may take its time to answer.
+  const check =
+    listed.checks && !byItself ? await checkSession(connection, listed.site) : null;
+  return { ...result, check };
+}
+
+/** Read a site's session and hand it to the app, unchecked. */
+async function sendSession(
+  connection: Connection,
+  listed: ListedSite,
+  store: string | undefined,
+  byItself: boolean,
 ): Promise<SiteResult> {
   const { site } = listed;
   if (!(await mayRead(site))) return { site, kind: "noLeave" };
 
   let session: Awaited<ReturnType<typeof readSession>>;
   try {
-    session = await readSession(site, listed.storage, store);
+    session = await readSession(site, listed.storage, store, { ownTab: !byItself });
   } catch (error) {
     return {
       site,
@@ -307,7 +426,18 @@ async function sendOne(
       detail: error instanceof Error ? error.message : String(error),
     };
   }
-  if (!session.cookies.length) return { site, kind: "noCookies" };
+  const from = session.store;
+  if (!from || !session.cookies.length) return { site, kind: "noCookies" };
+  const { container } = from;
+  if (byItself && from.id !== store) {
+    const before = (await settings.sentFrom.getValue())[site];
+    // Never sent since this is kept: sure where there is nothing to mix up.
+    const sure = before ? before === from.id : session.alone && !store;
+    if (!sure) return { site, kind: "otherStore", container };
+  }
+  const missing = listed.storage.filter((name) => !(name in session.storage));
+  if (byItself && missing.length)
+    return { site, kind: "noPage", missing, read: session.page === "read", container };
 
   const kept = await putSession(connection, site, {
     userAgent: navigator.userAgent,
@@ -316,6 +446,10 @@ async function sendOne(
   });
   if (kept.kind === "refused") return { site, kind: "refused", detail: kept.detail };
   if (kept.kind !== "ok") return { site, kind: "problem", problem: kept };
+  await taken(site, session.readAt);
+  await keepBySite(settings.sentFrom, (kept) => {
+    kept[site] = from.id;
+  });
 
   return {
     site,
@@ -324,8 +458,8 @@ async function sendOne(
     missing: kept.value.missing,
     page: session.page,
     saved: kept.value.saved,
-    container: session.store?.container ?? null,
-    check: listed.checks ? await checkSession(connection, site) : null,
+    container,
+    check: null,
   };
 }
 

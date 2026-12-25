@@ -12,10 +12,9 @@ import { keptAnswersTone, problemTone } from "./tones";
 import { MEDIA_TOOLKIT } from "./tool";
 import {
   keptAnswersWords,
+  lastSentWords,
   problemWords,
-  summary,
   unfinishedWords,
-  when,
 } from "./words";
 
 /**
@@ -84,9 +83,7 @@ export function MediaToolkitPopup() {
           {standing.words}
         </Standing>
         <p className="text-xs-plus text-muted-foreground">
-          {lastSent
-            ? `Last sent ${when(lastSent.at / 1000)}: ${summary(lastSent.results)}.`
-            : "Nothing sent yet."}
+          {lastSent ? lastSentWords(lastSent) : "Nothing sent yet."}
         </p>
         <KeptAnswers answers={answers} />
         {unfinished && !sending && (

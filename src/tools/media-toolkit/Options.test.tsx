@@ -194,6 +194,99 @@ describe("The page's search", () => {
   });
 });
 
+describe("Sending by itself", () => {
+  const LABEL = "Send a site again when its session changes";
+  const AT = Date.UTC(2026, 11, 25, 9);
+
+  beforeEach(async () => {
+    await settings.token.setValue("the token of the test");
+  });
+
+  it("is off, and is kept and followed by the background script once it is turned on", async () => {
+    const sendMessage = background([onlyfans]);
+    render(<MediaToolkitOptions />);
+    const flag = await screen.findByRole("switch", { name: LABEL });
+    expect(flag).not.toBeChecked();
+
+    fireEvent.click(flag);
+
+    expect(flag).toBeChecked();
+    await vi.waitFor(() =>
+      expect(sendMessage).toHaveBeenCalledWith({
+        tool: "media-toolkit",
+        ask: "followSwitch",
+      }),
+    );
+    expect(await settings.sendOnChange.getValue()).toBe(true);
+  });
+
+  it("says so where the background script does not hear of the switch", async () => {
+    const sendMessage = background([onlyfans]);
+    render(<MediaToolkitOptions />);
+    const flag = await screen.findByRole("switch", { name: LABEL });
+    sendMessage.mockRejectedValue(new Error("Could not establish connection."));
+
+    fireEvent.click(flag);
+
+    expect(
+      await screen.findByText("The extension's background script did not answer."),
+    ).toBeInTheDocument();
+  });
+
+  it("says in a site's row that its session changed, and why it still waits, as that changes", async () => {
+    background([{ ...onlyfans, leave: true }]);
+    await settings.toSend.setValue({
+      "onlyfans.com": { since: AT, changes: { first: AT, last: AT }, held: null },
+    });
+    render(<MediaToolkitOptions />);
+    const row = await screen.findByRole("group", { name: "onlyfans.com" });
+    expect(row).toHaveTextContent(
+      `Its session changed ${when(AT / 1000)}: it is sent by itself about a minute after its last change.`,
+    );
+
+    await settings.toSend.setValue({
+      "onlyfans.com": {
+        since: AT,
+        changes: null,
+        held: {
+          at: AT,
+          why: {
+            site: "onlyfans.com",
+            kind: "noPage",
+            missing: ["bcTokenSha"],
+            read: true,
+            container: "Work",
+          },
+        },
+      },
+    });
+
+    await vi.waitFor(() =>
+      expect(row).toHaveTextContent(
+        `Its session changed ${when(AT / 1000)} and waits to be sent. The open tab of onlyfans.com in the container "Work" has no bcTokenSha, which the app wants with the session: sign in there. It is tried again when it changes, or when you send it.`,
+      ),
+    );
+
+    await settings.toSend.setValue({});
+    await vi.waitFor(() => expect(row).not.toHaveTextContent("Its session changed"));
+  });
+
+  it("lists the sites again once one was sent by itself, for when the app got its session", async () => {
+    let saved: number | null = null;
+    background(async () => [{ ...onlyfans, saved }]);
+    render(<MediaToolkitOptions />);
+    const row = await screen.findByRole("group", { name: "onlyfans.com" });
+    expect(row).toHaveTextContent("No session yet.");
+
+    saved = AT / 1000;
+    await settings.lastSent.setValue({ at: AT, results: [], byItself: true });
+
+    await vi.waitFor(() =>
+      expect(row).toHaveTextContent(`Last session ${when(AT / 1000)}.`),
+    );
+  });
+});
+
 describe("Check", () => {
   const AT = Date.UTC(2026, 11, 4, 9, 30);
   const sent: SiteStanding = { ...onlyfans, saved: 1796378400, leave: true };

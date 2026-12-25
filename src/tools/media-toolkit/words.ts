@@ -3,8 +3,9 @@
 import type { Checked, ListedSite, Outcome, Problem } from "./app";
 import type { SiteResult } from "./send";
 import type { PageRead } from "./session";
-import type { Begun, Missed } from "./settings";
+import type { Begun, LastSent, Missed, ToSend } from "./settings";
 import type { Stores } from "./stores";
+import { isAway } from "./to-send";
 
 /** What stands between the extension and the app at `address`. */
 export function problemWords(problem: Problem, address: string): string {
@@ -54,6 +55,19 @@ export function resultWords(result: SiteResult, address: string): string[] {
       ];
     case "unread":
       return [`The browser did not give the cookies of ${site}: ${result.detail}`];
+    case "noPage": {
+      const tab = `tab of ${site}${result.container ? ` in ${storeWords(result.container)}` : ""}`;
+      const names = list(result.missing);
+      return [
+        result.read
+          ? `The open ${tab} has no ${names}, which the app wants with the session: sign in there.`
+          : `No open ${tab} to read ${names} from, which the app wants with the session: open one.`,
+      ];
+    }
+    case "otherStore":
+      return [
+        `It would be read from ${storeWords(result.container)} now, and the app may have its session from elsewhere: see that this row reads it from the right place, then send it yourself.`,
+      ];
     case "refused":
       return [`Refused: ${result.detail}`];
     case "problem":
@@ -218,6 +232,36 @@ export function unfinishedWords({
   if (left.length === sites.length)
     return `${all}, and the app ${one ? "did not take it" : "took none of them"}.`;
   return `${all}. The app took ${list(sites.filter((site) => taken.includes(site)))}, and not ${list(left)}.`;
+}
+
+/**
+ * What a site's row says of a session that changed and that the app has not
+ * taken yet: that it is sent once it has rested, or why the last try did not
+ * send it, and what has it go.
+ */
+export function waitingWords(entry: ToSend, address: string): string {
+  const { since, changes, held } = entry;
+  if (changes || !held)
+    return `Its session changed ${when((changes?.last ?? since) / 1000)}: it is sent by itself about a minute after its last change.`;
+  const { why } = held;
+  const goes = isAway(why)
+    ? "It is tried again about every 15 minutes, and when the popup or this page is opened."
+    : why.kind === "problem" || why.kind === "refused"
+      ? "It is tried again when it changes, when the popup or this page is opened, or when you send it."
+      : "It is tried again when it changes, or when you send it.";
+  return [
+    `Its session changed ${when(since / 1000)} and waits to be sent.`,
+    ...resultWords(why, address),
+    goes,
+  ].join(" ");
+}
+
+/** The last sending, as the popup says it: a click's by how many sites went, one by itself by which. */
+export function lastSentWords({ at, results, byItself }: LastSent): string {
+  const sent = when(at / 1000);
+  return byItself
+    ? `Last sent by itself ${sent}: ${list(results.map(({ site }) => site))}.`
+    : `Last sent ${sent}: ${summary(results)}.`;
 }
 
 /** How many sites of a sending went through, as the popup says it. */

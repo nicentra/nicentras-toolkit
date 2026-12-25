@@ -59,6 +59,16 @@ it.each<[string, Tone, SiteResult]>([
   ["without leave to read it", "warn", { site, kind: "noLeave" }],
   ["not signed in to in the browser", "danger", { site, kind: "noCookies" }],
   ["the browser did not give", "danger", { site, kind: "unread", detail: "No store." }],
+  [
+    "a value of whose page is missing",
+    "warn",
+    { site, kind: "noPage", missing: ["bcTokenSha"], read: false, container: null },
+  ],
+  [
+    "that would come from another container than before",
+    "warn",
+    { site, kind: "otherStore", container: null },
+  ],
   ["the app refused", "danger", { site, kind: "refused", detail: "Not a site." }],
   [
     "that met a problem",

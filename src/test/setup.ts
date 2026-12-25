@@ -3,11 +3,15 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import { afterEach, beforeEach } from "vitest";
 import { fakeBrowser } from "wxt/testing/fake-browser";
+import { cookieChanges } from "./browser";
 import { resetPorts } from "./ports";
 
 beforeEach(() => {
   // Ports, which fakeBrowser lacks, none connected or listened to.
   resetPorts();
+  // Changes of cookies, which fakeBrowser lacks, listened for by nothing.
+  cookieChanges.removeAllListeners();
+  Object.assign(fakeBrowser.cookies, { onChanged: cookieChanges });
   // Storage's keys without their values (`getKeys`, Firefox 143), which
   // fakeBrowser lacks: those of what is kept. Its own `get` is taken now, so
   // that a test that spies on `get` sees only the code's calls.

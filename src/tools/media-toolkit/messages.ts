@@ -2,6 +2,7 @@
 // message names the tool, so that each tool's listener answers its own.
 import { type Browser, browser } from "wxt/browser";
 import type { Outcome } from "./app";
+import { appAnswered, followSwitch } from "./auto-send";
 import {
   check,
   type Reached,
@@ -28,6 +29,8 @@ type Asks = {
   unfinished: { args: object; answer: Unfinished | null };
   /** Have the app ask a site who is signed in, and keep the answer. */
   check: { args: { site: string }; answer: Reached<Outcome<Answer>> };
+  /** Whether sites are sent by themselves was changed: do as it says from now on. */
+  followSwitch: { args: object; answer: null };
 };
 
 type Message = {
@@ -58,7 +61,12 @@ export function listen(): void {
 function answer(message: Message): Promise<Asks[keyof Asks]["answer"]> {
   switch (message.ask) {
     case "status":
-      return status();
+      // Asked as the popup or the options page is opened: where the app is
+      // there, what waited for it goes, and holds up no answer.
+      return status().then((reached) => {
+        if (reached.kind === "done") appAnswered().catch(() => undefined);
+        return reached;
+      });
     case "sites":
       return sites();
     case "send":
@@ -67,6 +75,8 @@ function answer(message: Message): Promise<Asks[keyof Asks]["answer"]> {
       return unfinished();
     case "check":
       return check(message.site);
+    case "followSwitch":
+      return followSwitch();
   }
 }
 
@@ -77,7 +87,8 @@ function isMessage(message: unknown): message is Message {
   if (
     message.ask === "status" ||
     message.ask === "sites" ||
-    message.ask === "unfinished"
+    message.ask === "unfinished" ||
+    message.ask === "followSwitch"
   )
     return true;
   if (message.ask === "check")

@@ -3,13 +3,21 @@ import type { Browser } from "wxt/browser";
 import { fakeBrowser } from "wxt/testing/fake-browser";
 import { promised } from "../../test/browser";
 import { fakeMediaToolkit, tokenRefused } from "../../test/fake-media-toolkit";
-import { browserTabs, type Look, type OpenTab, overTime } from "../../test/tabs";
-import { leaveFor } from "./address";
+import {
+  ADDRESS,
+  browserHas,
+  COOKIE_VALUE,
+  cookie,
+  leaveGiven,
+  PAGE_VALUE,
+  TOKEN,
+  WORK,
+} from "../../test/signed-in";
+import { type Look, overTime } from "../../test/tabs";
 import type { Checked, ListedSite } from "./app";
 import { AWAKE_EVERY, check, type SiteResult, send, sites, unfinished } from "./send";
 import { PAGE_TIME } from "./session";
 import * as settings from "./settings";
-import { originsFor } from "./sites";
 import {
   answerWords,
   checkWords,
@@ -18,11 +26,6 @@ import {
   unfinishedWords,
   when,
 } from "./words";
-
-const ADDRESS = "http://127.0.0.1:8000";
-const TOKEN = "the token of the test";
-const COOKIE_VALUE = "the session cookie of the test";
-const PAGE_VALUE = "the page value of the test";
 
 const onlyfans: ListedSite = {
   site: "onlyfans.com",
@@ -48,82 +51,6 @@ const youtube: ListedSite = {
   missing: [],
   checks: false,
 };
-
-const WORK = "firefox-container-2";
-
-function cookie(
-  name: string,
-  domain: string,
-  storeId = "firefox-default",
-): Browser.cookies.Cookie {
-  return {
-    name,
-    value: COOKIE_VALUE,
-    domain,
-    storeId,
-    session: false,
-    hostOnly: !domain.startsWith("."),
-    expirationDate: 1797242400,
-    path: "/",
-    httpOnly: true,
-    secure: true,
-    sameSite: "lax",
-  };
-}
-
-/** The browser lets the extension call the app, and read the sites of `leave`. */
-function leaveGiven(leave: string[] = []) {
-  const granted = [...leaveFor(ADDRESS), ...leave.flatMap(originsFor)];
-  vi.spyOn(promised.permissions, "contains").mockImplementation(
-    async ({ origins = [] }) => origins.every((origin) => granted.includes(origin)),
-  );
-}
-
-/**
- * The browser: the sites the extension may read, its containers, the sites'
- * cookies in each store and their open tabs (in the default store unless a
- * tab says another).
- */
-function browserHas({
-  leave,
-  containers = [],
-  cookies = [],
-  tabs = [],
-  own,
-}: {
-  leave: string[];
-  containers?: { cookieStoreId: string; name: string }[];
-  cookies?: Browser.cookies.Cookie[];
-  tabs?: OpenTab[];
-  /** What the tab the extension opens for a page shows. */
-  own?: (address: string, store: string) => Look[];
-}) {
-  vi.spyOn(promised.contextualIdentities, "query").mockResolvedValue(containers);
-  leaveGiven(leave);
-  const getAll = vi
-    .spyOn(promised.cookies, "getAll")
-    .mockImplementation(async ({ domain = "", storeId }) =>
-      cookies.filter(
-        (c) => c.storeId === storeId && c.domain.replace(/^\./, "").endsWith(domain),
-      ),
-    );
-  // Each page has a value of its own store, the one the extension opens too,
-  // unless the test says what that one shows.
-  const valueIn = (store = "firefox-default") =>
-    store === "firefox-default" ? PAGE_VALUE : `${PAGE_VALUE} in ${store}`;
-  const opened = browserTabs({
-    open: tabs.map((tab) => ({
-      ...tab,
-      values: { bcTokenSha: valueIn(tab.cookieStoreId) },
-    })),
-    own:
-      own ??
-      ((url, store): Look[] => [
-        { url, status: "complete", values: { bcTokenSha: valueIn(store) } },
-      ]),
-  });
-  return { getAll, opened };
-}
 
 function said(results: SiteResult[]): Record<string, string[]> {
   return Object.fromEntries(results.map((r) => [r.site, resultWords(r, ADDRESS)]));
