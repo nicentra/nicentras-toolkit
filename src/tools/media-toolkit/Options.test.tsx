@@ -220,6 +220,19 @@ describe("Sending by itself", () => {
     expect(await settings.sendOnChange.getValue()).toBe(true);
   });
 
+  it("says so where the background script does not hear of the switch", async () => {
+    const sendMessage = background([onlyfans]);
+    render(<MediaToolkitOptions />);
+    const flag = await screen.findByRole("switch", { name: LABEL });
+    sendMessage.mockRejectedValue(new Error("Could not establish connection."));
+
+    fireEvent.click(flag);
+
+    expect(
+      await screen.findByText("The extension's background script did not answer."),
+    ).toBeInTheDocument();
+  });
+
   it("says in a site's row that its session changed, and why it still waits, as that changes", async () => {
     background([{ ...onlyfans, leave: true }]);
     await settings.toSend.setValue({

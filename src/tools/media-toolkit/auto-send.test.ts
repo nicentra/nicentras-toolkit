@@ -20,6 +20,7 @@ import {
 import type { OpenTab } from "../../test/tabs";
 import type { ListedSite } from "./app";
 import { appAnswered, followSwitch, listen, MIRROR, START_ANEW } from "./auto-send";
+import { listen as listenToPages } from "./messages";
 import { send } from "./send";
 import * as settings from "./settings";
 import { ALARM, LIMIT, REST, RETRY } from "./to-send";
@@ -60,6 +61,18 @@ async function turnedOn(): Promise<void> {
   await settings.wantedSites.setValue(["patreon.com", "onlyfans.com"]);
   localStorage.setItem(MIRROR, "on");
   await start();
+}
+
+/** What the background script answers the popup or the options page that asks it. */
+async function asked(ask: "status" | "followSwitch"): Promise<unknown> {
+  fakeBrowser.runtime.onMessage.removeAllListeners();
+  listenToPages();
+  const [answer] = await fakeBrowser.runtime.onMessage.trigger(
+    { tool: "media-toolkit", ask },
+    { id: fakeBrowser.runtime.id, url: fakeBrowser.runtime.getURL("/options.html") },
+    () => undefined,
+  );
+  return answer;
 }
 
 /** A stand-in app that can be away, and can answer otherwise, from now on. */
@@ -321,6 +334,24 @@ describe("Where the app is not there", () => {
 
     expect(media.sent()).toEqual(["patreon.com"]);
     expect(Object.keys(await settings.toSend.getValue())).toEqual(["onlyfans.com"]);
+  });
+
+  it("sends what waited once the popup or the options page, as it is opened, finds it", async () => {
+    const media = app();
+    signedIn();
+    await turnedOn();
+    media.goAway();
+    changes(cookie("session_id", ".patreon.com"));
+    await pass(REST);
+
+    expect(await asked("status")).toMatchObject({ kind: "problem" });
+    await quiet();
+    expect(media.sent()).toEqual([]);
+
+    media.comeBack();
+    expect(await asked("status")).toMatchObject({ kind: "done" });
+    await quiet();
+    expect(media.sent()).toEqual(["patreon.com"]);
   });
 
   it("lets a site that has changed again meanwhile rest first", async () => {
@@ -611,7 +642,7 @@ describe("The switch", () => {
     signedIn();
     await start();
     await settings.sendOnChange.setValue(true);
-    await followSwitch();
+    await asked("followSwitch");
 
     changes(cookie("session_id", ".patreon.com"));
     await quiet();
