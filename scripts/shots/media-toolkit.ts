@@ -1,7 +1,8 @@
 // Media Toolkit's states, in the popup and on the options page: not
 // connected, connected with the made-up sites, a sending under way and what
 // came of one (a site of each kind of outcome, `media-world.ts`), the kept
-// answers, a check under way, and a sending that did not finish.
+// answers, a check under way, a sending that did not finish, and the sending
+// by itself, with sites that wait for it.
 import { By } from "selenium-webdriver";
 import { button, connect } from "../../tests/e2e/pages.ts";
 import { MADE_UP_SITES, signInAddress, TOKEN } from "./media-world.ts";
@@ -118,6 +119,45 @@ async function keepUnfinished(scene: Scene): Promise<void> {
   await scene.keep({
     "mediaToolkit.begun": { at, sites: ["clips.example", "fans.example"] },
     "mediaToolkit.lastSent": null,
+  });
+}
+
+/**
+ * Sending by itself is on, and four sites wait, each for something else: the
+ * minute's rest, the app that was not there, a tab of the site to read a
+ * value from, and the app that refused. Kept as the background script keeps
+ * it, which goes by the switch only once it is told, and so sends none.
+ */
+async function keepWaiting(scene: Scene): Promise<void> {
+  const now = Date.now();
+  const waits = (site: string, why: object) => ({
+    since: now - 12 * 60_000,
+    changes: null,
+    held: { at: now - 11 * 60_000, why: { site, ...why } },
+  });
+  await scene.keep({
+    "mediaToolkit.sendOnChange": true,
+    "mediaToolkit.toSend": {
+      "clips.example": {
+        since: now,
+        changes: { first: now, last: now },
+        held: null,
+      },
+      "fans.example": waits("fans.example", {
+        kind: "problem",
+        problem: { kind: "unreachable" },
+      }),
+      "radio.example": waits("radio.example", {
+        kind: "noPage",
+        missing: ["listenerKey"],
+        read: false,
+        container: null,
+      }),
+      "forum.example": waits("forum.example", {
+        kind: "refused",
+        detail: "forum.example is paused in the app.",
+      }),
+    },
   });
 }
 
@@ -249,6 +289,47 @@ export const MEDIA_TOOLKIT_STATES: State[] = [
       await openOptions(scene);
       await listed(scene);
       await unfinishedSaid(scene);
+    },
+  },
+  {
+    tool,
+    name: "sent-by-itself",
+    page: "popup",
+    reach: async (scene) => {
+      await openPopup(scene);
+      await keepConnection(scene);
+      await scene.keep({
+        "mediaToolkit.lastSent": {
+          at: Date.now(),
+          byItself: true,
+          results: ["clips.example", "fans.example"].map((site) => ({
+            site,
+            kind: "sent",
+            cookies: 2,
+            missing: [],
+            page: "unasked",
+            saved: Date.now() / 1000,
+            container: null,
+            check: null,
+          })),
+        },
+      });
+      await openPopup(scene);
+    },
+  },
+  {
+    tool,
+    name: "waiting",
+    page: "options",
+    reach: async (scene) => {
+      await sentAndReopened(scene);
+      await keepWaiting(scene);
+      await openOptions(scene);
+      await listed(scene);
+      await scene.waitFor(
+        By.xpath("//*[starts-with(normalize-space(), 'Its session changed')]"),
+        "The sites that wait",
+      );
     },
   },
 ];
