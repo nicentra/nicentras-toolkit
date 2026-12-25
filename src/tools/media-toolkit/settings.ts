@@ -19,9 +19,10 @@ export const token = storage.defineItem<string>("local:mediaToolkit.token", {
 
 /**
  * The last sending that is through: when, and what came of it for each site,
- * without its session.
+ * without its session. One by itself (`byItself`, #4) is kept where the app
+ * took a session, with the sites it took one of.
  */
-export type LastSent = { at: number; results: SiteResult[] };
+export type LastSent = { at: number; results: SiteResult[]; byItself?: boolean };
 
 export const lastSent = storage.defineItem<LastSent | null>(
   "local:mediaToolkit.lastSent",
@@ -91,6 +92,57 @@ export type Begun = { at: number; sites: string[] };
 
 export const begun = storage.defineItem<Begun | null>("local:mediaToolkit.begun", {
   fallback: null,
+});
+
+/**
+ * Whether the sites "Send sessions" sends are sent again by themselves when
+ * their session changes (`auto-send.ts`, #4). Off unless it is turned on.
+ */
+export const sendOnChange = storage.defineItem<boolean>(
+  "local:mediaToolkit.sendOnChange",
+  { fallback: false },
+);
+
+/**
+ * The names of the sites the app wants, as it listed them last, so that a
+ * cookie's change is told from any other's without asking the app. Null until
+ * it has listed them; kept only while `sendOnChange` is on.
+ */
+export const wantedSites = storage.defineItem<string[] | null>(
+  "local:mediaToolkit.wantedSites",
+  { fallback: null },
+);
+
+/**
+ * A site whose session changed, and whose new one the app has not taken yet
+ * (`to-send.ts`). Times, in ms, and what stood in the way: nothing of a
+ * cookie.
+ */
+export type ToSend = {
+  /** When the first change came that the app has no session after. */
+  since: number;
+  /** The first and the last change since it was last tried; null where none came since. */
+  changes: { first: number; last: number } | null;
+  /** The last try, where one came to nothing: when, and why. */
+  held: { at: number; why: NotSent } | null;
+};
+
+/** What came of sending a site whose session the app did not take. */
+export type NotSent = Exclude<SiteResult, { kind: "sent" }>;
+
+/** The sites that wait to be sent by themselves, by site. */
+export const toSend = storage.defineItem<Record<string, ToSend>>(
+  "local:mediaToolkit.toSend",
+  { fallback: {} },
+);
+
+/**
+ * Whether the sites that wait were taken up since Firefox, or the extension
+ * in it, started. `storage.session` lasts as long as Firefox's alarms do: over
+ * each stop of the background script, and not over a restart.
+ */
+export const takenUp = storage.defineItem<boolean>("session:mediaToolkit.takenUp", {
+  fallback: false,
 });
 
 /** The address and the token, or none where no token was given yet. */

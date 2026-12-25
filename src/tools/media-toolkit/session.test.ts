@@ -140,6 +140,7 @@ describe("reading a site's session", () => {
       storage: {},
       page: "unasked",
       store: { id: "firefox-default", container: null },
+      readAt: expect.any(Number),
     });
     // The app wants nothing of the page: no tab is opened for it.
     expect(tabs.create).not.toHaveBeenCalled();

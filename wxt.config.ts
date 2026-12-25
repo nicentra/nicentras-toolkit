@@ -45,7 +45,20 @@ export default defineConfig({
     // strip (`tabHide`, `src/background/hidden-tab.ts`). Firefox names it at
     // install, "Hide and show browser tabs", and asks the owner for it at the
     // update that brings it.
-    permissions: ["storage", "cookies", "scripting", "contextualIdentities", "tabHide"],
+    //
+    // Media Toolkit: a site whose session changed is sent by itself, where the
+    // owner turned that on, a while after the change, and tried again where the
+    // app was not there: an alarm starts the background script for it
+    // (`alarms`, `media-toolkit/to-send.ts`). Firefox asks the owner nothing for
+    // it, neither at install nor at the update that brings it.
+    permissions: [
+      "storage",
+      "cookies",
+      "scripting",
+      "contextualIdentities",
+      "tabHide",
+      "alarms",
+    ],
     host_permissions: [
       // Media Toolkit: the app on this machine, called over http:// here and
       // nowhere else (`address.ts`). With these, the browser hands its answers
@@ -93,8 +106,9 @@ export default defineConfig({
         // add-on or the local browser", and names no exception for the site
         // the owner is on.
         // - Media Toolkit sends a site's session (its cookies, the browser's
-        //   user agent, values of the page's storage) to the app. The app is
-        //   the owner's, on this machine or at the https:// address they gave,
+        //   user agent, values of the page's storage) to the app, on a click,
+        //   and by itself when it changes where the owner turned that on. The
+        //   app is the owner's, on this machine or at the https:// address they gave,
         //   but a session is authentication information.
         //   So are Transmission's user name and password, which EH nHanced
         //   sends to the owner's Transmission with each request to it.

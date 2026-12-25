@@ -6,8 +6,15 @@
 // into an error.
 import { type Browser, browser } from "wxt/browser";
 import { closeHidden, openHidden, type OwnTab } from "@/background/hidden-tab";
+import { sendOnChange } from "./settings";
 import { isOfSite, originsFor } from "./sites";
-import { knownStores, type Store, type Stores, storeToRead } from "./stores";
+import {
+  DEFAULT_STORE,
+  knownStores,
+  type Store,
+  type Stores,
+  storeToRead,
+} from "./stores";
 
 type Cookie = Browser.cookies.Cookie;
 
@@ -42,6 +49,13 @@ export const PAGE_TIME = 15_000;
 export const SETTLE_TIME = 1_000;
 /** How often the extension's own tab is looked at and read while it loads, in ms. */
 const LOOK_EVERY = 250;
+/**
+ * How long the cookies of a page the extension opened are waited for once its
+ * tab is closed, in ms, where a change of a site is sent by itself: a page may
+ * send word as it is closed, and the answer sets a cookie (measured with a
+ * beacon answered after 300).
+ */
+export const LAST_COOKIES_TIME = 1_000;
 
 /**
  * How the site's page was read for the values the app wants:
@@ -50,9 +64,16 @@ const LOOK_EVERY = 250;
  * - `failed`: no page could be read: the tab the extension opened did not
  *   open, or ended on a page that runs no script (an error page);
  * - `elsewhere`: that tab ended on another site;
- * - `slow`: it did not load in time (`PAGE_TIME`).
+ * - `slow`: it did not load in time (`PAGE_TIME`);
+ * - `unopened`: no open tab of it could be read, and none was to be opened.
  */
-export type PageRead = "unasked" | "read" | "failed" | "elsewhere" | "slow";
+export type PageRead =
+  | "unasked"
+  | "read"
+  | "failed"
+  | "elsewhere"
+  | "slow"
+  | "unopened";
 
 /** A cookie as the app takes it (the contract's `cookies`). */
 export type SentCookie = {
@@ -75,6 +96,8 @@ export type Session = {
   page: PageRead;
   /** The store the cookies were read from; none where no store has any. */
   store: Store | null;
+  /** When the reading of the cookies began, in ms: a change since may not be in them. */
+  readAt: number;
 };
 
 /**
@@ -85,12 +108,18 @@ export type Session = {
  * it was set while the site was embedded in another.
  */
 export function sessionCookies(cookies: readonly Cookie[], site: string): Cookie[] {
-  return cookies.filter(
-    (cookie) => isOfSite(cookie.domain, site) && firstParty(cookie),
-  );
+  return cookies.filter((cookie) => isOfSession(cookie, site));
 }
 
-function firstParty(cookie: Cookie): boolean {
+/** What tells whether a cookie is of a site's session: neither its name nor its value. */
+export type CookiePlace = Pick<Cookie, "domain" | "partitionKey">;
+
+/** Whether a cookie there is of the site's session (`sessionCookies`). */
+export function isOfSession(cookie: CookiePlace, site: string): boolean {
+  return isOfSite(cookie.domain, site) && firstParty(cookie);
+}
+
+function firstParty(cookie: CookiePlace): boolean {
   const partition = cookie.partitionKey;
   if (!partition?.topLevelSite) return true;
   if (partition.hasCrossSiteAncestor) return false;
@@ -130,44 +159,76 @@ export async function storesOf(site: string, chosen?: string): Promise<Stores> {
 }
 
 /**
+ * Whether a change in the store `storeId` is one of the session the site is
+ * read with: whether it is read from there, or was until the change took the
+ * site's last cookie from there.
+ */
+export async function isReadFrom(
+  site: string,
+  storeId: string,
+  chosen?: string,
+): Promise<boolean> {
+  // Told without reading a cookie: the store chosen, or the default one where
+  // none is.
+  if (storeId === (chosen ?? DEFAULT_STORE)) return true;
+  const { known, cookies } = await cookiesByStore(site, chosen);
+  const having = known.filter(({ id }) => cookies.has(id) || id === storeId);
+  return storeToRead(having, chosen, known).read?.id === storeId;
+}
+
+/**
  * Read the site's session: its cookies of the store it is read from (`storesOf`),
  * the partitioned ones among them, and the values of `storage` from the site's
- * page in that same store (`readPage`). A site without cookies in any store is
+ * page in that same store (`readPage`), for which a tab of the extension's own
+ * is opened where `ownTab` lets it. A site without cookies in any store is
  * not signed in to, and its page is not read.
  */
 export async function readSession(
   site: string,
   storage: readonly string[],
   chosen?: string,
+  { ownTab = true }: { ownTab?: boolean } = {},
 ): Promise<Session> {
+  const readAt = Date.now();
   const { stores, cookies: found } = await cookiesByStore(site, chosen);
   const { read: store } = stores;
   const cookies = store ? (found.get(store.id) ?? []).map(sentCookie) : [];
   if (!store || !cookies.length || !storage.length)
-    return { cookies, storage: {}, page: "unasked", store };
-  return { cookies, ...(await readPage(site, storage, store.id)), store };
+    return { cookies, storage: {}, page: "unasked", store, readAt };
+  const { opened, ...page } = await readPage(site, storage, store.id, ownTab);
+  if (!opened) return { cookies, ...page, store, readAt };
+  // The page the extension opened may have set cookies of its own, which are
+  // no change to send again (`inOwnTab`): what is sent is what there is now.
+  const again = Date.now();
+  const now = (await cookiesIn(site, store.id)).map(sentCookie);
+  return { cookies: now, ...page, store, readAt: again };
 }
 
 /** The session cookies of the site in each store, and which store is read. */
 async function cookiesByStore(
   site: string,
   chosen: string | undefined,
-): Promise<{ stores: Stores; cookies: Map<string, Cookie[]> }> {
+): Promise<{ stores: Stores; known: Store[]; cookies: Map<string, Cookie[]> }> {
   const known = await knownStores();
   const cookies = new Map<string, Cookie[]>();
   for (const store of known) {
-    const details: FirefoxGetAllDetails = {
-      domain: site,
-      storeId: store.id,
-      firstPartyDomain: null,
-      // An empty key gives the partitioned cookies along with the others.
-      partitionKey: {},
-    };
-    const own = sessionCookies(await browser.cookies.getAll(details), site);
+    const own = await cookiesIn(site, store.id);
     if (own.length) cookies.set(store.id, own);
   }
   const having = known.filter((store) => cookies.has(store.id));
-  return { stores: { having, ...storeToRead(having, chosen, known) }, cookies };
+  return { stores: { having, ...storeToRead(having, chosen, known) }, known, cookies };
+}
+
+/** The session cookies of the site in one store. */
+async function cookiesIn(site: string, storeId: string): Promise<Cookie[]> {
+  const details: FirefoxGetAllDetails = {
+    domain: site,
+    storeId,
+    firstPartyDomain: null,
+    // An empty key gives the partitioned cookies along with the others.
+    partitionKey: {},
+  };
+  return sessionCookies(await browser.cookies.getAll(details), site);
 }
 
 /**
@@ -175,15 +236,17 @@ async function cookiesByStore(
  * `storeId`. First from its open tabs there that are loaded, the site's own
  * host first: a host below it keeps a storage of its own. A tab that is not
  * loaded (Firefox's restored and unloaded tabs) is passed over, and never
- * woken. Where values are still missing, from a tab the extension opens for
- * it, hidden and in that same store, and closes again (`readOwnTab`). A tab of another store is never read: it would be another
- * account's page.
+ * woken. Where values are still missing and `ownTab` lets it, from a tab the
+ * extension opens for it, hidden and in that same store, and closes again
+ * (`readOwnTab`): `opened` says that it did. A tab of another store is never
+ * read: it would be another account's page.
  */
 async function readPage(
   site: string,
   names: readonly string[],
   storeId: string,
-): Promise<{ storage: Record<string, string>; page: PageRead }> {
+  ownTab: boolean,
+): Promise<{ storage: Record<string, string>; page: PageRead; opened: boolean }> {
   const query: FirefoxTabsQuery = { url: originsFor(site), cookieStoreId: storeId };
   const tabs = (await browser.tabs.query(query))
     .filter((tab: FirefoxTab) => tab.cookieStoreId === storeId)
@@ -212,14 +275,31 @@ async function readPage(
       Object.assign(storage, found);
     } else if (tab.url) unread.push(tab.url);
   }
-  if (!stillWanted(names, storage).length) return { storage, page: "read" };
+  if (!stillWanted(names, storage).length)
+    return { storage, page: "read", opened: false };
+  if (!ownTab) return { storage, page: read ? "read" : "unopened", opened: false };
 
   // The site's own address as one of its tabs has it (its scheme and port),
   // one that gave nothing first; else the site's front page.
   const at = [...unread, ...tabs.map((tab) => tab.url)].find(Boolean);
   const address = at ? `${new URL(at).origin}/` : `https://${site}/`;
   const own = await readOwnTab(site, address, storeId, names, storage);
-  return { storage, page: read ? "read" : own };
+  return { storage, page: read ? "read" : own, opened: true };
+}
+
+/** The sites whose page is open in a tab of the extension's own, each with its store. */
+const ownTabs = new Set<{ site: string; storeId: string }>();
+
+/**
+ * Whether the extension has the page of a site that a cookie of `domain` is
+ * of open in a tab of its own, in the store `storeId`, or has just closed it:
+ * a change of it then is the extension's doing, and is read after that
+ * (`readSession`).
+ */
+export function inOwnTab(domain: string, storeId: string): boolean {
+  return [...ownTabs].some(
+    (own) => own.storeId === storeId && isOfSite(domain, own.site),
+  );
 }
 
 /**
@@ -237,7 +317,9 @@ async function readOwnTab(
   storeId: string,
   names: readonly string[],
   storage: Record<string, string>,
-): Promise<Exclude<PageRead, "unasked">> {
+): Promise<Exclude<PageRead, "unasked" | "unopened">> {
+  const open = { site, storeId };
+  ownTabs.add(open);
   let late = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   /** Comes once the time is up, in place of a script that is still running. */
@@ -288,6 +370,8 @@ async function readOwnTab(
     clearTimeout(timer);
     // Only the tab the extension made, and only while it is the extension's.
     if (own) await closeHidden(own);
+    if (own && (await sendOnChange.getValue())) await pause(LAST_COOKIES_TIME);
+    ownTabs.delete(open);
   }
 }
 

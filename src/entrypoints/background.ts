@@ -1,12 +1,16 @@
 // The background script: each tool's background part, listening for what its
-// pages ask. A new tool adds its own line here.
+// pages ask, and for what else the tool goes by. A new tool adds its own line
+// here. All of it is listened for before anything is awaited: Firefox starts
+// the script only for a listener that was added so.
 import { defineBackground } from "#imports";
 import { listen as listenDanbooruNhanced } from "../tools/danbooru-nhanced/messages";
 import { listen as listenEhNhanced } from "../tools/eh-nhanced/messages";
+import { listen as listenForSessionChanges } from "../tools/media-toolkit/auto-send";
 import { listen as listenMediaToolkit } from "../tools/media-toolkit/messages";
 
 export default defineBackground(() => {
   listenMediaToolkit();
+  listenForSessionChanges();
   listenDanbooruNhanced();
   listenEhNhanced();
 });
