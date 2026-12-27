@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.2.0](https://github.com/nicentra/nicentras-toolkit/compare/v1.1.1...v1.2.0) (2026-12-25)
+
+
+### Features
+
+* **media-toolkit:** send a session by itself when it changes ([#91](https://github.com/nicentra/nicentras-toolkit/issues/91)) ([8421c0f](https://github.com/nicentra/nicentras-toolkit/commit/8421c0fd92f340920e8e0a2975033dc9a3a1a37e)), refs [#4](https://github.com/nicentra/nicentras-toolkit/issues/4)
+
+
+### Bug Fixes
+
+* **danbooru-nhanced:** keep "Save current…" on one line ([#89](https://github.com/nicentra/nicentras-toolkit/issues/89)) ([0ad4fc0](https://github.com/nicentra/nicentras-toolkit/commit/0ad4fc0ce3b5eec398d68104d9d386c6467788a2)), refs [#67](https://github.com/nicentra/nicentras-toolkit/issues/67)
+
 ## [1.1.1](https://github.com/nicentra/nicentras-toolkit/compare/v1.1.0...v1.1.1) (2026-12-25)
 
 
