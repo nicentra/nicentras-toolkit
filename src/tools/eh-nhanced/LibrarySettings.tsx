@@ -170,7 +170,7 @@ export function LibrarySettings({ say }: { say: Say }) {
     <ToolGroup
       id="lanraragi"
       title="LANraragi"
-      blurb="Marks the galleries you have in your LANraragi, and those you have an earlier version of. To tell versions apart, the numbers and tokens of your library's galleries are sent to E-Hentai's API, without your account."
+      blurb="Marks the galleries you have in your LANraragi, and those you have an earlier version of. To tell versions apart, the numbers and tokens of your library's galleries, and of those a page lists, are sent to E-Hentai's API, without your account."
       saying={!asking && standing?.tone === "danger"}
     >
       {kept.url && reach.granted === false && (
