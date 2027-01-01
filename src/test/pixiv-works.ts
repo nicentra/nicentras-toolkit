@@ -109,7 +109,8 @@ export const PIXIV_FEED: readonly (readonly PixivWork[])[] = [
   ],
 ];
 
-const imagesOf = (work: PixivWork) => work.images ?? [[1600, 1200] as const];
+/** The size of each of a work's images. */
+export const imagesOf = (work: PixivWork) => work.images ?? [[1600, 1200] as const];
 
 /** pixiv's picture server. */
 const FILES = "https://i.pximg.net";

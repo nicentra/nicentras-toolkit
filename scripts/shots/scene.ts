@@ -21,7 +21,13 @@ import {
 import { type EHentaiStandIn, standInEHentai } from "../../tests/e2e/e-hentai.ts";
 import { startFirefox, type Toolkit } from "../../tests/e2e/firefox.ts";
 import { inExtension } from "../../tests/e2e/pages.ts";
-import { PIXIV, type PixivServer, standInPixivServer } from "../../tests/e2e/pixiv.ts";
+import {
+  PIXIV,
+  PIXIV_FILES,
+  type PixivServer,
+  standInPixivFiles,
+  standInPixivServer,
+} from "../../tests/e2e/pixiv.ts";
 import {
   type AppStandIn,
   standInTransmission,
@@ -97,6 +103,7 @@ export async function openScene(): Promise<Scene & { close(): Promise<void> }> {
         ...ehentai.sites,
         [X]: x.answer,
         [PIXIV]: pixiv.listener,
+        [PIXIV_FILES]: standInPixivFiles().answer,
         ...madeUpSites(),
       },
       preferences: {
