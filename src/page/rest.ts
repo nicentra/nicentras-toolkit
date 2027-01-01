@@ -37,7 +37,7 @@ export function onRest<T extends Element>({
   /** Told as that ends before it has rested for as long: the pointer left it, or the rest was let go of. */
   leaves?: (on: T) => void;
   rested: (on: T) => void;
-  /** Takes the listeners away once it is aborted: a test's. */
+  /** Takes the listeners away once it is aborted, and lets go of a rest that is under way: a test's. */
   signal?: AbortSignal;
 }): Resting {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -91,6 +91,8 @@ export function onRest<T extends Element>({
     },
     { signal },
   );
+
+  signal?.addEventListener("abort", cancel);
 
   return {
     cancel,

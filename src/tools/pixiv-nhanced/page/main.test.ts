@@ -14,8 +14,12 @@ it("draws by the settings kept, and follows a change made on the options page", 
   await settings.setSome({ follow: false });
   stops.push(showPixiv(standInPixiv()));
 
-  const button = await start();
-  stops.push(() => button.stop());
+  const stop = new AbortController();
+  const button = await start({ signal: stop.signal });
+  stops.push(
+    () => stop.abort(),
+    () => button.stop(),
+  );
 
   expect(document.documentElement).toHaveClass("pnx-ui");
   expect(
