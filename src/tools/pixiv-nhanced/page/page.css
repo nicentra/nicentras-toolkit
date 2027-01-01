@@ -119,6 +119,68 @@ html.pnx-ui {
     bottom: 72px;
   }
 
+  /* ---- Where the owner left off in the feed (#108) ---------------------- */
+  [data-pnx-old] {
+    position: relative;
+  }
+  [data-pnx-old] > * {
+    opacity: 0.55;
+    transition: opacity 0.2s;
+  }
+  [data-pnx-old]:is(:hover, :focus-within) > * {
+    opacity: 1;
+  }
+  /*
+   * The mark of the first old work, in the 24 pixels that pixiv leaves
+   * between two works and between two rows: a line before it, and the words
+   * over it, from the line on. They may go on over the next work, where the
+   * same room is, but in a row's last, where they end with it.
+   */
+  [data-pnx-mark]::before {
+    content: "";
+    position: absolute;
+    inset: -2px auto 0 -13px;
+    width: 2px;
+    border-radius: 1px;
+    background: #0096fa;
+  }
+  [data-pnx-mark]::after {
+    content: attr(data-pnx-mark);
+    position: absolute;
+    bottom: calc(100% + 3px);
+    left: -13px;
+    /* pixiv's blue, as dark on its light page as it is light on its dark one. */
+    color: color-mix(in srgb, #0096fa 70%, var(--charcoal-text1, #1f1f1f));
+    font-size: 12px;
+    font-weight: bold;
+    line-height: 18px;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+  [data-pnx-mark-end]::after {
+    right: 0;
+    left: auto;
+  }
+  .pnx-new {
+    flex: none;
+    align-self: center;
+    width: fit-content;
+    margin-left: 12px;
+    padding: 2px 12px;
+    border-radius: 999px;
+    /* pixiv's blue, as much darker as white words on it need (4.5:1). */
+    background: #0078c8;
+    color: #fff;
+    font-size: 13px;
+    font-weight: bold;
+    line-height: 20px;
+    white-space: nowrap;
+  }
+  .pnx-new.pnx-none {
+    background: var(--charcoal-surface3, rgb(0 0 0 / 0.04));
+    color: var(--charcoal-text2, #474747);
+  }
+
   /* ---- The preview ------------------------------------------------------ */
   &:has(.pnx-lb.pnx-open) {
     overflow: hidden;
@@ -614,6 +676,7 @@ html.pnx-ui {
   }
 
   @media (prefers-reduced-motion: reduce) {
+    [data-pnx-old] > *,
     .pnx-share-button,
     .pnx-toast,
     .pnx-lb-placeholder,

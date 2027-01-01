@@ -39,6 +39,8 @@ export function startPreview({
   times,
   turnTimes,
   glance,
+  onWork,
+  onClosed,
   signal,
 }: {
   /** The settings as they are now, which the caller keeps current. */
@@ -51,6 +53,9 @@ export function startPreview({
   times?: Times;
   turnTimes?: TurnTimes;
   glance?: number;
+  /** Told of each work it shows (`createLightbox`), and as it closed. */
+  onWork?: (id: string, from: string | null) => void;
+  onClosed?: () => void;
   /** Takes the preview's listeners on the page away once it is aborted: a test's. */
   signal?: AbortSignal;
 }): Preview {
@@ -61,7 +66,11 @@ export function startPreview({
     ahead,
     kept,
     share: createShareButton({ kept, store, copy, follow }),
-    onClosed: () => resting.suppressUnderPointer(),
+    onClosed: () => {
+      resting.suppressUnderPointer();
+      onClosed?.();
+    },
+    onWork,
     copy,
     openSettings,
     navigate,

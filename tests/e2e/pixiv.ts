@@ -121,6 +121,8 @@ export async function signInToPixiv({
 }
 
 export type PixivFileServer = {
+  /** The works whose files it has, which a test may add to. */
+  works: PixivWork[];
   /** What answers the host, for the proxy. */
   answer: RequestListener;
   /** Every file asked for, by its path. */
@@ -190,7 +192,7 @@ export function standInPixivFiles(
       return;
     }
     if (server.unanswered(pathname)) return;
-    const file = made.get(pathname) ?? fileAt(pathname, works);
+    const file = made.get(pathname) ?? fileAt(pathname, server.works);
     if (!file) {
       response.writeHead(404, { "Content-Type": "text/html" });
       response.end("404 Not Found");
@@ -205,6 +207,12 @@ export function standInPixivFiles(
     });
     response.end(file.body);
   };
-  const server: PixivFileServer = { answer, asked, refused, unanswered: () => false };
+  const server: PixivFileServer = {
+    works: [...works],
+    answer,
+    asked,
+    refused,
+    unanswered: () => false,
+  };
   return server;
 }

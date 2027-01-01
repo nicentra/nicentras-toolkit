@@ -43,6 +43,8 @@ const RULES = {
     value === "original" ? "original" : "auto",
   /** The preview shows a tag's English beside it, where pixiv has one. */
   tagTranslations: notOff,
+  /** The feed of followed artists shows where the owner left off, and remembers what they saw there. */
+  leftOff: notOff,
 } satisfies Record<string, (value?: unknown) => unknown>;
 
 export type Settings = { [K in keyof typeof RULES]: ReturnType<(typeof RULES)[K]> };
