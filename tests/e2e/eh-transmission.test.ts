@@ -1,7 +1,8 @@
 // A gallery's torrent sent to Transmission (#48): from its button on the
 // stand-in torrents page, downloaded from the stand-in tracker with the
 // browser's cookies, added to a stand-in Transmission and renamed to the
-// gallery's title; the options page's test of the connection; and a sending
+// gallery's title; the options page's test of the connection, also of a
+// Transmission on another machine, over plain HTTP; and a sending
 // that Transmission answers late, which Firefox would cut off where the
 // background script were not kept awake (#7). And the same sending from the
 // search's list and from the pop-up of a gallery's torrents (#104). The background script's idle
@@ -35,6 +36,8 @@ const LATE = 8_000;
 const USERNAME = "the owner";
 const PASSWORD = "a made up password";
 const FOLDER = "/downloads/galleries";
+/** Where the older one is as well: over plain HTTP, and not on this machine. */
+const AT_HOME = "http://nas.example:9091";
 const TORRENTS_PAGE = `https://${EHENTAI}/gallerytorrents.php?gid=${GALLERY.gid}&t=${GALLERY.token}`;
 
 let toolkit: Toolkit;
@@ -58,7 +61,7 @@ beforeAll(async () => {
   another = await standInTransmission();
   slow = await standInTransmission({ addAfter: LATE });
   toolkit = await startFirefox({
-    sites: ehentai.sites,
+    sites: { ...ehentai.sites, [AT_HOME]: older.answer },
     preferences: { "extensions.background.idle.timeout": IDLE },
   });
   // The owner is signed in to the tracker and to ExHentai, outside containers.
@@ -189,22 +192,29 @@ it("sends a gallery's torrent from its button to Transmission, into the folder s
   });
 });
 
-it("says the version and the protocol of Transmission on the options page's test of the connection", async () => {
-  const { driver } = toolkit;
-  await setTransmission(driver, { address: older.rpc });
+it.each([
+  ["on this machine", () => older.rpc],
+  // Firefox's own policy for an extension makes https:// of such an address.
+  ["at an http:// address of another machine", () => `${AT_HOME}/transmission/rpc`],
+])(
+  "says the version and the protocol of a Transmission %s on the options page's test of the connection",
+  async (_, address) => {
+    const { driver } = toolkit;
+    await setTransmission(driver, { address: address() });
 
-  await button(driver, "Test connection").click();
+    await button(driver, "Test connection").click();
 
-  const said = await driver.wait(
-    until.elementLocated(
-      By.xpath("//span[starts-with(normalize-space(), 'Connected to Transmission')]"),
-    ),
-    10_000,
-  );
-  expect(await said.getText()).toBe(
-    "Connected to Transmission 4.0.6 (stand-in) (legacy RPC).",
-  );
-});
+    const said = await driver.wait(
+      until.elementLocated(
+        By.xpath("//span[starts-with(normalize-space(), 'Connected to Transmission')]"),
+      ),
+      10_000,
+    );
+    expect(await said.getText()).toBe(
+      "Connected to Transmission 4.0.6 (stand-in) (legacy RPC).",
+    );
+  },
+);
 
 /** Have the extension send to `server` from now on. */
 async function sendTo(driver: WebDriver, server: TransmissionServer) {

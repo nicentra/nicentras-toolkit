@@ -94,6 +94,15 @@ export default defineConfig({
     // leave to reach Transmission and LANraragi at the addresses the owner
     // gives, likewise.
     optional_host_permissions: ["*://*/*"],
+    // EH nHanced: the owner's Transmission and LANraragi can be at an http://
+    // address of another machine at home. Firefox's own policy for an extension
+    // of Manifest V3 is `script-src 'self'; upgrade-insecure-requests`, which
+    // makes https:// of every such address, where nothing answers. This is the
+    // same without that. What may be asked over http:// at all is each tool's
+    // rule: Media Toolkit takes this machine's alone (`address.ts`).
+    content_security_policy: {
+      extension_pages: "script-src 'self'; object-src 'self'",
+    },
     browser_specific_settings: {
       gecko: {
         // Mozilla ties a signed add-on to its id for good.
