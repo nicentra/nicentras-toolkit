@@ -30,6 +30,34 @@ describe("where a post's source is", () => {
   });
 
   it.each([
+    ["the fourth", "https://i.pximg.net/img-original/img/2026/12/22/9001_p3.jpg", 4],
+    [
+      "the eleventh",
+      "https://i.pximg.net/img-original/img/2026/12/22/9001_p10.png",
+      11,
+    ],
+  ])("is %s image of the work where it is the file of that", (_, source, image) => {
+    expect(sourceKind({ source, pixiv_id: 9001 })).toEqual({
+      kind: "pixiv",
+      id: 9001,
+      image,
+    });
+  });
+
+  it.each([
+    ["a file of another work", "https://i.pximg.net/img-original/img/2026/8001_p3.jpg"],
+    [
+      "a file whose work ends the same",
+      "https://i.pximg.net/img-original/19001_p3.jpg",
+    ],
+    ["a file elsewhere", "https://example.org/9001_p3.jpg"],
+    ["a look-alike host", "https://notpximg.net/9001_p3.jpg"],
+    ["a ugoira's file", "https://i.pximg.net/img-original/img/2026/9001_ugoira0.jpg"],
+  ])("is the work alone for %s", (_, source) => {
+    expect(sourceKind({ source, pixiv_id: 9001 })).toEqual({ kind: "pixiv", id: 9001 });
+  });
+
+  it.each([
     ["a picture of X's with no post", "https://pbs.twimg.com/media/made-up.jpg"],
     ["a profile on X", "https://x.com/made_up_artist"],
     ["a look-alike host", "https://x.com.example.org/made_up_artist/status/1"],
@@ -74,6 +102,16 @@ describe("the link a share copies", () => {
         COPIED,
       ),
     ).toBe("https://www.phixiv.net/artworks/9001");
+  });
+
+  it("is the image of the work the post is, at both addresses", () => {
+    const fourth = { kind: "pixiv", id: 9001, image: 4 } as const;
+    expect(shareLink(fourth, HOSTS, COPIED)).toBe(
+      "https://www.pixiv.net/artworks/9001#4",
+    );
+    expect(shareLink(fourth, { ...HOSTS, pixiv: "www.phixiv.net" }, COPIED)).toBe(
+      "https://www.phixiv.net/artworks/9001/4",
+    );
   });
 
   it("is the source as the copy button copies it, elsewhere", () => {

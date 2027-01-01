@@ -124,7 +124,7 @@ export async function sharePost(
     if ("shared" in onPixiv) {
       const { shared } = onPixiv;
       return {
-        words: pixivSharedWords(shared, { onPixiv: true }),
+        words: pixivSharedWords(shared, { onPixiv: true, image: kind.image }),
         shared: "bookmark" in shared && through(shared.bookmark),
         fellShort: pixivFellShort(shared),
       };

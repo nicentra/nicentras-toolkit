@@ -72,9 +72,12 @@ afterEach(() => {
 /**
  * Danbooru's posts page with the tool started in it, the background script
  * listening to it, and the preview open at `id`. `source` gives the stand-in
- * post 2001 a source.
+ * post 2001 a source, and `pixiv` pixiv's id of it.
  */
-async function openAt(id: number, { source }: { source?: string } = {}) {
+async function openAt(
+  id: number,
+  { source, pixiv }: { source?: string; pixiv?: number } = {},
+) {
   const page = id > 2000 ? 2 : 1;
   await settings.setSome({ hoverDelay: 0 });
   history.replaceState(null, "", `/posts?page=${page}&tags=red_scarf`);
@@ -82,6 +85,7 @@ async function openAt(id: number, { source }: { source?: string } = {}) {
   const api = danbooruApi();
   const other = api.posts.get(2001);
   if (other && source !== undefined) other.source = source;
+  if (other && pixiv !== undefined) other.pixiv_id = pixiv;
   const site = stubDanbooru({ api });
   listen();
   const sender = {
@@ -283,6 +287,31 @@ describe("the preview's share button", () => {
       "aria-pressed",
       "true",
     );
+  });
+
+  it("copies the link of the image a post is, and bookmarks the work", async () => {
+    await pixivSettings.setSome({ linkHost: "www.phixiv.net" });
+    await openAt(2001, {
+      source: "https://i.pximg.net/img-original/img/2024/01/01/00/00/00/9001_p3.png",
+      pixiv: 9001,
+    });
+
+    fireEvent.click(button(SHARE_ON_PIXIV));
+
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(
+      "https://www.phixiv.net/artworks/9001/4",
+    );
+    await said(
+      "Copied the link to image 4, bookmarked on pixiv, and followed Made-up Painter.",
+    );
+    expect(shareOnPixiv).toHaveBeenCalledExactlyOnceWith(
+      "9001",
+      false,
+      expect.anything(),
+    );
+    // The source's own copy button copies the source, as before.
+    fireEvent.click(button("Copy source link"));
+    expect(writeText).toHaveBeenLastCalledWith("https://www.pixiv.net/artworks/9001");
   });
 
   it("copies a work on pixiv at Pixiv nHanced's address, as it changes", async () => {
