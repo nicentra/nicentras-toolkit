@@ -156,8 +156,12 @@ html.nexh-ui {
     vertical-align: top;
   }
   /* The same in every row, so that the arrows stay one below the other. */
-  .itg td:is(.gl2c, .gl6m) {
+  .itg td.gl2c {
     padding-right: 32px;
+  }
+  /* In Minimal the site's own padding of this cell is `!important`. */
+  .itg td.gl6m {
+    padding-right: 32px !important;
   }
   /* Under a picture the arrow may be the last before the edge: the box grows. */
   .itg .gl5t .gldown {
@@ -169,7 +173,8 @@ html.nexh-ui {
 
   /*
    * What a row says, over the page and taking no room, so that no row moves.
-   * Its ground is the row's, which the code sets.
+   * Its ground is the row's, which the code sets. In Minimal the site has the
+   * title at 99.
    */
   .itg td.glname,
   .itg :is(.gl3t, .gl1e > div) {
@@ -177,7 +182,7 @@ html.nexh-ui {
   }
   .nexh-row-status {
     position: absolute;
-    z-index: 2;
+    z-index: 100;
     box-sizing: border-box;
     text-align: left;
     font-size: 12px;
@@ -204,7 +209,7 @@ html.nexh-ui {
   }
   /* Whole under the pointer. */
   .nexh-row-status.after-names:hover {
-    z-index: 3;
+    z-index: 101;
     white-space: normal;
   }
   .nexh-row-status.over-picture {

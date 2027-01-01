@@ -242,7 +242,9 @@ function search_presubmit(){var a=document.getElementById("f_search");a.value||a
 /**
  * The list in its views, and a gallery's head: Compact as measured in a
  * picture of the real one (2027-01-01), and the others as they are remembered,
- * as the site's style sheet was not looked at.
+ * but for what of the site's style sheet the tool has to get past: in Minimal,
+ * the arrow's cell with its width and its `!important`, and the title above
+ * what else is in its cell.
  */
 const LIST_STYLE = `
   .itg { box-sizing: border-box; width: 100%; margin: 10px auto; }
@@ -261,7 +263,9 @@ const LIST_STYLE = `
   .glname { text-align: left; }
   .gt, .gtl { display: inline-block; margin: 2px 4px 2px 0; padding: 0 4px; border: 1px solid; border-radius: 5px; font-weight: bold; }
   .gl2c { width: 125px; line-height: 20px; }
-  .gl6m .gldown { margin: 0; }
+  .gl6m { width: 15px; padding: 0 5px !important; }
+  .gl6m .gldown { width: 15px; height: 15px; margin: 0; }
+  .gl3m > a > div { position: relative; z-index: 99; }
   .gltm .glink { max-height: 17px; overflow: hidden; }
   .gltm td { white-space: nowrap; }
   .gltm .gl3m { width: 100%; white-space: normal; }

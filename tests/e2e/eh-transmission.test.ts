@@ -8,7 +8,13 @@
 // time is short here, so that every test also shows it kept awake.
 import { By, Key, until, type WebDriver } from "selenium-webdriver";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { GALLERY, TORRENTS, torrentFile, UPDATED } from "../../src/test/e-hentai.ts";
+import {
+  GALLERY,
+  LIST_VIEWS,
+  TORRENTS,
+  torrentFile,
+  UPDATED,
+} from "../../src/test/e-hentai.ts";
 import {
   type EHentaiStandIn,
   EHENTAI,
@@ -249,6 +255,35 @@ it("sends a gallery's one torrent from the search's list on a click, and no row 
   expect(older.added.at(-1)?.metainfo).toBe(
     Buffer.from(torrentFile(UPDATED.torrents[0].name)).toString("base64"),
   );
+});
+
+it("has the button beside the site's arrow in every view, over nothing of the row", async () => {
+  const { driver } = toolkit;
+  for (const view of LIST_VIEWS) {
+    await driver.get(`https://${EHENTAI}/?inline_set=dm_${view}`);
+    await sendButton(driver, UPDATED.title);
+    const buttons = await driver.executeScript<{ beside: boolean; over: string[] }[]>(
+      `return [...document.querySelectorAll(".itg .nexh-send")].map((button) => {
+         const box = button.getBoundingClientRect();
+         const meets = (other) =>
+           other.left < box.right && box.left < other.right &&
+           other.top < box.bottom && box.top < other.bottom;
+         const words = document.createRange();
+         const said = button.closest("tr, .gl1t").querySelectorAll(".glink, .gt, .gtl, .ir, a[href*='/uploader/']");
+         return {
+           beside: Math.abs(box.left - button.previousElementSibling.getBoundingClientRect().right) < 10,
+           over: [...said].filter((one) => {
+             words.selectNodeContents(one);
+             return [...words.getClientRects(), ...(one.firstChild ? [] : [one.getBoundingClientRect()])].some(meets);
+           }).map((one) => one.className + " " + one.textContent),
+         };
+       });`,
+    );
+    // The view is said with what is wrong in it.
+    expect({ view, drawn: buttons.length > 1 }).toEqual({ view, drawn: true });
+    for (const found of buttons)
+      expect({ view, ...found }).toEqual({ view, beside: true, over: [] });
+  }
 });
 
 it("asks in a pop-up which of a gallery's torrents to send, and gives the focus back to the list", async () => {
