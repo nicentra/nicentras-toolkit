@@ -120,7 +120,8 @@ it("opens the tool's page of the options page from the gear, in one tab, which i
 
   const tabs = (await driver.getAllWindowHandles()).length;
 
-  await driver.findElement(By.id("dbx-settings-button")).click();
+  // Drawn after the bar, once the page has read what the other tools keep.
+  await driver.wait(until.elementLocated(By.id("dbx-settings-button")), 10_000).click();
   await driver.wait(
     async () => (await driver.getAllWindowHandles()).length === tabs + 1,
     10_000,
