@@ -65,7 +65,7 @@ describe("a note's HTML", () => {
         '<style>*{display:none}</style><div style="position:fixed;inset:0">Hi</div>',
       ),
     ).toBe("Hi");
-    expect(html('<iframe src="https://painter.example"></iframe>')).toBeNull();
+    expect(html("<noscript>Hi</noscript>")).toBeNull();
     expect(html('<a href="https://painter.example"><img src="x"></a>')).toBeNull();
     expect(html('<b title="</b><script>x</script>">Hi</b>')).toBe("<b>Hi</b>");
   });
