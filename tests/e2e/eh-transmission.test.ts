@@ -9,6 +9,7 @@
 import { By, Key, until, type WebDriver } from "selenium-webdriver";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import {
+  addressOf,
   GALLERY,
   LIST_VIEWS,
   TORRENTS,
@@ -18,7 +19,9 @@ import {
 import {
   type EHentaiStandIn,
   EHENTAI,
+  EXHENTAI,
   standInEHentai,
+  TRACKER,
   TRACKER_COOKIE,
 } from "./e-hentai.ts";
 import { type BackgroundChange, startFirefox, type Toolkit } from "./firefox.ts";
@@ -39,6 +42,8 @@ let ehentai: EHentaiStandIn;
 let transmission: TransmissionServer;
 /** A Transmission 4.0, which speaks the old protocol. */
 let older: TransmissionServer;
+/** A Transmission for what is sent from ExHentai, which has none of E-Hentai's. */
+let another: TransmissionServer;
 /** A Transmission that takes its time to add a torrent. */
 let slow: TransmissionServer;
 
@@ -49,28 +54,33 @@ beforeAll(async () => {
     rpcVersion: "5.4.0",
     version: "4.0.6 (stand-in)",
   });
+  another = await standInTransmission();
   slow = await standInTransmission({ addAfter: LATE });
   toolkit = await startFirefox({
     sites: ehentai.sites,
     preferences: { "extensions.background.idle.timeout": IDLE },
   });
-  // The owner is signed in to the tracker, outside containers.
+  // The owner is signed in to the tracker and to ExHentai, outside containers.
   const { driver } = toolkit;
   await driver.get(toolkit.page("options.html"));
-  await inExtension(
-    driver,
-    `await browser.cookies.set({
-       url: "https://ehtracker.org/", name: args[0], value: args[1],
-       secure: true, storeId: "firefox-default",
-     });`,
-    TRACKER_COOKIE.name,
-    TRACKER_COOKIE.value,
-  );
+  for (const host of [TRACKER, EXHENTAI])
+    await inExtension(
+      driver,
+      `await browser.cookies.set({
+         url: "https://" + args[2] + "/", name: args[0], value: args[1],
+         secure: true, storeId: "firefox-default",
+       });`,
+      TRACKER_COOKIE.name,
+      TRACKER_COOKIE.value,
+      host,
+    );
 });
 
 afterAll(async () => {
   await toolkit?.quit();
-  await Promise.all([transmission, older, slow].map((server) => server?.close()));
+  await Promise.all(
+    [transmission, older, another, slow].map((server) => server?.close()),
+  );
 });
 
 /** The name the torrent is given in Transmission: the Japanese title, the gallery and the extension. */
@@ -154,7 +164,7 @@ it("sends a gallery's torrent from its button to Transmission, into the folder s
     );
   // Downloaded with the browser's cookies of the tracker.
   expect(ehentai.downloads).toEqual([
-    { path: expect.stringMatching(/\.torrent$/), signedIn: true },
+    { host: TRACKER, path: expect.stringMatching(/\.torrent$/), signedIn: true },
   ]);
   const [torrent] = TORRENTS;
   expect(transmission.added).toEqual([
@@ -257,42 +267,95 @@ it("sends a gallery's one torrent from the search's list on a click, and no row 
   );
 });
 
-it("has the button beside the site's arrow in every view, over nothing of the row", async () => {
+it("sends a torrent that ExHentai serves itself, signed in there, from its list", async () => {
   const { driver } = toolkit;
-  await driver.get(toolkit.page("options.html"));
-  // With the mark that a gallery has once it was sent.
-  await inExtension(
-    driver,
-    "await browser.storage.local.set({ [args[0]]: { at: Date.now() } });",
-    `ehNhanced.sent.${UPDATED.gid}`,
+  await sendTo(driver, another);
+  await driver.get(`https://${EXHENTAI}/?inline_set=dm_t`);
+
+  await (await sendButton(driver, UPDATED.title)).click();
+
+  expect(await endIn(driver, ".nexh-row-status")).toBe(
+    `Added as "${UPDATED.title} [GID ${UPDATED.gid} GT ${UPDATED.token}].zip".`,
   );
-  for (const view of LIST_VIEWS) {
-    await driver.get(`https://${EHENTAI}/?inline_set=dm_${view}`);
-    await sendButton(driver, UPDATED.title);
-    await driver.wait(until.elementLocated(By.css(".nexh-mark")), 10_000);
-    const buttons = await driver.executeScript<{ beside: boolean; over: string[] }[]>(
-      `return [...document.querySelectorAll(".itg .nexh-send")].map((button) => {
+  const [torrent] = UPDATED.torrents;
+  expect(ehentai.downloads.at(-1)).toEqual({
+    host: EXHENTAI,
+    path: new URL(addressOf(torrent, EXHENTAI)).pathname,
+    signedIn: true,
+  });
+  expect(another.added.at(-1)?.metainfo).toBe(
+    Buffer.from(torrentFile(torrent.name)).toString("base64"),
+  );
+});
+
+/**
+ * What another script may put into the box of the site's arrow, as the owner's
+ * does with the language's flag (#130): right of the arrow, in a box made as
+ * wide as the two, whose lines are centred.
+ */
+const ADD_FLAGS = `
+  for (const box of document.querySelectorAll(".itg .gldown")) {
+    box.setAttribute("style", "width: 36px; text-align: center; white-space: normal; display: block;");
+    const flag = document.createElement("div");
+    flag.className = "foreign-flag";
+    flag.setAttribute("style", "display: inline-block; width: 16px; height: 11px; margin-left: 5px; background: #c00;");
+    box.firstElementChild.after(flag);
+  }`;
+
+it.each([
+  ["as the site draws the row", "", LIST_VIEWS],
+  // In Minimal there is no room for the two, but in the row's only line.
+  [
+    "with another script's flag right of the arrow",
+    ADD_FLAGS,
+    LIST_VIEWS.filter((view) => !["m", "p"].includes(view)),
+  ],
+] as const)(
+  "has the button by the site's arrow, over nothing of the row, %s",
+  async (_, script, views) => {
+    const { driver } = toolkit;
+    await driver.get(toolkit.page("options.html"));
+    // With the mark that a gallery has once it was sent.
+    await inExtension(
+      driver,
+      "await browser.storage.local.set({ [args[0]]: { at: Date.now() } });",
+      `ehNhanced.sent.${UPDATED.gid}`,
+    );
+    for (const view of views) {
+      await driver.get(`https://${EXHENTAI}/?inline_set=dm_${view}`);
+      await sendButton(driver, UPDATED.title);
+      await driver.wait(until.elementLocated(By.css(".nexh-mark")), 10_000);
+      await driver.executeScript(script);
+      const buttons = await driver.executeScript<
+        { by: boolean; inRow: boolean; over: string[] }[]
+      >(
+        `return [...document.querySelectorAll(".itg .nexh-send")].map((button) => {
          const box = button.getBoundingClientRect();
          const meets = (other) =>
            other.left < box.right && box.left < other.right &&
            other.top < box.bottom && box.top < other.bottom;
          const words = document.createRange();
-         const said = button.closest("tr, .gl1t").querySelectorAll(".glink, .gt, .gtl, .ir, .nexh-mark, a[href*='/uploader/']");
+         const row = button.closest("tr, .gl1t");
+         const around = row.getBoundingClientRect();
+         const arrow = button.closest(".gldown").querySelector("a img").getBoundingClientRect();
+         const said = row.querySelectorAll(".glink, .gt, .gtl, .ir, .cs, .cn, [id^='posted_'], .gldown img, .foreign-flag, .nexh-mark, a[href*='/uploader/']");
          return {
-           beside: Math.abs(box.left - button.previousElementSibling.getBoundingClientRect().right) < 10,
+           by: Math.max(box.left - arrow.right, arrow.left - box.right, box.top - arrow.bottom, arrow.top - box.bottom) < 10,
+           inRow: box.left >= around.left && box.right <= around.right && box.top >= around.top && box.bottom <= around.bottom,
            over: [...said].filter((one) => {
              words.selectNodeContents(one);
              return [...words.getClientRects(), ...(one.firstChild ? [] : [one.getBoundingClientRect()])].some(meets);
            }).map((one) => one.className + " " + one.textContent),
          };
        });`,
-    );
-    // The view is said with what is wrong in it.
-    expect({ view, drawn: buttons.length > 1 }).toEqual({ view, drawn: true });
-    for (const found of buttons)
-      expect({ view, ...found }).toEqual({ view, beside: true, over: [] });
-  }
-});
+      );
+      // The view is said with what is wrong in it.
+      expect({ view, drawn: buttons.length > 1 }).toEqual({ view, drawn: true });
+      for (const found of buttons)
+        expect({ view, ...found }).toEqual({ view, by: true, inRow: true, over: [] });
+    }
+  },
+);
 
 it("asks in a pop-up which of a gallery's torrents to send, and gives the focus back to the list", async () => {
   const { driver } = toolkit;

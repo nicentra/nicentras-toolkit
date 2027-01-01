@@ -137,11 +137,11 @@ export function torrentLine(
 
 /**
  * Why a torrent is not asked for, where the background script's listener
- * would refuse the message: it takes only an address of the tracker's form
- * (`isTorrentAddress`), and would close the port without a word. Whether the
- * torrent is the gallery's, the background script finds out and says. The
- * link a signed-in account is given has not been seen (#48): where it has
- * another form, the line says where it goes, so that it can be told.
+ * would refuse the message: it takes only an address of the form the sites'
+ * torrents have (`isTorrentAddress`), and would close the port without a
+ * word. Whether the torrent is the gallery's, the background script finds out
+ * and says. Where the sites come to write a link otherwise, the line says
+ * where it goes, so that it can be told (#130).
  */
 export function refusalOf(url: string, gid: string, token: string): string | null {
   if (!isGid(gid) || !isToken(token))
@@ -157,5 +157,5 @@ export function refusalOf(url: string, gid: string, token: string): string | nul
   } catch {
     goes = "an address that could not be read";
   }
-  return `Not sent: the extension sends only a torrent of ehtracker.org/get/, and this link goes to ${goes}.`;
+  return `Not sent: the extension sends only a torrent of ehtracker.org/get/ or exhentai.org/torrent/, and this link goes to ${goes}.`;
 }

@@ -1,6 +1,7 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  ACCOUNT,
   GALLERY,
   galleryPage,
   newsPage,
@@ -125,8 +126,8 @@ describe("a gallery's link to its torrents", () => {
   it("shows the account's key nowhere: not in the pop-up, and not where a link is refused", async () => {
     const [torrent] = UPDATED.torrents;
     const html = torrentsPage({ gallery: UPDATED }).replaceAll(
-      `document.location='https://ehtracker.org/get/${torrent.gid}/${torrent.key}/`,
-      "document.location='https://elsewhere.example/get/accountkey/",
+      `document.location='https://ehtracker.org/get/${torrent.gid}/`,
+      "document.location='https://elsewhere.example/get/",
     );
     shown(UPDATED, html);
     const send = vi.fn((_ask: TorrentAsk) => Promise.resolve("sent"));
@@ -140,7 +141,9 @@ describe("a gallery's link to its torrents", () => {
     expect(screen.getByRole("dialog")).toHaveTextContent(
       "this link goes to elsewhere.example/get/…",
     );
-    expect(document.documentElement.outerHTML).not.toContain("accountkey");
+    expect(html).toContain(ACCOUNT);
+    for (const key of [ACCOUNT, torrent.key])
+      expect(document.documentElement.outerHTML).not.toContain(key);
     expect(send).not.toHaveBeenCalled();
   });
 

@@ -19,7 +19,12 @@ import {
   UPDATED,
 } from "../../src/test/e-hentai.ts";
 import { archive } from "../../src/test/lanraragi.ts";
-import { EHENTAI, EXHENTAI, TRACKER_COOKIE } from "../../tests/e2e/e-hentai.ts";
+import {
+  EHENTAI,
+  EXHENTAI,
+  TRACKER,
+  TRACKER_COOKIE,
+} from "../../tests/e2e/e-hentai.ts";
 import { field, inExtension, type } from "../../tests/e2e/pages.ts";
 import type { Scene, State } from "./scene.ts";
 
@@ -82,18 +87,20 @@ async function builder(scene: Scene, host = EHENTAI, query = QUERY): Promise<voi
   await scene.waitFor(By.css("dialog#nexh_panel[open]"), "The query builder");
 }
 
-/** Sign the owner in to the tracker, outside containers. */
+/** Sign the owner in to who serves the torrents, the tracker and ExHentai, outside containers. */
 async function signIn({ driver, page }: Scene): Promise<void> {
   await driver.get(page("popup.html"));
-  await inExtension(
-    driver,
-    `await browser.cookies.set({
-       url: "https://ehtracker.org/", name: args[0], value: args[1],
-       secure: true, storeId: "firefox-default",
-     });`,
-    TRACKER_COOKIE.name,
-    TRACKER_COOKIE.value,
-  );
+  for (const host of [TRACKER, EXHENTAI])
+    await inExtension(
+      driver,
+      `await browser.cookies.set({
+         url: "https://" + args[2] + "/", name: args[0], value: args[1],
+         secure: true, storeId: "firefox-default",
+       });`,
+      TRACKER_COOKIE.name,
+      TRACKER_COOKIE.value,
+      host,
+    );
 }
 
 /** The list of a search in a view of the site's, with its buttons drawn. */

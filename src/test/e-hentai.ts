@@ -1,10 +1,11 @@
 // E-Hentai's pages as the tool reads them, built after the real markup
-// (e-hentai.org, seen anonymously on 2026-12-20) with what the tool does not
+// (e-hentai.org, seen anonymously on 2026-12-20, and exhentai.org, seen
+// signed in on 2027-01-01) with what the tool does not
 // read left out, and a made-up gallery. The unit tests put them into
 // happy-dom (`showPage`), and the browser tests' stand-in serves them at
 // `https://e-hentai.org/` and `https://exhentai.org/` (`tests/e2e/e-hentai.ts`),
 // so that both see the same page. ExHentai's pages are E-Hentai's, in its
-// dark colours.
+// dark colours, but that it serves its torrents itself.
 
 /** The two sites, by their hosts. */
 export type EHentaiHost = "e-hentai.org" | "exhentai.org";
@@ -36,9 +37,26 @@ export type StandInGallery = {
   readonly first?: { readonly gid: number; readonly token: string };
 };
 
-/** The torrent's address, as the site links it. */
-export const addressOf = ({ gid, key, hash }: StandInTorrent): string =>
-  `https://ehtracker.org/get/${gid}/${key}/${hash}.torrent`;
+/** Who serves each site's torrents, and where (seen signed in, 2027-01-01). */
+const SERVED = {
+  "e-hentai.org": "https://ehtracker.org/get",
+  "exhentai.org": "https://exhentai.org/torrent",
+} as const satisfies Record<EHentaiHost, string>;
+
+/** What the site puts into a signed-in account's link: its number, and a key of its own. */
+export const ACCOUNT = "7654321-standinaccount";
+
+/** The torrent's address, as a site's link has it in its `href`. */
+export const hrefOf = (
+  { gid, key, hash }: StandInTorrent,
+  host: EHentaiHost = "e-hentai.org",
+): string => `${SERVED[host]}/${gid}/${key}/${hash}.torrent`;
+
+/** The torrent's address, as the link's `onclick` has it, which is where a click goes. */
+export const addressOf = (
+  { gid, key, hash }: StandInTorrent,
+  host: EHentaiHost = "e-hentai.org",
+): string => `${SERVED[host]}/${gid}/${key}/${ACCOUNT}/${hash}.torrent`;
 
 const TITLE = "[Stand-in Circle (Made-up Artist)] A Gallery of the Tests [English]";
 
@@ -271,46 +289,85 @@ function search_presubmit(){var a=document.getElementById("f_search");a.value||a
 </script>`;
 
 /**
- * The list in its views, and a gallery's head: Compact as measured in a
- * picture of the real one (2027-01-01), and the others as they are remembered,
- * but for what of the site's style sheet the tool has to get past: in Minimal,
- * the arrow's cell with its width and its `!important`, and the title above
- * what else is in its cell.
+ * The list in its views, by the real rules of the sites' style sheets, which
+ * are the same but for the colours (`g.css` and `x.css`, 2027-01-01), as far
+ * as they say where things stand; and a gallery's head, as it is remembered.
  */
 const LIST_STYLE = `
-  .itg { box-sizing: border-box; width: 100%; margin: 10px auto; }
-  table.itg { border: 2px solid; border-collapse: collapse; }
   .itg a { text-decoration: none; }
-  .itg th { padding: 3px 4px; text-align: left; }
-  .itg > tbody > tr > td { padding: 2px 4px; border-top: 1px solid #8884; }
-  .itg > tbody > tr:nth-child(odd) > td { background: #8881; }
-  .glthumb, .glcut { display: none; }
-  .cn, .cs { width: 100px; margin: auto; border-radius: 3px; background: #0bb6c6; color: #fff; font-weight: bold; line-height: 20px; }
-  .cn { line-height: 35px; }
-  .ir { display: inline-block; width: 80px; height: 16px; background: linear-gradient(90deg, #d9a200 80%, #8886 80%); }
-  .gldown { display: inline-block; width: 16px; height: 16px; margin-left: 8px; }
-  .gldown img { width: 16px; height: 16px; }
-  .glink { font-size: 11pt; }
-  .glname { text-align: left; }
-  .gt, .gtl { display: inline-block; margin: 2px 4px 2px 0; padding: 0 4px; border: 1px solid; border-radius: 5px; font-weight: bold; }
-  .gl2c { width: 125px; line-height: 20px; }
-  .gl6m { width: 15px; padding: 0 5px !important; }
-  .gl6m .gldown { width: 15px; height: 15px; margin: 0; }
-  .gl3m > a > div { position: relative; z-index: 99; }
-  .gltm .glink { max-height: 17px; overflow: hidden; }
-  .gltm td { white-space: nowrap; }
-  .gltm .gl3m { width: 100%; white-space: normal; }
-  .gl1e > div, .gl3t { position: relative; overflow: hidden; margin: auto; background: #8883; }
-  .gl2e > div { display: flex; text-align: left; }
-  .gl3e { width: 120px; flex-shrink: 0; text-align: center; }
-  .gl3e > div { margin: 0 auto 8px; }
-  .gl3e > .gldown { display: block; }
-  .gl4e { padding-left: 12px; }
-  .gld { display: grid; grid-template-columns: repeat(4, 1fr); }
-  .gl1t { padding: 4px 0; border: 1px solid #8884; }
-  .gl4t { height: 34px; overflow: hidden; text-align: center; }
-  .gl5t { width: 250px; margin: 4px auto; }
-  .gl5t > div { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; }
+  table.itg { max-width: 1180px; width: 99%; border-collapse: collapse; margin: 0 auto; padding: 3px; border: 2px ridge; font-size: 9pt; text-align: left; }
+  table.itg > tbody > tr > th { font-weight: bold; padding: 3px 4px; }
+  table.itg > tbody > tr:nth-child(odd) { background: #8881; }
+  .glcut, .glthumb { visibility: hidden; position: absolute; }
+  .glcat { padding: 0 1px 0 2px; }
+  .gldown > img { width: 15px; height: 15px; }
+  .gldown > img:not([onclick]) { opacity: 0.3; }
+  .gldown img { width: 15px; height: 15px; }
+  .cs, .cn { display: inline-block; text-align: center; vertical-align: middle; white-space: nowrap; font-size: 9pt; border-radius: 3px; background: #0bb6c6; color: #f1f1f1; letter-spacing: 1px; font-weight: bold; }
+  .cs { height: 20px; line-height: 20px; }
+  .itg .cs { width: 88px; }
+  .cn { height: 35px; line-height: 35px; width: 108px; }
+  .ir { width: 80px; height: 16px; background: linear-gradient(90deg, #d9a200 80%, #8886 80%); }
+  .gt, .gtl { float: left; font-weight: bold; padding: 1px 4px; margin: 0 2px 5px 2px; position: relative; border-radius: 5px; border: 1px solid; }
+
+  .gltc > tbody > tr > td, .glte > tbody > tr > td { position: relative; padding: 3px 4px; border: 1px solid #8884; }
+  .gltm > tbody > tr > td { position: relative; padding: 2px 4px; }
+  .gl1c { width: 110px; }
+  .gl2c { width: 125px; }
+  .gl2c > div:last-child { height: 45px; position: relative; }
+  .gl2c > div:last-child > div:nth-child(1) { position: absolute; left: 7px; top: 0; white-space: nowrap; padding: 1px 4px; border: 2px groove transparent; }
+  .gl2c > div:last-child > div:nth-child(2) { position: absolute; left: 9px; top: 24px; }
+  .gl2c > div:last-child > div:nth-child(3) { position: absolute; left: 99px; top: 25px; height: 15px; width: 15px; }
+  .gl3c > a > div { height: 20px; min-width: 200px; max-width: 780px; overflow: hidden; }
+  .gl3c > a > div:nth-child(1) { margin: 0 0 0 3px; font-size: 12pt; line-height: 20px; }
+  .gl3c > a > div:nth-child(2) { padding: 3px 0 2px 0; }
+  .gl4c { width: 120px; position: relative; }
+  .gl4c > div { width: 120px; text-align: center; position: absolute; }
+  .gl4c > div:nth-child(1) { top: 8px; }
+  .gl4c > div:nth-child(2) { top: 30px; font-size: 8pt; }
+
+  .gl1m { width: 90px; }
+  .gl2m { width: 110px; }
+  .gl2m > div:last-child { white-space: nowrap; padding: 1px 4px; border: 2px groove transparent; }
+  .gl3m > a > div { overflow: hidden; min-width: 200px; max-width: 698px; position: relative; z-index: 99; }
+  .gl3m > a > div:first-child { height: 18px; line-height: 18px; font-size: 10pt; }
+  .gl4m { width: 80px; }
+  .gl5m { width: 100px; }
+  .gl6m { padding: 0 5px !important; width: 15px; }
+  .gl6m > div { height: 15px; width: 15px; }
+
+  .gl1e { text-align: center; vertical-align: top; }
+  .gl1e > div { overflow: hidden; border-radius: 5px; margin: 0 0 0 auto; border: 1px solid; background: #8883; }
+  .gl1e > div > a > img, .gl3t > a > img { position: relative; }
+  .gl2e { vertical-align: top; padding: 0 !important; }
+  .gl2e > div { display: flex; flex-direction: row; align-items: stretch; }
+  .gl3e { min-width: 124px; max-width: 124px; min-height: 175px; position: relative; }
+  .gl3e > div { position: absolute; }
+  .gl3e > div:nth-child(1) { left: 6px; top: 8px; }
+  .gl3e > div:nth-child(2) { left: 5px; top: 56px; width: 102px; text-align: center; white-space: nowrap; padding: 1px 4px; border: 2px groove transparent; }
+  .gl3e > div:nth-child(3) { left: 22px; top: 83px; }
+  .gl3e > div:nth-child(4) { width: 120px; left: 3px; top: 110px; text-align: center; }
+  .gl3e > div:nth-child(5) { width: 120px; left: 3px; top: 130px; text-align: center; font-size: 8pt; }
+  .gl3e > div:nth-child(6) { left: 57px; top: 155px; height: 15px; width: 15px; }
+  .gl4e > div { min-width: 200px; max-width: 898px; }
+  .gl4e > div:nth-child(1) { overflow: hidden; min-height: 20px; max-height: 60px; line-height: 20px; margin: 6px 6px 4px 8px; font-size: 12pt; }
+  .gl4e > div:nth-child(2) { padding: 4px 4px 4px 6px; }
+
+  div.itg { width: 99%; margin: 0 auto; }
+  .gld { display: flex; flex-wrap: wrap; align-items: stretch; border-left: 1px solid #8884; }
+  .gl1t { min-height: 200px; padding-bottom: 2px; min-width: 267px; max-width: 267px; display: flex; flex-direction: column; border-right: 1px solid #8884; border-bottom: 1px solid #8884; }
+  .gl3t { overflow: hidden; border-radius: 5px; margin: 3px auto 0; border: 1px solid; background: #8883; }
+  .gl4t { overflow: hidden; min-height: 32px; max-height: 32px; line-height: 16px; margin: 6px 4px 0; font-size: 10pt; text-align: center; }
+  .gl5t { height: 46px; margin: auto auto 0 auto; display: flex; flex-direction: row; justify-content: center; }
+  .gl5t > div { position: relative; }
+  .gl5t > div:nth-child(1) { min-width: 110px; max-width: 110px; padding-right: 10px; }
+  .gl5t > div:nth-child(1) > div:nth-child(1) { position: absolute; top: 4px; left: 0; width: 110px; height: 18px; line-height: 18px; }
+  .gl5t > div:nth-child(1) > div:nth-child(2) { position: absolute; top: 27px; left: 3px; width: 102px; text-align: center; white-space: nowrap; padding: 1px 0; border: 2px groove transparent; }
+  .gl5t > div:nth-child(2) { min-width: 80px; max-width: 80px; }
+  .gl5t > div:nth-child(2) > div:nth-child(1) { position: absolute; top: 5px; left: 0; }
+  .gl5t > div:nth-child(2) > div:nth-child(2) { position: absolute; top: 29px; left: 0; width: 65px; text-align: center; }
+  .gl5t > div:nth-child(2) > div:nth-child(3) { position: absolute; left: 65px; top: 28px; height: 15px; width: 15px; }
+
   .gm { display: flex; width: 98%; margin: 10px auto; padding: 10px 0; }
   #gd2 { flex: 1; }
   #gd2 h1 { margin: 3px; font-size: 12pt; }
@@ -445,14 +502,13 @@ export function torrentsPage({
 }: { host?: EHentaiHost; gallery?: StandInGallery } = {}): string {
   const action = `https://${host}/gallerytorrents.php?gid=${gallery.gid}&amp;t=${gallery.token}`;
   const form = (torrent: StandInTorrent, at: number) => {
-    const address = addressOf(torrent);
     return `<form method="post" action="${action}">
 <div style="margin:10px 5px; padding:3px; border:1px solid #C7B5A3">
 <input type="hidden" name="gtid" value="${1000 + at}">
 <table style="width:99%"><tbody>
 <tr><td style="width:180px"><span style="font-weight:bold">Posted:</span> <span${torrent.outdated ? ' style="color:red"' : ""}>${torrent.posted}</span></td><td style="width:150px"><span style="font-weight:bold">Size:</span> ${torrent.size}</td><td></td><td style="width:80px"><span style="font-weight:bold">Seeds:</span> ${torrent.seeds}</td><td style="width:80px"><span style="font-weight:bold">Peers:</span> ${torrent.peers}</td><td style="width:100px; text-align:center"><span style="font-weight:bold">Downloads:</span> 9</td></tr>
 <tr><td colspan="5"><span style="font-weight:bold">Uploader:</span> stand-in</td><td rowspan="2" style="width:100px; text-align:center"><input type="submit" name="torrent_info" value="Information" style="width:80px"></td></tr>
-<tr><td colspan="5"> &nbsp; <a href="${address}" onclick="document.location='${address}'; return false">${escape(torrent.name)}</a></td></tr>
+<tr><td colspan="5"> &nbsp; <a href="${hrefOf(torrent, host)}" onclick="document.location='${addressOf(torrent, host)}'; return false">${escape(torrent.name)}</a></td></tr>
 </tbody></table>
 </div>
 </form>`;

@@ -6,8 +6,8 @@
 // The page asks, with the torrent's address, the gallery and the page's
 // heading; it hears each step and how it ended, in words, and nothing of the
 // settings. What it sends is read from the site's page, which a script of
-// the page can change: the listener takes only an address of the tracker's
-// form (`isTorrentAddress`), and only a torrent of the gallery the page names
+// the page can change: the listener takes only an address of the form the
+// sites' torrents have (`isTorrentAddress`), and only a torrent of the gallery the page names
 // is downloaded, which the site's API tells (`sendTorrent`).
 import { browser } from "wxt/browser";
 import { keptAwake } from "@/background/awake";
@@ -23,11 +23,12 @@ import {
   speaksJsonRpc,
 } from "./transmission";
 
-/** The tracker the torrents are downloaded from. */
-export const TRACKER = "https://ehtracker.org";
-
-/** The leave to download from the tracker, a host permission of the manifest. */
-export const TRACKER_ORIGINS = [`${TRACKER}/*`];
+/**
+ * The leave to download from the tracker, which serves E-Hentai's torrents, a
+ * host permission of the manifest. ExHentai serves its own, under the leave
+ * the content script has there.
+ */
+export const TRACKER_ORIGINS = ["https://ehtracker.org/*"];
 
 /** The cookie store of the tabs in no container and no private window. */
 export const DEFAULT_STORE = "firefox-default";
@@ -50,21 +51,31 @@ export type TorrentAsk = {
   heading: string;
 };
 
+/** A torrent's address, read: who serves it, the gallery's number and the torrent's hash. */
+type TorrentAt = { host: string; gid: string; hash: string };
+
 /**
- * The gallery's number and the torrent's hash in an address of a torrent of
- * the tracker: `https://ehtracker.org/get/<gid>/<key>/<hash>.torrent`, with
- * nothing after. The number is that of the gallery the torrent was added to,
- * or of its first version (#103).
+ * Read an address of a torrent, with nothing after it, as the sites write
+ * them (seen signed in on both, 2027-01-01, #130):
+ *
+ * - E-Hentai: `https://ehtracker.org/get/<gid>/<key>/<hash>.torrent`
+ * - ExHentai: `https://exhentai.org/torrent/<gid>/<key>/<hash>.torrent`
+ *
+ * That is the link's `href`. Its `onclick`, which a signed-in account is
+ * given, has a step more, with the account's number and its own key:
+ * `…/<key>/<number>-<key>/<hash>.torrent`. The gallery's number is that of
+ * the gallery the torrent was added to, or of its first version (#103).
  */
-function torrentAt(url: string): { gid: string; hash: string } | null {
-  const [, gid, hash] =
-    /^https:\/\/ehtracker\.org\/get\/(\d{1,10})\/[\w-]{1,100}\/([0-9a-f]{40})\.torrent$/i.exec(
+function torrentAt(url: string): TorrentAt | null {
+  const [, tracker, site, gid, hash] =
+    /^https:\/\/(?:(ehtracker\.org)\/get|(exhentai\.org)\/torrent)\/(\d{1,10})\/(?:[\w-]{1,100}\/){1,2}([0-9a-f]{40})\.torrent$/i.exec(
       url,
     ) ?? [];
-  return gid && hash ? { gid, hash: hash.toLowerCase() } : null;
+  const host = tracker ?? site;
+  return host && gid && hash ? { host, gid, hash: hash.toLowerCase() } : null;
 }
 
-/** Whether `url` has the form of a torrent of the tracker, whosever it is. */
+/** Whether `url` has the form of a torrent of the two sites, whosever it is. */
 export const isTorrentAddress = (url: unknown): url is string =>
   typeof url === "string" && torrentAt(url) !== null;
 
@@ -90,33 +101,34 @@ export async function sendTorrent(
     throw new Failure(
       "Not sent: the extension downloads a torrent with the cookies of the tabs outside containers and private windows. Send it from such a tab.",
     );
+  const torrent = torrentAt(ask.url);
+  if (!torrent) throw new Failure("Not sent: the link is no torrent of the site's.");
   const transmission = await settings.getTransmission();
   if (!(await mayReach(transmission.url)))
     throw new Failure(
       "Not sent: the extension may not reach Transmission's address yet. Allow it in EH nHanced's settings, under Transmission.",
     );
-  if (!(await mayDownload()))
+  if (!(await mayDownload(torrent.host)))
     throw new Failure(
-      "Not sent: Firefox does not let the extension download from ehtracker.org. Allow it in EH nHanced's settings.",
+      `Not sent: Firefox does not let the extension download from ${torrent.host}. Allow it in EH nHanced's settings.`,
     );
 
-  const torrent = torrentAt(ask.url);
   const asked = askGallery(ask.gid, ask.token);
-  if (torrent?.gid !== ask.gid) {
+  if (torrent.gid !== ask.gid) {
     step("Checking whose torrent it is…");
     const gallery = await asked;
     if (!gallery)
       throw new Failure(
         "Not sent: the torrent's address names another gallery, and the site's API did not say whether the torrent is this one's too. Try again later.",
       );
-    if (!torrent || !gallery.hashes.includes(torrent.hash))
+    if (!gallery.hashes.includes(torrent.hash))
       throw new Failure(
         "Not sent: this is a torrent of another gallery. The site's API does not list it for this one.",
       );
   }
 
   step("Downloading torrent…");
-  const [bytes, gallery] = await Promise.all([download(ask.url), asked]);
+  const [bytes, gallery] = await Promise.all([download(ask.url, torrent.host), asked]);
   const title = gallery?.title || ask.heading.trim();
   if (!title) throw new Failure("Could not determine the gallery title.");
 
@@ -203,10 +215,10 @@ function torrentOf(value: Result[string]): { id: number; name: string } | null {
   return typeof id === "number" && typeof name === "string" ? { id, name } : null;
 }
 
-/** Whether Firefox lets the extension download from the tracker, which the owner can take away. */
-async function mayDownload(): Promise<boolean> {
+/** Whether Firefox lets the extension download from `host`, which the owner can take away. */
+async function mayDownload(host: string): Promise<boolean> {
   try {
-    return await browser.permissions.contains({ origins: TRACKER_ORIGINS });
+    return await browser.permissions.contains({ origins: [`https://${host}/*`] });
   } catch {
     return false;
   }
@@ -216,9 +228,9 @@ async function mayDownload(): Promise<boolean> {
  * The torrent, downloaded with the browser's cookies, as the script's
  * request does, a redirect followed: the link the site gives a signed-in
  * account downloads only with the sign-in. No word says its address, which
- * has the account's own key.
+ * has the account's own key, but for who serves it.
  */
-async function download(url: string): Promise<Uint8Array> {
+async function download(url: string, host: string): Promise<Uint8Array> {
   let response: Response;
   try {
     response = await fetch(url, {
@@ -229,8 +241,8 @@ async function download(url: string): Promise<Uint8Array> {
   } catch (error) {
     throw new Failure(
       error instanceof DOMException && error.name === "TimeoutError"
-        ? "ehtracker.org did not answer in time."
-        : "Could not reach ehtracker.org.",
+        ? `${host} did not answer in time.`
+        : `Could not reach ${host}.`,
     );
   }
   if (response.status !== 200)
