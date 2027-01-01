@@ -74,6 +74,11 @@ export type Toolkit = {
   tabChanges(): Promise<TabChange[]>;
   /** The addresses of the tabs the tab strip shows, the hidden ones left out. */
   shownTabs(): Promise<string[]>;
+  /**
+   * The text on Firefox's clipboard, which is emptied with it, so that what is
+   * there the next time was copied since.
+   */
+  takeClipboard(): Promise<string>;
   /** What the proxy refused, as `host:port` or an address. */
   refused: string[];
   quit(): Promise<void>;
@@ -155,6 +160,7 @@ export async function startFirefox({
     stopBackground: () => privileged(driver, STOP_BACKGROUND, id),
     tabChanges: () => privileged(driver, READ_TABS),
     shownTabs: () => privileged(driver, SHOWN_TABS),
+    takeClipboard: () => privileged(driver, TAKE_CLIPBOARD),
     refused: proxy.refused,
     quit: async () => {
       try {
@@ -242,6 +248,24 @@ const SHOWN_TABS = `
   return Services.wm
     .getMostRecentWindow("navigator:browser")
     .gBrowser.visibleTabs.map((tab) => tab.linkedBrowser.currentURI.spec);
+`;
+
+const TAKE_CLIPBOARD = `
+  const { classes, interfaces } = Components;
+  const { clipboard } = Services;
+  const held = classes["@mozilla.org/widget/transferable;1"]
+    .createInstance(interfaces.nsITransferable);
+  held.init(null);
+  held.addDataFlavor("text/plain");
+  clipboard.getData(held, clipboard.kGlobalClipboard);
+  const text = {};
+  try {
+    held.getTransferData("text/plain", text);
+  } catch {
+    return "";
+  }
+  clipboard.emptyClipboard(clipboard.kGlobalClipboard);
+  return text.value.QueryInterface(interfaces.nsISupportsString).data;
 `;
 
 /** Run a script on Firefox's privileged side, and come back to the pages. */

@@ -37,8 +37,8 @@ import { type Post, sourceUrl } from "./post";
 import { createSourceBadge } from "./source-badge";
 
 /**
- * What a click on the button does, for the source it has, for its name and
- * its tip: the follow is among it where the tool that shares there follows.
+ * What a click on the button does, and E, for the source it has, for its
+ * name and its tip: the follow is among it where the tool that shares there follows.
  */
 export function shareLabel(
   kind: SourceKind,
@@ -218,7 +218,8 @@ export function createShareButton({
     });
     if (button.hidden) badge.element.hidden = true;
     const pressed = isShared(kind);
-    const words = shareLabel(kind, pressed, follows());
+    // With its key at the end, as the bar's other buttons have theirs.
+    const words = `${shareLabel(kind, pressed, follows())} (E)`;
     button.setAttribute("aria-pressed", String(pressed));
     button.setAttribute("aria-label", words);
     button.title = words;
