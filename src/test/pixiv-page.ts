@@ -1,8 +1,8 @@
 // pixiv's page in the document of a unit test: the stand-in's page of a
-// work, or the followed feed (`src/test/pixiv.ts`), at its address, with pixiv's own script, and
-// the stand-in's answers in place of `fetch`, with the session's cookie
-// where the browser is signed in, as the browser sends it. What was asked
-// is the stand-in's `asked`.
+// work, or the followed feed (`src/test/pixiv.ts`), at its address, with
+// pixiv's own script, and the stand-in's answers in place of `fetch`, with
+// the session's cookie where the browser is signed in, as the browser sends
+// it. What was asked is the stand-in's `asked`.
 import { vi } from "vitest";
 import {
   PIXIV_SESSION,
@@ -24,9 +24,9 @@ declare global {
 
 /**
  * Show `work`'s page of `standIn`, at `path` (`/artworks/<id>` by default,
- * `PIXIV_FEED_PATH` for the feed),
- * signed in or not, with pixiv's script behaving as `behaviour` says. Gives
- * back what stops pixiv's script, as the page is left.
+ * `PIXIV_FEED_PATH` for the feed), signed in or not, with pixiv's script
+ * behaving as `behaviour` says. Gives back what stops pixiv's script, as the
+ * page is left.
  */
 export function showPixiv(
   standIn: PixivStandIn,
