@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   PIXIV_ACCOUNT,
   PIXIV_TOKEN,
@@ -6,8 +6,10 @@ import {
   type PixivRequest,
   standInPixiv,
 } from "../../../test/pixiv";
+import { PIXIV_FEED_PATH } from "../../../test/pixiv-list";
 import { showPixiv } from "../../../test/pixiv-page";
-import { share, stateOf, type Times, undo } from "./steps";
+import { heartOf, thumbnails } from "./preview/list";
+import { setBookmark, share, stateOf, type Times, undo } from "./steps";
 
 /** Quick, as the stand-in answers at once. */
 const TIMES: Times = { step: 1_000, look: 5, ask: 10, again: 100 };
@@ -237,5 +239,78 @@ describe("what pixiv says of a work", () => {
     stop = showPixiv(standInPixiv());
 
     expect(await stateOf(document, "9999")).toBeNull();
+  });
+});
+
+describe("a bookmark from a list", () => {
+  const WORK = "9101";
+  /** The feed's first thumbnail, and its heart as pixiv draws it. */
+  const thumbnail = () => thumbnails()[0] as HTMLAnchorElement;
+  const drawnFull = () => heartOf(thumbnail(), WORK)?.full;
+  /** A click on pixiv's own heart, as the preview makes it. */
+  const press = (bookmarked: boolean) => {
+    const heart = heartOf(thumbnail(), WORK);
+    if (!heart || heart.button.disabled || heart.full !== bookmarked) return null;
+    heart.button.click();
+    return heart.button;
+  };
+
+  it("is a click on pixiv's own heart, which the list then shows, and back", async () => {
+    const pixiv = standInPixiv();
+    const writes = writesOf(pixiv);
+    stop = showPixiv(pixiv, { path: PIXIV_FEED_PATH });
+
+    expect(await setBookmark(document, WORK, true, { press, times: TIMES })).toEqual({
+      bookmark: "done",
+    });
+    await vi.waitFor(() => expect(drawnFull()).toBe(true));
+    expect(await setBookmark(document, WORK, false, { press, times: TIMES })).toEqual({
+      bookmark: "done",
+    });
+    await vi.waitFor(() => expect(drawnFull()).toBe(false));
+
+    // pixiv's requests alone: none of them is the tool's, which says its account.
+    expect(writes.map(({ path }) => path)).toEqual([
+      "/ajax/illusts/bookmarks/add",
+      "/ajax/illusts/bookmarks/delete",
+    ]);
+    expect(writes.some(({ headers }) => "x-user-id" in headers)).toBe(false);
+  });
+
+  it("is the tool's own request where pixiv's heart does not take the click", async () => {
+    const pixiv = standInPixiv();
+    const writes = writesOf(pixiv);
+    stop = showPixiv(pixiv, { path: PIXIV_FEED_PATH });
+    const deaf = document.createElement("button");
+
+    expect(
+      await setBookmark(document, WORK, true, { press: () => deaf, times: TIMES }),
+    ).toEqual({ bookmark: "done" });
+    expect(writes).toHaveLength(1);
+    expect(writes[0]?.headers["x-user-id"]).toBe(PIXIV_ACCOUNT);
+  });
+
+  it("waits for pixiv's heart while that is off, and asks nothing beside it", async () => {
+    const pixiv = standInPixiv();
+    const writes = writesOf(pixiv);
+    stop = showPixiv(pixiv, { path: PIXIV_FEED_PATH });
+    const busy = document.createElement("button");
+    busy.disabled = true;
+
+    expect(
+      await setBookmark(document, WORK, true, { press: () => busy, times: SHORT }),
+    ).toEqual({ bookmark: "slow" });
+    expect(writes).toEqual([]);
+  });
+
+  it("clicks nothing where the work is so already", async () => {
+    const pixiv = standInPixiv({ bookmarked: [9101] });
+    stop = showPixiv(pixiv, { path: PIXIV_FEED_PATH });
+    const pressed = vi.fn(press);
+
+    expect(
+      await setBookmark(document, WORK, true, { press: pressed, times: TIMES }),
+    ).toEqual({ bookmark: "already" });
+    expect(pressed).not.toHaveBeenCalled();
   });
 });

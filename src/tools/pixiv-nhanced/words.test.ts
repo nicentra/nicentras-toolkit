@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Shared } from "./page/steps";
-import { sharedWords, undoneWords } from "./words";
+import { heartWords, sharedWords, undoneWords } from "./words";
 
 const shared = (values: Partial<Extract<Shared, { bookmark: unknown }>>): Shared => ({
   bookmark: "done",
@@ -52,6 +52,17 @@ describe("what a share says", () => {
     );
   });
 
+  it("says why the preview could not have the artist followed, and what to do", () => {
+    expect(
+      sharedWords({ bookmark: "done", follow: "store", artist: "Made-up Painter" }),
+    ).toBe(
+      "Copied the link and bookmarked. Made-up Painter not followed: the extension can do that only from a tab outside containers and private windows, so follow them on the artwork's page.",
+    );
+    expect(sharedWords({ bookmark: "already", follow: "unshown", artist: null })).toBe(
+      "Copied the link. It was bookmarked already. The artist not followed: pixiv did not show the artwork's page.",
+    );
+  });
+
   it("says why nothing was done on pixiv", () => {
     expect(sharedWords({ signedOut: true })).toBe(
       "Copied the link. pixiv is signed out, so nothing else was done: sign in to bookmark and follow.",
@@ -85,6 +96,25 @@ describe("what taking a share back says", () => {
     );
     expect(undoneWords({ signedOut: true })).toBe(
       "pixiv is signed out, so nothing was taken back: sign in to pixiv first.",
+    );
+  });
+});
+
+describe("what the preview's heart says", () => {
+  it("says nothing where it turned, or had turned already", () => {
+    expect(heartWords({ bookmark: "done" }, true)).toBeNull();
+    expect(heartWords({ bookmark: "already" }, false)).toBeNull();
+  });
+
+  it("says why it did not", () => {
+    expect(heartWords({ bookmark: "refused" }, true)).toBe(
+      "Not bookmarked: pixiv refused it.",
+    );
+    expect(heartWords({ bookmark: "slow" }, false)).toBe(
+      "The bookmark was not taken back: pixiv did not answer in time.",
+    );
+    expect(heartWords({ signedOut: true }, true)).toBe(
+      "pixiv is signed out: sign in to bookmark.",
     );
   });
 });

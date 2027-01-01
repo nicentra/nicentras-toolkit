@@ -1,7 +1,9 @@
-// What another tool's background part may ask of Pixiv nHanced's part in
-// pixiv's page: to share a work, or to take a share back, by the share
-// button's steps (#80). Danbooru nHanced asks it, through `shareOnPixiv` of
-// `on-pixiv.ts`, for a work it opened in the background script's hidden tab.
+// What the background script may ask of Pixiv nHanced's part in the page of
+// a work, which it opened in its hidden tab (`on-pixiv.ts`): to share the
+// work, or to take a share back, by the share button's steps (#80), which
+// Danbooru nHanced has done through `shareOnPixiv`; or to follow its artist
+// alone, for the tool's own preview over pixiv's lists (#95), whose pages
+// have no Follow button (`follow.ts`).
 //
 // The page takes the message only from this extension's background script
 // (`fromBackground`), never from a page or another extension, and only of
@@ -12,17 +14,19 @@ import type { Shared, Undone } from "./page/steps";
 
 const TOOL = "pixiv-nhanced";
 
-/** Share the work of `id` (`share`), or take its share back (`undo`). */
-export type ShareAsk = { tool: typeof TOOL; ask: "share" | "undo"; id: string };
+/** Share the work of `id`, take its share back (`undo`), or only follow its artist. */
+export type Asked = "share" | "undo" | "follow";
+export type ShareAsk = { tool: typeof TOOL; ask: Asked; id: string };
 
 /**
- * What came of it: shared, taken back, or the work was not shown (pixiv
- * showed another page, or none in time).
+ * What came of it: shared (a follow alone is a share whose bookmark was not
+ * asked for), taken back, or the work was not shown (pixiv showed another
+ * page, or none in time).
  */
 export type ShareAnswer = { shared: Shared } | { undone: Undone } | { notShown: true };
 
-export function shareAsk(id: string, undo: boolean): ShareAsk {
-  return { tool: TOOL, ask: undo ? "undo" : "share", id };
+export function shareAsk(id: string, ask: Asked): ShareAsk {
+  return { tool: TOOL, ask, id };
 }
 
 /** Whether `message` is a share asked of the page, field by field. */
@@ -33,7 +37,7 @@ export function isShareAsk(message: unknown): message is ShareAsk {
   return (
     Object.keys(rest).length === 0 &&
     tool === TOOL &&
-    (ask === "share" || ask === "undo") &&
+    (ask === "share" || ask === "undo" || ask === "follow") &&
     isWorkId(id)
   );
 }

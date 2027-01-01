@@ -1,7 +1,8 @@
 // What the page does when the extension's background script asks it to
 // share a work (`messages.ts`): it waits for the work's page, the one whose
 // address names the id asked, then runs the share button's steps on it, or
-// the undo, with the follow as the settings say. Signed out, the steps say
+// the undo, with the follow as the settings say; or the follow alone, where
+// that is what was asked (#95). Signed out, the steps say
 // so and do nothing; where pixiv shows another page, or none in time, it
 // says that.
 import { browser } from "wxt/browser";
@@ -40,11 +41,13 @@ export function listenToBackground({
     const answered = async (): Promise<ShareAnswer> => {
       if (!(await shown(message.id, shownTime, Math.max(times.look, 100))))
         return { notShown: true };
-      return message.ask === "undo"
-        ? { undone: await undo(document, message.id, times) }
-        : {
-            shared: await share(document, message.id, { follows: kept.follow }, times),
-          };
+      if (message.ask === "undo")
+        return { undone: await undo(document, message.id, times) };
+      const wanted =
+        message.ask === "follow"
+          ? { follows: true, bookmarks: false }
+          : { follows: kept.follow };
+      return { shared: await share(document, message.id, wanted, times) };
     };
     return answered();
   };

@@ -9,7 +9,13 @@ import {
   standInPixiv,
 } from "../../test/pixiv";
 import type { ShareAnswer } from "./messages";
-import { isBookmarked, isWorkPage, type OnPixiv, shareOnPixiv } from "./on-pixiv";
+import {
+  followOnPixiv,
+  isBookmarked,
+  isWorkPage,
+  type OnPixiv,
+  shareOnPixiv,
+} from "./on-pixiv";
 
 vi.mock("@/background/hidden-tab", () => ({ inHiddenTab: vi.fn() }));
 
@@ -63,6 +69,22 @@ describe("a work shared on pixiv for another tool", () => {
     expect(sendMessage).toHaveBeenCalledExactlyOnceWith(TAB, {
       tool: "pixiv-nhanced",
       ask: "share",
+      id: ID,
+    });
+  });
+
+  it("is followed alone for the tool's own preview, in the same tab", async () => {
+    const followed: ShareAnswer = {
+      shared: { bookmark: "off", follow: "done", artist: PIXIV_WORK.userName },
+    };
+    const sendMessage = page(async () => followed);
+
+    expect(await followOnPixiv(ID, { times: TIMES })).toEqual(followed);
+    expect(asked().url).toBe(`https://www.pixiv.net/artworks/${ID}`);
+    expect(asked().job.settle?.(followed)).toBe(TIMES.settle);
+    expect(sendMessage).toHaveBeenCalledExactlyOnceWith(TAB, {
+      tool: "pixiv-nhanced",
+      ask: "follow",
       id: ID,
     });
   });
