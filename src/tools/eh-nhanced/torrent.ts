@@ -203,7 +203,8 @@ async function mayDownload(): Promise<boolean> {
 /**
  * The torrent, downloaded with the browser's cookies, as the script's
  * request does, a redirect followed: the link the site gives a signed-in
- * account downloads only with the sign-in.
+ * account downloads only with the sign-in. No word says its address, which
+ * has the account's own key.
  */
 async function download(url: string): Promise<Uint8Array> {
   let response: Response;
@@ -216,8 +217,8 @@ async function download(url: string): Promise<Uint8Array> {
   } catch (error) {
     throw new Failure(
       error instanceof DOMException && error.name === "TimeoutError"
-        ? `Timed out waiting for ${url}`
-        : `Could not reach ${url}`,
+        ? "ehtracker.org did not answer in time."
+        : "Could not reach ehtracker.org.",
     );
   }
   if (response.status !== 200)

@@ -39,7 +39,7 @@ let port = 19_000;
 
 type Site = {
   /** What the tracker answers, where it is not the torrent. */
-  tracker?: () => Response;
+  tracker?: () => Response | Promise<Response>;
   /** What the API answers, where it is not the gallery's metadata. */
   api?: () => Response | Promise<Response>;
 };
@@ -233,6 +233,24 @@ describe("a torrent sent to Transmission", () => {
 
     expect(said).toEqual(new Failure("Torrent download failed (HTTP 404)."));
   });
+
+  it.each([
+    ["Could not reach ehtracker.org.", () => new TypeError("NetworkError")],
+    [
+      "ehtracker.org did not answer in time.",
+      () => new DOMException("The operation timed out.", "TimeoutError"),
+    ],
+  ])(
+    "says nothing of its address, which has the account's key: %s",
+    async (words, error) => {
+      await standIns({}, { tracker: () => Promise.reject(error()) });
+
+      const { said, steps } = await send();
+
+      expect(said).toEqual(new Failure(words));
+      expect(String(said) + steps.join()).not.toContain(TORRENT.key);
+    },
+  );
 
   it("says Transmission's error where it fails", async () => {
     await standIns({}, {}, {});
