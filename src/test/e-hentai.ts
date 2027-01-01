@@ -136,12 +136,22 @@ export const WITHOUT = {
   torrents: [],
 } as const satisfies StandInGallery;
 
+/** A gallery whose title takes several lines in most views. */
+export const LONG = {
+  gid: 1300009,
+  token: "1122334455",
+  title:
+    "[Example Inkwell] The Complete Maps of Places That Are Not, Drawn Again from Memory with Every Harbour, Lighthouse, Railway Station and Garden Named in the Margins, and an Index of the Roads between Them, Second Edition with Corrections, Volume One of Three [English] [Digital]",
+  torrents: [],
+} as const satisfies StandInGallery;
+
 /** Every made-up gallery, in the list's order: what the API answers of, and the tracker has the torrents of. */
 export const GALLERIES: readonly StandInGallery[] = [
   GALLERY,
   UPDATED,
   WITHOUT,
   OUTDATED,
+  LONG,
 ];
 
 /**
@@ -267,7 +277,8 @@ const LIST_STYLE = `
   .gl5t { width: 250px; margin: 4px auto; }
   .gl5t > div { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; }
   .gm { display: flex; width: 98%; margin: 10px auto; padding: 10px 0; }
-  .gm h1 { flex: 1; font-size: 12pt; }
+  #gd2 { flex: 1; }
+  #gd2 h1 { margin: 3px; font-size: 12pt; }
   #gd5 { width: 170px; text-align: left; }
   #gd5 p { margin: 8px 4px; }`;
 
@@ -449,7 +460,7 @@ export function galleryPage({
   return page(
     host,
     `${title} - E-Hentai Galleries`,
-    `<div class="gm"><h1 id="gn">${escape(title)}</h1><div id="gd5">${[
+    `<div class="gm"><div id="gd2"><h1 id="gn">${escape(title)}</h1></div><div id="gd5">${[
       link(
         "g3 gsp",
         `href="${site}/g/${gid}/${token}/?report=select"`,

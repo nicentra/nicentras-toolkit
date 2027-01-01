@@ -10,6 +10,8 @@
 // form (`isTorrentAddress`), and only a torrent of the gallery the page names
 // is downloaded, which the site's API tells (`sendTorrent`).
 import { browser } from "wxt/browser";
+import { keptAwake } from "@/background/awake";
+import { noteSent, SENT } from "./sent";
 import * as settings from "./settings";
 import { API } from "./site";
 import {
@@ -84,6 +86,9 @@ export const isTorrentAddress = (url: unknown): url is string =>
  * Only a torrent of the gallery that `ask` names is downloaded: one whose
  * address has the gallery's number, or whose hash the site's API lists for
  * the gallery. Where the API does not answer, the number alone decides.
+ *
+ * Once Transmission has the torrent, the gallery is written down as sent,
+ * also where it had it before.
  */
 export async function sendTorrent(
   ask: TorrentAsk,
@@ -128,8 +133,9 @@ export async function sendTorrent(
   if (transmission.downloadDir) params.download_dir = transmission.downloadDir;
   const result = await rpc(transmission, "torrent_add", params);
   const duplicate = torrentOf(result.torrent_duplicate);
-  if (duplicate) return `Already in Transmission as "${duplicate.name}".`;
   const added = torrentOf(result.torrent_added);
+  if (duplicate || added) await remember(ask.gid);
+  if (duplicate) return `Already in Transmission as "${duplicate.name}".`;
   if (!added) throw new Failure("Transmission did not report the added torrent.");
 
   const name = torrentTargetName(title, ask.gid, ask.token, added.name);
@@ -145,6 +151,20 @@ export async function sendTorrent(
     return `Added as "${added.name}", but renaming failed: ${wordsOf(error)}`;
   }
   return `Added as "${name}".`;
+}
+
+/**
+ * Write down that the gallery was sent, and make room where there are too
+ * many, which nothing waits for. The torrent is in Transmission either way:
+ * where the storage refuses, the gallery has no mark.
+ */
+async function remember(gid: string): Promise<void> {
+  try {
+    await noteSent(gid);
+    void keptAwake(() => SENT.trim()).catch(() => undefined);
+  } catch {
+    // Nothing to say: the sending itself went through.
+  }
 }
 
 /**

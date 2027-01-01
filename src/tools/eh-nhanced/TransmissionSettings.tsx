@@ -9,6 +9,7 @@ import { Problem, Standing, type Tone } from "@/ui/standing";
 import { ToolGroup } from "@/ui/tool-group";
 import { tw } from "@/ui/utils";
 import { ask } from "./messages";
+import { SentGalleries } from "./SentGalleries";
 import {
   getTransmission,
   setTransmission,
@@ -33,8 +34,8 @@ const NO_ANSWER = "The extension's background script did not answer.";
  * Transmission's settings, as the script's settings show them: where its RPC
  * is, who signs in to it and where it downloads, each kept on leaving its
  * field, as the script keeps them on `change`; the leave to reach its
- * address where Firefox has not given it; and the test of the connection.
- * The password is a password field, and is never written out.
+ * address where Firefox has not given it; the test of the connection; and
+ * how many galleries were sent there. The password is a password field, and is never written out.
  */
 export function TransmissionSettings({ say }: { say: Say }) {
   const ids = useId();
@@ -225,6 +226,7 @@ export function TransmissionSettings({ say }: { say: Say }) {
           Test connection
         </Button>
       </div>
+      <SentGalleries say={say} />
     </ToolGroup>
   );
 }
