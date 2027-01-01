@@ -263,7 +263,7 @@ describe("the artist field", () => {
     fireEvent.change(free, { target: { value: "s" } });
     fireEvent.input(free);
     await new Promise((resolve) => setTimeout(resolve, 300));
-    expect(sent).not.toHaveBeenCalled();
+    expect(sent).not.toHaveBeenCalledWith(expect.objectContaining({ ask: "suggest" }));
 
     fireEvent.change(free, { target: { value: "artist:new one" } });
     fireEvent.keyDown(free, { key: "Enter" });

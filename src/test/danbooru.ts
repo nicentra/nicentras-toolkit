@@ -51,6 +51,71 @@ export type StandInPost = {
   tag_string_character: string;
   tag_string_general: string;
   tag_string_meta: string;
+  /** Its notes and its artist's words: a post without them lacks the fields. */
+  notes?: StandInNote[];
+  artist_commentary?: StandInCommentary;
+};
+
+/** A note as a post's answer has it: where it is on the original, and its words, HTML. */
+export type StandInNote = {
+  id: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  is_active: boolean;
+  body: string;
+};
+
+/** An artist's words to a post, in DText, each empty where there are none. */
+export type StandInCommentary = {
+  original_title: string;
+  original_description: string;
+  translated_title: string;
+  translated_description: string;
+};
+
+/** What the notes of `notesOn` say, in turn: made up, and written as Danbooru's users write them. */
+const NOTE_BODIES = [
+  "The boat leaves at six. We still have time.",
+  '<div style="color:black; font-family: comic; font-size: 15px;">You said that yesterday too.</div>',
+  "<b>Whoa...</b>",
+  "Did somebody feed the cats?<br>Both of them look at me.",
+  '<div style="font-size:300%; font-weight: bold; font-family:slab sans">SPLASH</div>',
+  "<i>Harbour master</i>",
+  "No, that is the lighthouse. The harbour is on the other side of the hill, and it is much further than it looks.",
+  "Right.",
+];
+
+/** `count` made-up notes, spread over a picture of `width` by `height` in rows, as on a page of a manga. */
+export function notesOn(count: number, width: number, height: number): StandInNote[] {
+  const columns = Math.max(1, Math.round(Math.sqrt((count * width) / height)));
+  const rows = Math.ceil(count / columns);
+  return Array.from({ length: count }, (_, at) => {
+    const column = at % columns;
+    const row = Math.floor(at / columns);
+    const wide = Math.round(Math.min(width * 0.2, (width / columns) * 0.5));
+    const high = Math.round(Math.min(height * 0.12, (height / rows) * 0.5));
+    return {
+      id: 7000 + at,
+      // No row stands exactly under the one before.
+      x: Math.round(((column + 0.12 + 0.22 * (row % 2)) * width) / columns),
+      y: Math.round(((row + 0.15 + 0.12 * (column % 2)) * height) / rows),
+      width: wide,
+      height: high,
+      is_active: true,
+      body: NOTE_BODIES[at % NOTE_BODIES.length] as string,
+    };
+  });
+}
+
+/** An artist's words, translated, with a few of DText's marks. */
+export const COMMENTARY: StandInCommentary = {
+  original_title: "Im Hafen",
+  original_description: "Eine kurze Seite zwischen zwei größeren.",
+  translated_title: "At the harbour",
+  translated_description:
+    'A short page I drew between two [b]bigger[/b] ones.\r\nThe boat comes back next week: "see here":[https://painter.example/harbour].',
 };
 
 /** The posts of a search, page by page: three a page, and two pages. */
@@ -136,6 +201,55 @@ export const POSTS: ReadonlyMap<number, StandInPost> = new Map(
     picture(2002, [1000, 1000]),
     picture(2003, [700, 900]),
   ].map((post) => [post.id, post]),
+);
+
+/** An artist as `/artists.json` answers them, with the fields the tool asks for. */
+export type StandInArtist = {
+  id: number;
+  name: string;
+  other_names: string[];
+  is_deleted: boolean;
+  is_banned: boolean;
+  tag: { post_count: number };
+  urls: { url: string; is_active: boolean }[];
+};
+
+/**
+ * The artists Danbooru has an entry of: the one of every post, with their
+ * accounts as Danbooru keeps them, several times and some of them closed, and
+ * a second one. `made_up_guest` is a tag without an entry.
+ */
+export const ARTISTS: ReadonlyMap<string, StandInArtist> = new Map(
+  [
+    {
+      id: 501,
+      name: "made_up_artist",
+      other_names: ["Made_Up_Artist", "Painter_Made-up", "mua_art"],
+      is_deleted: false,
+      is_banned: false,
+      tag: { post_count: 1445 },
+      urls: [
+        { url: "https://painter.example/gallery", is_active: true },
+        { url: "https://old-pictures.example/mua", is_active: false },
+        { url: "https://www.pixiv.net/stacc/mua-art", is_active: true },
+        { url: "https://www.pixiv.net/users/9100", is_active: true },
+        { url: "https://www.pixiv.net/fanbox/creator/9100", is_active: true },
+        { url: "https://mua-art.fanbox.cc", is_active: true },
+        { url: "https://x.com/i/user/9200", is_active: true },
+        { url: "https://x.com/made_up_artist", is_active: true },
+        { url: "https://twitter.com/mua_old", is_active: false },
+      ],
+    },
+    {
+      id: 502,
+      name: "made_up_painter",
+      other_names: [],
+      is_deleted: false,
+      is_banned: false,
+      tag: { post_count: 24 },
+      urls: [{ url: "https://x.com/made_up_painter", is_active: true }],
+    },
+  ].map((artist) => [artist.name, artist]),
 );
 
 const escape = (text: string) =>
@@ -341,23 +455,29 @@ ${main}
 
 /**
  * The posts page: the list of a search, `/` and `/posts?tags=…`, at `page`
- * (from 1) of `PAGES`. A signed-in account has the mode box in its sidebar.
+ * (from 1) of `PAGES`, after the posts `added` to it, which came since. A
+ * signed-in account has the mode box in its sidebar. Where `hidden` posts of
+ * the page are kept from the account, they are not in it, and it says so.
  * `csrfToken` is the session's token, which the page's meta carries.
  */
 export function postsPage({
   tags = "",
   user = DANBOORU_USER,
   page: at = 1,
+  added = [],
+  hidden = 0,
   csrfToken = PAGE_TOKEN,
   theme = "dark",
 }: {
   tags?: string;
   user?: DanbooruUser;
   page?: number;
+  added?: readonly number[];
+  hidden?: number;
   csrfToken?: string;
   theme?: DanbooruTheme;
 } = {}): string {
-  const ids = PAGES[at - 1] ?? [];
+  const ids = [...added, ...(PAGES[at - 1] ?? [])];
   return page(
     tags || "Posts",
     user,
@@ -380,6 +500,7 @@ export function postsPage({
           <div class="posts-container gap-2">
             ${ids.map((id) => postPreview(id, tags)).join("\n")}
           </div>
+          ${hidden ? `<div class="fineprint hidden-posts-notice">${hidden} post(s) on this page require a <a href="/upgrade">Gold account</a> to view.</div>` : ""}
         </div>
         ${paginator(tags, at, PAGES.length)}
       </div>

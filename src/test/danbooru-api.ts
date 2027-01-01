@@ -5,10 +5,11 @@
 // requests with it, and the browser tests' stand-in Danbooru answers Firefox's
 // with it, after checking a write as Rails does (`tests/e2e/danbooru.ts`).
 import {
+  ARTISTS,
   DANBOORU_USER,
   type DanbooruUser,
-  PAGES,
   POSTS,
+  type StandInArtist,
   type StandInPost,
 } from "./danbooru.ts";
 
@@ -20,6 +21,8 @@ export type DanbooruApi = {
   answer(method: string, url: URL): Answer | null;
   /** The posts, with their counts as votes and favourites changed them. */
   posts: Map<number, StandInPost>;
+  /** The artists there is an entry of, by their tag. */
+  artists: Map<string, StandInArtist>;
   /** The account's favourites. */
   favorites: Set<number>;
   /** The account's votes, by post: 1 or −1. */
@@ -31,20 +34,127 @@ const NOT_FOUND: Answer = {
   body: { success: false, message: "That record was not found." },
 };
 
-/** `value` with only the fields `only` names, as `only=` has Danbooru answer. */
+/**
+ * `value` with only the fields `only` names, as `only=` has Danbooru answer:
+ * `id,tag[post_count]` has the id, and of the tag its count alone.
+ */
 function only(value: object, fields: string | null): object {
   if (!fields) return value;
-  const wanted = new Set(fields.split(","));
-  return Object.fromEntries(Object.entries(value).filter(([key]) => wanted.has(key)));
+  // Split at the commas that are in no brackets.
+  const wanted = new Map(
+    (fields.match(/[^,[]+(\[[^\]]*\])?/g) ?? []).map((field) => {
+      const [name = "", inner] = field.split("[");
+      return [name, inner?.slice(0, -1) ?? null];
+    }),
+  );
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([key]) => wanted.has(key))
+      .map(([key, held]: [string, unknown]) => {
+        const inner = wanted.get(key) ?? null;
+        const within = (item: unknown) =>
+          typeof item === "object" && item !== null ? only(item, inner) : item;
+        return [key, Array.isArray(held) ? held.map(within) : within(held)];
+      }),
+  );
 }
 
-/** The ids an `id:` names, as `id:1,2,3`. */
-const idsOf = (term: string) =>
-  term
-    .slice("id:".length)
-    .split(",")
-    .map(Number)
-    .filter((id) => Number.isInteger(id));
+/** Whether `id` is one an `id:` names, in the forms of Danbooru's help: a list, a bound or a range. */
+function isIn(id: number, value: string): boolean {
+  const bound = value.match(/^(>=?|<=?)(\d+)$/);
+  const range = value.match(/^(\d*)(\.\.\.?)(\d*)$/);
+  if (bound) {
+    const n = Number(bound[2]);
+    if (bound[1] === ">") return id > n;
+    if (bound[1] === ">=") return id >= n;
+    return bound[1] === "<" ? id < n : id <= n;
+  }
+  if (range) {
+    const to = range[3] ? Number(range[3]) : Number.POSITIVE_INFINITY;
+    return id >= Number(range[1]) && (range[2] === "..." ? id < to : id <= to);
+  }
+  return value.split(",").map(Number).includes(id);
+}
+
+/**
+ * Whether a post is one of a search, as Danbooru reads it: terms side by side
+ * all hold, `or` holds looser than that, a group stands in parentheses, and
+ * `-` excludes. `order:` and `limit:` say nothing of which posts. Each `id:`
+ * but the last is passed over, as Danbooru's help says that two of one
+ * metatag do not work.
+ */
+function finds(
+  query: string,
+  post: StandInPost,
+  isFavorite: (name: string) => boolean,
+): boolean {
+  const tags = new Set(
+    [
+      post.tag_string_artist,
+      post.tag_string_copyright,
+      post.tag_string_character,
+      post.tag_string_general,
+      post.tag_string_meta,
+    ].flatMap((list) => list.split(" ")),
+  );
+  // A parenthesis is a group's where a term begins with it, and closes one where no tag's is open.
+  const words: string[] = [];
+  let depth = 0;
+  for (const written of query.split(/\s+/).filter(Boolean)) {
+    let word = written;
+    const opening = word.match(/^-?\(+/)?.[0] ?? "";
+    for (const sign of opening) words.push(sign);
+    depth += opening.replace("-", "").length;
+    word = word.slice(opening.length);
+    let closing = 0;
+    const count = (sign: string) => word.split(sign).length - 1;
+    while (depth > 0 && word.endsWith(")") && count(")") > count("(")) {
+      word = word.slice(0, -1);
+      closing += 1;
+      depth -= 1;
+    }
+    if (word) words.push(word);
+    for (let n = 0; n < closing; n += 1) words.push(")");
+  }
+  const lastId = words.findLastIndex((word) => word.startsWith("id:"));
+  let at = 0;
+
+  function holds(word: string, place: number): boolean {
+    if (word.startsWith("-")) return !holds(word.slice(1), place);
+    const [, name = "", value = ""] = word.match(/^([a-z]+):(.*)$/i) ?? [];
+    if (name === "order" || name === "limit") return true;
+    if (name === "id") return place !== lastId || isIn(post.id, value);
+    if (name === "rating") return value.split(",").includes(post.rating);
+    if (name === "fav") return isFavorite(value.toLowerCase());
+    return tags.has(word.toLowerCase());
+  }
+  function all(): boolean {
+    let held = true;
+    while (at < words.length && words[at] !== ")" && words[at] !== "or") {
+      const excluded = words[at] === "-" && words[at + 1] === "(";
+      if (excluded) at += 1;
+      if (words[at] === "(") {
+        at += 1;
+        const inside = either();
+        at += 1;
+        held = inside !== excluded && held;
+      } else {
+        held = holds(words[at] ?? "", at) && held;
+        at += 1;
+      }
+    }
+    return held;
+  }
+  function either(): boolean {
+    let held = all();
+    while (words[at] === "or") {
+      at += 1;
+      held = all() || held;
+    }
+    return held;
+  }
+  return either();
+}
 
 /**
  * The API of a stand-in Danbooru signed in as `user` (nobody where null),
@@ -62,34 +172,47 @@ export function danbooruApi({
   const posts = new Map([...POSTS].map(([id, post]) => [id, { ...post }]));
   const state: DanbooruApi = {
     posts,
+    artists: new Map(ARTISTS),
     favorites: new Set(favorites),
     votes: new Map(votes),
     answer,
   };
 
+  /** The posts of the request's search. */
+  const found = (url: URL) =>
+    [...posts.values()].filter((post) =>
+      finds(
+        url.searchParams.get("tags") ?? "",
+        post,
+        (name) => user?.name.toLowerCase() === name && state.favorites.has(post.id),
+      ),
+    );
+
   function search(url: URL): Answer {
-    const terms = (url.searchParams.get("tags") ?? "").split(" ").filter(Boolean);
-    const idTerm = terms.find((term) => term.startsWith("id:"));
-    const favTerm = terms.find((term) => term.toLowerCase().startsWith("fav:"));
-    const page = Number(url.searchParams.get("page") ?? 1);
-    let found: StandInPost[] = idTerm
-      ? idsOf(idTerm).flatMap((id) => posts.get(id) ?? [])
-      : (PAGES[page - 1] ?? []).flatMap((id) => posts.get(id) ?? []);
-    if (favTerm) {
-      const name = favTerm.slice("fav:".length).toLowerCase();
-      found =
-        user?.name.toLowerCase() === name
-          ? found.filter((post) => state.favorites.has(post.id))
-          : [];
-    }
-    // Danbooru lists the newest first, whatever order `id:` names them in.
-    found.sort((a, b) => b.id - a.id);
+    const tags = url.searchParams.get("tags") ?? "";
+    // The newest first, whatever order `id:` names them in, or the best first.
+    const listed = found(url).sort((a, b) =>
+      /(^|\s)order:score(\s|$)/.test(tags) && a.score !== b.score
+        ? b.score - a.score
+        : b.id - a.id,
+    );
     const limit = Number(url.searchParams.get("limit") ?? 20);
     return {
       status: 200,
-      body: found
+      body: listed
         .slice(0, limit)
         .map((post) => only(post, url.searchParams.get("only"))),
+    };
+  }
+
+  function artistsOf(url: URL): Answer {
+    const names = (url.searchParams.get("search[name_comma]") ?? "").split(",");
+    return {
+      status: 200,
+      body: names
+        .flatMap((name) => state.artists.get(name) ?? [])
+        .slice(0, Number(url.searchParams.get("limit") ?? 20))
+        .map((artist) => only(artist, url.searchParams.get("only"))),
     };
   }
 
@@ -157,7 +280,8 @@ export function danbooruApi({
           : NOT_FOUND;
       }
       if (path === "/counts/posts.json")
-        return { status: 200, body: { counts: { posts: posts.size } } };
+        return { status: 200, body: { counts: { posts: found(url).length } } };
+      if (path === "/artists.json") return artistsOf(url);
       if (path === "/post_votes.json") return votesOf(url);
       return null;
     }

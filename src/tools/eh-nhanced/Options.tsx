@@ -6,6 +6,7 @@ import { FoundFlag } from "@/ui/found-rows";
 import { Problem, Standing, type Tone } from "@/ui/standing";
 import { ToolGroup } from "@/ui/tool-group";
 import { ToolPart, ToolSection } from "@/ui/tool-section";
+import { LibrarySettings } from "./LibrarySettings";
 import {
   exportFile,
   exportName,
@@ -31,8 +32,8 @@ const ORIGINS = [...SITE_ORIGINS, ...API_ORIGINS, ...TRACKER_ORIGINS];
 
 /**
  * EH nHanced's section of the options page: the query builder's option,
- * its four lists with their scores, Transmission's settings, and what the
- * user script kept, brought over. A change counts at once, in every
+ * its four lists with their scores, Transmission's settings, LANraragi's,
+ * and what the user script kept, brought over. A change counts at once, in every
  * E-Hentai tab that is open, and there is nothing to save.
  */
 export function EhNhancedOptions() {
@@ -106,6 +107,7 @@ export function EhNhancedOptions() {
           </ToolGroup>
           <TagLists kept={kept} keep={keep} say={say} />
           <TransmissionSettings say={say} />
+          <LibrarySettings say={say} />
           <ScriptImport onImport={importFound} onExport={exportKept} />
         </>
       ) : (

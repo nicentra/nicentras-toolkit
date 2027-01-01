@@ -5,6 +5,7 @@
 // preview's values are among them, so that what the script kept is brought
 // over once.
 import { storage, type WxtStorageItem } from "#imports";
+import { forgetOthers } from "./new-posts";
 
 /** A search the owner saved: its name, empty where it is called by its query. */
 export type SavedSearch = { name: string; query: string };
@@ -118,12 +119,14 @@ const RULES = {
   loopVideos: notOff,
   /** The site's "Gallery" mode: a click on a thumbnail opens the preview. */
   galleryMode: onlyOn,
+  /** The preview lays a picture's notes over it, and shows its artist's words: none of the script's (#111). */
+  showText: onlyOn,
 } satisfies Record<string, (value?: unknown) => unknown>;
 
 export type Settings = { [K in keyof typeof RULES]: ReturnType<(typeof RULES)[K]> };
 export type SettingName = keyof Settings;
 
-/** Every value the tool keeps, in the order the script lists them. */
+/** Every value the tool keeps, in the order the script lists them, then the tool's own. */
 export const SETTING_NAMES = Object.keys(RULES) as SettingName[];
 
 /** Whether `name` is the name of a value the tool keeps. */
@@ -168,14 +171,13 @@ export async function getAll(): Promise<Settings> {
 }
 
 /** Keep a value, as its rule reads it. */
-export async function set<K extends SettingName>(
-  name: K,
-  value: Settings[K],
-): Promise<void> {
-  await ITEMS[name].setValue(readSetting(name, value));
-}
+export const set = <K extends SettingName>(name: K, value: Settings[K]) =>
+  setSome({ [name]: value } as unknown as Partial<Settings>);
 
-/** Keep several values at once, each as its rule reads it. */
+/**
+ * Keep several values at once, each as its rule reads it. What is kept of a
+ * search's new posts goes with the search (#109), wherever it is taken out.
+ */
 export async function setSome(values: Partial<Settings>): Promise<void> {
   await storage.setItems(
     SETTING_NAMES.filter((name) => values[name] !== undefined).map((name) => ({
@@ -183,6 +185,12 @@ export async function setSome(values: Partial<Settings>): Promise<void> {
       value: readSetting(name, values[name]),
     })),
   );
+  // The list is kept by now: an entry left over does no harm, and goes with
+  // the next change of it.
+  if (values.savedSearches)
+    await forgetOthers(readSetting("savedSearches", values.savedSearches)).catch(
+      () => undefined,
+    );
 }
 
 /**

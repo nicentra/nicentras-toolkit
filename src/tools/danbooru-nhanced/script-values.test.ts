@@ -39,8 +39,10 @@ describe("the user script's values, as Tampermonkey gives them", () => {
     });
   });
 
-  it("passes over a key that is not the script's, and its own mark of a migration", () => {
-    expect(found({ migrated: true, theme: "dark", galleryMode: true })).toEqual({
+  it("passes over a key that is not the script's, its own mark of a migration, and a value of the tool's own", () => {
+    expect(
+      found({ migrated: true, theme: "dark", showText: true, galleryMode: true }),
+    ).toEqual({
       searches: null,
       settings: { galleryMode: true },
     });

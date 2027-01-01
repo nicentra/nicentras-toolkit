@@ -1,30 +1,47 @@
 // A panel over a button of a bar at the foot of a preview, as the tags are
 // shown: while the pointer is on the button or on the panel, or until it is
 // closed once a click or a key pinned it. What is in it, and how it looks,
-// is the tool's.
+// is the tool's. Where it is opened by something else than a button (the
+// artists' names, which are links), the tool says when the pointer is on that.
 
 /** How long the pointer may be off both before an unpinned panel closes, in ms. */
 const LINGER = 200;
 
 export type Panel = {
   readonly isOpen: boolean;
+  /** Whether a click or a key pinned it open. */
+  readonly isPinned: boolean;
   show(): void;
   hide(): void;
+  /** Close it in a moment, unless it is pinned or the pointer comes to it: the pointer left what opened it. */
+  leave(): void;
   /** Pin it open, or close it where it is pinned. */
   toggle(): void;
-  /** Put it over its button, its right edge at the button's, within the window. */
+  /** Put it over its button, one edge at the button's (`edge`), within the window. */
   position(): void;
 };
 
 export function panelOver({
   button,
+  over = () => button as HTMLElement,
+  edge = "right",
+  gap = 8,
   panel,
   root,
   maxWidth,
   onShow,
 }: {
-  /** The button, whose `aria-expanded` says whether the panel is open. */
-  button: HTMLElement;
+  /**
+   * The button, whose `aria-expanded` says whether the panel is open, and
+   * which opens it under the pointer. Without one, the tool opens it.
+   */
+  button?: HTMLElement;
+  /** What it stands over as it is positioned: the button, unless said. */
+  over?: () => HTMLElement;
+  /** Which of its edges is at that of what it stands over. */
+  edge?: "left" | "right";
+  /** How far above it, in px. */
+  gap?: number;
   /** The panel, `position: fixed`, and `hidden` while it is closed. */
   panel: HTMLElement;
   /** What both are in, which covers the window: a press elsewhere in it closes a pinned panel. */
@@ -39,21 +56,22 @@ export function panelOver({
 
   function position() {
     if (panel.hidden) return;
-    const rect = button.getBoundingClientRect();
+    const rect = over().getBoundingClientRect();
     const viewport = root.clientWidth;
     const style = panel.style;
-    style.bottom = `${root.clientHeight - rect.top + 8}px`;
-    style.maxHeight = `${Math.max(120, rect.top - 16)}px`;
+    style.bottom = `${root.clientHeight - rect.top + gap}px`;
+    style.maxHeight = `${Math.max(120, rect.top - gap - 8)}px`;
     style.maxWidth = `${Math.min(maxWidth, viewport - 16)}px`;
     const width = panel.offsetWidth;
-    style.left = `${Math.max(8, Math.min(rect.right - width, viewport - width - 8))}px`;
+    const left = edge === "left" ? rect.left : rect.right - width;
+    style.left = `${Math.max(8, Math.min(left, viewport - width - 8))}px`;
   }
 
   function show() {
     clearTimeout(timer);
     if (!panel.hidden) return;
     panel.hidden = false;
-    button.setAttribute("aria-expanded", "true");
+    button?.setAttribute("aria-expanded", "true");
     onShow();
     position();
   }
@@ -62,7 +80,13 @@ export function panelOver({
     clearTimeout(timer);
     pinned = false;
     panel.hidden = true;
-    button.setAttribute("aria-expanded", "false");
+    button?.setAttribute("aria-expanded", "false");
+  }
+
+  function leave() {
+    if (pinned) return;
+    clearTimeout(timer);
+    timer = setTimeout(hide, LINGER);
   }
 
   function toggle() {
@@ -74,27 +98,29 @@ export function panelOver({
     show();
   }
 
-  for (const el of [button, panel]) {
+  for (const el of button ? [button, panel] : [panel]) {
     el.addEventListener("pointerenter", (event) => {
       if (event.pointerType === "mouse") show();
     });
     el.addEventListener("pointerleave", (event) => {
-      if (event.pointerType !== "mouse" || pinned) return;
-      clearTimeout(timer);
-      timer = setTimeout(hide, LINGER);
+      if (event.pointerType === "mouse") leave();
     });
   }
   root.addEventListener("pointerdown", (event) => {
     const target = event.target as Node;
-    if (pinned && !panel.contains(target) && !button.contains(target)) hide();
+    if (pinned && !panel.contains(target) && !button?.contains(target)) hide();
   });
 
   return {
     get isOpen() {
       return !panel.hidden;
     },
+    get isPinned() {
+      return pinned;
+    },
     show,
     hide,
+    leave,
     toggle,
     position,
   };

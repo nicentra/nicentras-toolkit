@@ -1,6 +1,7 @@
 // The link of an artwork that is copied: its own page on pixiv, or the same
 // page on phixiv, which Discord shows with the artwork (phixiv's README: the
 // domain of a pixiv link replaced, `https://www.phixiv.net/artworks/<id>`).
+// One image of a work has a link of its own at both (#107).
 // And the artwork an address of pixiv's is of.
 
 /** The hosts a work's link may be copied on, in the order the options page offers them. */
@@ -16,9 +17,17 @@ export const isLinkHost = (value: unknown): value is LinkHost =>
 export const isWorkId = (value: unknown): value is string =>
   typeof value === "string" && /^[1-9]\d{0,15}$/.test(value);
 
-/** The link copied of a work: `https://<host>/artworks/<id>`. */
-export function workLink(host: LinkHost, id: string | number): string {
-  return `https://${host}/artworks/${id}`;
+/**
+ * The link copied of a work: `https://<host>/artworks/<id>`, or of its image
+ * `image`, counted from 1. The first image's is the work's own. From the
+ * second on, phixiv's `/<n>` gives Discord that image, and sends a browser on
+ * to pixiv's `#<n>`, which opens the work at it; pixiv has no `/<n>` (seen on
+ * both, signed out, 2027-01-01).
+ */
+export function workLink(host: LinkHost, id: string | number, image = 1): string {
+  const work = `https://${host}/artworks/${id}`;
+  if (image <= 1) return work;
+  return host === "www.phixiv.net" ? `${work}/${image}` : `${work}#${image}`;
 }
 
 /**

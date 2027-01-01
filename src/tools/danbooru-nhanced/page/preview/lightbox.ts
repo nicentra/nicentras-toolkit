@@ -27,7 +27,9 @@ import { onSwipe } from "@/page/swipe";
 import { RATINGS, type User } from "../../query";
 import type { Settings } from "../../settings";
 import { debounce, h, icon } from "../h";
-import { toast } from "../overlays";
+import { dialogIsOpen, toast } from "../overlays";
+import { type ArtistCard, createArtistCard, type Saving } from "./artist-card";
+import type { ArtistStore } from "./artist-store";
 import { keyAction } from "./keys";
 import { handOff, type Pagination, pageLink, currentPage } from "./pages";
 import {
@@ -41,6 +43,7 @@ import {
 } from "./post";
 import type { PostStore } from "./post-store";
 import type { ShareButton } from "./share-button";
+import { createPictureText } from "./text";
 
 /** The thumbnails of the page's list, in its order: those shown (not blacklisted). */
 export const visibleArticles = (): HTMLElement[] =>
@@ -58,7 +61,13 @@ const RATING_LABELS: Record<string, string> = Object.fromEntries(
 /** The settings the preview reads, as they are now. */
 export type PreviewSettings = Pick<
   Settings,
-  "crossPage" | "imageQuality" | "loopVideos" | "volume" | "sound" | "preloadRange"
+  | "crossPage"
+  | "imageQuality"
+  | "loopVideos"
+  | "volume"
+  | "sound"
+  | "preloadRange"
+  | "showText"
 >;
 
 export type Lightbox = {
@@ -66,6 +75,8 @@ export type Lightbox = {
   /** Open the preview at a thumbnail of the page's list, or show it where it is open. */
   open(article: HTMLElement): void;
   close(): void;
+  /** Show the post as the settings say now, where the preview is open: whether with its text. */
+  update(): void;
 };
 
 /** Name an icon-only button, for the pointer and for a screen reader alike. */
@@ -84,6 +95,8 @@ function destroyVideo(video: HTMLVideoElement) {
 export function createLightbox({
   user,
   store,
+  artists: artistStore,
+  saving,
   pagination,
   kept,
   keep,
@@ -94,11 +107,15 @@ export function createLightbox({
 }: {
   user: User;
   store: PostStore;
+  /** What the card of the artist shows (#110). */
+  artists: ArtistStore;
+  /** The saved searches, one of which the card keeps. */
+  saving: Saving;
   pagination: Pagination;
   /** The settings as they are now, which the caller keeps current. */
   kept: PreviewSettings;
-  /** Keep a change of the settings the preview makes: a video's sound and volume. */
-  keep: (values: Partial<Pick<Settings, "sound" | "volume">>) => void;
+  /** Keep a change of the settings the preview makes: a video's sound and volume, and whether the picture's text is shown. */
+  keep: (values: Partial<Pick<Settings, "sound" | "volume" | "showText">>) => void;
   /** Told when the preview closed, with the pointer where it is. */
   onClosed: () => void;
   /** Go to another page of the site. */
@@ -159,12 +176,19 @@ export function createLightbox({
     const nextButton = button("dbx-lb-nav dbx-lb-next", "Next (→)", ChevronRight, () =>
       go(1),
     );
+    const closeButton = button("dbx-lb-close", "Close (Esc)", X, () => close());
     const stage = h("div", { class: "dbx-lb-stage" }, [
       frame,
       prevButton,
       nextButton,
-      button("dbx-lb-close", "Close (Esc)", X, () => close()),
+      closeButton,
     ]);
+    const text = createPictureText({
+      stage,
+      controls: [prevButton, nextButton, closeButton],
+      onToggle: toggleText,
+    });
+    frame.after(...text.parts);
 
     const counter = h("span", { class: "dbx-lb-counter" });
     const pageInfo = h("span", { class: "dbx-lb-page" });
@@ -245,6 +269,7 @@ export function createLightbox({
       h("div", { class: "dbx-lb-group" }, [counter, pageInfo, artists, rating, meta]),
       h("div", { class: "dbx-lb-spacer" }),
       h("div", { class: "dbx-lb-group" }, [
+        text.button,
         user.signedIn
           ? h("div", { class: "dbx-lb-group" }, [upButton, score, downButton])
           : score,
@@ -276,18 +301,31 @@ export function createLightbox({
     stage.addEventListener("click", (event) => {
       if (event.target === stage) close();
     });
+    // Never both open: what opens closes the other.
+    const card: ArtistCard = createArtistCard({
+      names: artists,
+      root,
+      store: artistStore,
+      saving,
+      onShow: () => tags.hide(),
+    });
     const tags = panelOver({
       button: tagsButton,
       panel: tagsPanel,
       root,
       maxWidth: 36 * 16,
       onShow: () => {
+        card.hide();
         delete tagsPanel.dataset.postId;
         renderTags(post());
       },
     });
     onSwipe(stage, go);
 
+    // The stage changes with the window, and as the bar takes another line.
+    const resized = new ResizeObserver(layout);
+    resized.observe(stage, { box: "border-box" });
+    signal?.addEventListener("abort", () => resized.disconnect());
     store.onChange = () => {
       if (isOpen) render();
     };
@@ -309,11 +347,12 @@ export function createLightbox({
       frame,
       placeholder,
       message,
+      text,
       prevButton,
       nextButton,
       counter,
       pageInfo,
-      artists,
+      card,
       rating,
       meta,
       upButton,
@@ -338,6 +377,7 @@ export function createLightbox({
   const onResize = debounce(() => {
     layout();
     built?.tags.position();
+    built?.card.position();
   }, 50);
 
   function open(at: HTMLElement) {
@@ -370,6 +410,7 @@ export function createLightbox({
     turning = false;
     token++;
     built.tags.hide();
+    built.card.hide();
     clearMedia();
     clearPreloads();
     built.root.classList.remove("dbx-open");
@@ -433,18 +474,21 @@ export function createLightbox({
   }
 
   // The frame takes the post's proportions, so that the placeholder and the
-  // picture over it line up.
+  // picture over it line up, and the post's text is laid over it.
   function layout() {
     if (!isOpen) return;
-    const { stage, frame } = parts();
+    const { stage, frame, text } = parts();
     const known = post();
     const thumbnail = article().querySelector("img.post-preview-image, img");
     const width = known?.image_width || Number(thumbnail?.getAttribute("width")) || 1;
     const height =
       known?.image_height || Number(thumbnail?.getAttribute("height")) || 1;
-    const fitted = fit(stage, width, height, !!known);
-    frame.style.width = `${fitted.width}px`;
-    frame.style.height = `${fitted.height}px`;
+    text.arrange(kept.showText, { width, height }, () => {
+      const fitted = fit(stage, width, height, !!known);
+      frame.style.width = `${fitted.width}px`;
+      frame.style.height = `${fitted.height}px`;
+      return { x: frame.offsetLeft, y: frame.offsetTop, ...fitted };
+    });
   }
 
   function mount(shown: Post) {
@@ -551,14 +595,8 @@ export function createLightbox({
     name(p.prevButton, atStart ? "Previous page (←)" : "Previous (←)");
     name(p.nextButton, atEnd ? "Next page (→)" : "Next (→)");
 
-    p.artists.replaceChildren(
-      ...(shown ? tagsOf(shown, "artist") : []).map((tag) =>
-        h("a", {
-          href: `/posts?tags=${encodeURIComponent(tag)}`,
-          text: tag.replace(/_/g, " "),
-        }),
-      ),
-    );
+    p.text.turnTo(shown);
+    p.card.turnTo(id, shown ? tagsOf(shown, "artist") : null);
 
     const rating = shown?.rating || at.dataset.rating;
     p.rating.dataset.rating = rating ?? "";
@@ -692,6 +730,12 @@ export function createLightbox({
     soundButton.setAttribute("aria-pressed", String(!muted));
   }
 
+  function toggleText() {
+    if (parts().text.button.hidden) return;
+    keep({ showText: !kept.showText });
+    layout();
+  }
+
   function toggleSound() {
     if (!isVideo(media)) return;
     media.muted = !media.muted;
@@ -718,7 +762,8 @@ export function createLightbox({
   }
 
   function onKeyDown(event: KeyboardEvent) {
-    if (!isOpen) return;
+    // A dialog over the preview ("Save search") takes its own keys.
+    if (!isOpen || dialogIsOpen()) return;
     const onControl =
       event.target instanceof Element &&
       !!event.target.closest(".dbx-lb button, .dbx-lb a");
@@ -728,7 +773,7 @@ export function createLightbox({
     event.stopImmediatePropagation();
     if (!what.action) return;
     event.preventDefault();
-    const { tags, openLink } = parts();
+    const { tags, card, openLink } = parts();
     switch (what.action) {
       case "previous":
         go(-1);
@@ -738,10 +783,18 @@ export function createLightbox({
         break;
       case "escape":
         if (tags.isOpen) tags.hide();
+        else if (card.isOpen) card.hide();
         else close();
         break;
       case "tags":
         tags.toggle();
+        break;
+      case "artist":
+        // Held down, it would open and close.
+        if (!event.repeat) card.toggle();
+        break;
+      case "text":
+        if (!event.repeat) toggleText();
         break;
       case "close":
         close();
@@ -763,6 +816,10 @@ export function createLightbox({
         break;
       case "sound":
         toggleSound();
+        break;
+      case "share":
+        // Held down, it would share, and then take the share back.
+        if (!event.repeat) share?.button.click();
         break;
     }
   }
@@ -823,5 +880,8 @@ export function createLightbox({
     },
     open,
     close,
+    update: () => {
+      if (isOpen) layout();
+    },
   };
 }

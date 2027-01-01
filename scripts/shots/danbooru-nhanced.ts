@@ -9,9 +9,11 @@
 // where pixiv could not tell (signed out), and says whether the work is
 // bookmarked where it could, once not and once so (#81); 1002 has its source
 // on the stand-in Twitter, shown once not seen there and once seen liked and
-// retweeted (#81). In Danbooru's light theme: the filter bar, and the preview
+// retweeted (#81). The card of the artist (#110) is of one, of two, and of
+// one that Danbooru has no entry of. In Danbooru's light theme: the filter bar, and the preview
 // with what came of a share, once shared and once not (#97).
 import { By } from "selenium-webdriver";
+import { COMMENTARY, notesOn } from "../../src/test/danbooru.ts";
 import { PIXIV_WORK } from "../../src/test/pixiv.ts";
 import { X_POSTS } from "../../src/test/x.ts";
 import { openDanbooru } from "../../tests/e2e/danbooru.ts";
@@ -78,6 +80,44 @@ async function menu(scene: Scene): Promise<void> {
   );
 }
 
+/** Saved searches as the owner has them, with what each had new when it was last asked. */
+const NEWS = [
+  { name: "Lighthouses", query: "lighthouse", count: 0 },
+  { name: "Made-up Painter", query: "made_up_artist", count: 3 },
+  { name: "Cats at night", query: "order:score two_cats night", count: 11 },
+  { name: "Snow, general only", query: "rating:g snow", count: null },
+  { name: "", query: "harbor_(place)", count: 1234 },
+];
+
+/** The menu of saved searches on the first of `searches`, with what is new in each. */
+async function menuWithNews(
+  scene: Scene,
+  searches: readonly { name: string; query: string; count: number | null }[],
+): Promise<void> {
+  const [current] = searches;
+  if (!current) return;
+  await scene.keep({
+    "danbooruNhanced.savedSearches": searches.map(({ name, query }) => ({
+      name,
+      query,
+    })),
+    ...Object.fromEntries(
+      searches.map(({ query, count }) => [
+        `danbooruNhanced.new.${query}`,
+        { newest: 1003, opened: true, count, at: Date.now() },
+      ]),
+    ),
+  });
+  await openDanbooru(scene.driver, `/posts?tags=${encodeURIComponent(current.query)}`);
+  await scene.driver
+    .findElement(By.css('.dbx-pill[aria-haspopup="menu"]:has(.dbx-new)'))
+    .click();
+  await scene.waitFor(
+    By.css(".dbx-saved-list .dbx-menu-new .dbx-new"),
+    "What is new in the saved searches",
+  );
+}
+
 /** The preview open on a post, the first by default, its picture loaded. */
 async function preview(scene: Scene, id = 1001): Promise<void> {
   const { driver } = scene;
@@ -132,6 +172,47 @@ async function shared(scene: Scene): Promise<void> {
     scene,
     "The share on pixiv",
     `Copied the link, bookmarked on pixiv, and followed ${PIXIV_WORK.userName}.`,
+  );
+}
+
+/** The preview of a post with `count` notes and, where asked for, its artist's words, its text shown. */
+async function pictureText(
+  scene: Scene,
+  id: 1001 | 1002,
+  count: number,
+  words = false,
+): Promise<void> {
+  const post = scene.danbooru.api.posts.get(id);
+  if (post) {
+    post.notes = notesOn(count, post.image_width, post.image_height);
+    if (words) post.artist_commentary = COMMENTARY;
+  }
+  await preview(scene, id);
+  await scene.driver.actions().sendKeys("r").perform();
+  await scene.waitFor(
+    By.css('.dbx-lb.dbx-open .dbx-lb-text-btn[aria-pressed="true"]'),
+    "The picture's text",
+  );
+}
+
+/** The preview with the card of the post's artists pinned, `names` their tags. */
+async function artistCard(
+  scene: Scene,
+  names: string,
+  theme: "dark" | "light" = "dark",
+): Promise<void> {
+  scene.danbooru.theme = theme;
+  const post = scene.danbooru.api.posts.get(1001);
+  if (post) post.tag_string_artist = names;
+  await preview(scene);
+  await scene.driver.actions().sendKeys("c").perform();
+  await scene.waitUntil(
+    () =>
+      scene.driver.executeScript<boolean>(
+        `const card = document.querySelector(".dbx-lb-card:not([hidden])");
+         return !!card && !card.textContent.includes("Asking Danbooru");`,
+      ),
+    "The card of the artist, answered,",
   );
 }
 
@@ -232,6 +313,39 @@ export const DANBOORU_NHANCED_STATES: State[] = [
   { tool, name: "saved-searches", page: "site", reach: menu },
   {
     tool,
+    name: "saved-searches-new",
+    page: "site",
+    reach: (scene) => menuWithNews(scene, NEWS),
+  },
+  {
+    tool,
+    name: "saved-searches-new-light",
+    page: "site",
+    reach: async (scene) => {
+      scene.danbooru.theme = "light";
+      await menuWithNews(scene, NEWS);
+    },
+  },
+  {
+    tool,
+    name: "saved-searches-new-long",
+    page: "site",
+    reach: async (scene) => {
+      await menuWithNews(
+        scene,
+        Array.from({ length: 40 }, (_, at) => ({
+          name: at % 4 ? `Made-up search ${at + 1}` : "",
+          query: `made_up_${at + 1}${at % 5 ? "" : " with_a_rather_long_name_of_a_tag_(stand_in) order:score"}`,
+          count: at % 7 === 3 ? null : at % 3 ? 0 : at * 9,
+        })),
+      );
+      await scene.driver.executeScript(
+        `document.querySelector(".dbx-saved-list").scrollTop = 700;`,
+      );
+    },
+  },
+  {
+    tool,
     name: "save-search",
     page: "site",
     reach: async (scene) => {
@@ -257,6 +371,54 @@ export const DANBOORU_NHANCED_STATES: State[] = [
         By.css(".dbx-lb.dbx-open .dbx-lb-tags:not([hidden])"),
         "The preview's tags",
       );
+    },
+  },
+  {
+    tool,
+    name: "preview-artist",
+    page: "site",
+    reach: (scene) => artistCard(scene, "made_up_artist"),
+  },
+  {
+    tool,
+    name: "preview-artist-light",
+    page: "site",
+    reach: (scene) => artistCard(scene, "made_up_artist", "light"),
+  },
+  {
+    tool,
+    name: "preview-artists",
+    page: "site",
+    reach: (scene) => artistCard(scene, "made_up_artist made_up_painter"),
+  },
+  {
+    tool,
+    name: "preview-artist-unknown",
+    page: "site",
+    reach: (scene) => artistCard(scene, "made_up_guest"),
+  },
+  // A tall picture and a wide one, each with few notes and with many.
+  ...([1001, 1002] as const).flatMap((id) =>
+    [2, 8, 16, 30].map((count): State => ({
+      tool,
+      name: `preview-text-${id === 1001 ? "tall" : "wide"}-${count}`,
+      page: "site",
+      reach: (scene) => pictureText(scene, id, count, count === 2 || count === 30),
+    })),
+  ),
+  {
+    tool,
+    name: "preview-text-words",
+    page: "site",
+    reach: (scene) => pictureText(scene, 1002, 0, true),
+  },
+  {
+    tool,
+    name: "preview-text-light",
+    page: "site",
+    reach: async (scene) => {
+      scene.danbooru.theme = "light";
+      await pictureText(scene, 1001, 2, true);
     },
   },
   {

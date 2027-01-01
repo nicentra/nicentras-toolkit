@@ -245,6 +245,38 @@ html.dbx-ui {
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .dbx-saved-list {
+    min-width: min(21rem, calc(100vw - 2rem));
+  }
+  /*
+   * What is new in a saved search (#109). Its room is there from the start,
+   * and its number no higher than a line, so that nothing moves as it comes.
+   */
+  .dbx-menu-new {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: flex-end;
+    width: 5.75rem;
+    height: 1.2rem;
+    margin-left: auto;
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+  .dbx-new {
+    padding: 0 0.55rem;
+    border-radius: 999px;
+    background: var(--link-color);
+    /* The page's own ground: white on the light theme's blue, dark on the dark theme's. */
+    color: var(--body-background-color);
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1.2rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .dbx-nothing-new {
+    color: var(--muted-text-color);
+  }
   .dbx-popover-filter {
     width: 100%;
     box-sizing: border-box;
@@ -794,6 +826,7 @@ html.dbx-ui {
   .dbx-lb-fav.dbx-active .dbx-icon {
     fill: currentColor;
   }
+  .dbx-lb-text-btn[aria-pressed="true"],
   .dbx-lb-tags-btn[aria-expanded="true"] {
     background: rgba(255, 255, 255, 0.1);
     color: #fff;
@@ -862,6 +895,240 @@ html.dbx-ui {
   }
   .dbx-lb-tag-meta:hover {
     color: var(--dbx-meta-hover);
+  }
+  /*
+   * The picture's text (#111). What lies over the picture takes no pointer,
+   * so that the picture keeps its clicks; where it all stands is the code's.
+   */
+  .dbx-lb-notes {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  .dbx-lb-note,
+  .dbx-lb-note-words {
+    position: absolute;
+    box-sizing: border-box;
+  }
+  .dbx-lb-note {
+    border: 1px dashed rgba(255, 255, 255, 0.9);
+    /* A dark line beside the light one, so that it is seen on any picture. */
+    outline: 1px dashed rgba(0, 0, 0, 0.55);
+    background: rgba(255, 255, 238, 0.22);
+  }
+  .dbx-lb-note-words {
+    width: max-content;
+    overflow: hidden;
+    padding: 0.3rem 0.55rem;
+    border: 1px solid #444;
+    border-radius: 4px;
+    background: #fffee8;
+    color: #111;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4);
+  }
+  .dbx-lb-note-words a {
+    color: #0b57c2;
+  }
+  .dbx-lb-note-number {
+    flex-shrink: 0;
+    box-sizing: border-box;
+    min-width: 1.4rem;
+    padding: 0 0.25rem;
+    border-radius: 3px;
+    background: #fffee8;
+    color: #111;
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1.15rem;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+  /* In the corner of its place, so that what is in the place is seen. */
+  .dbx-lb-note > .dbx-lb-note-number {
+    position: absolute;
+    top: -0.45rem;
+    left: -0.45rem;
+    box-shadow: 0 0 0 1px #444;
+  }
+  .dbx-lb-notes:not(.dbx-numbered) .dbx-lb-note-number {
+    display: none;
+  }
+  .dbx-lb-large {
+    font-size: 1.25em;
+  }
+  .dbx-lb-words {
+    position: absolute;
+    box-sizing: border-box;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0.75rem 0.9rem;
+    border-radius: 6px;
+    background: rgba(22, 22, 26, 0.98);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+  .dbx-lb-words h3 {
+    margin-top: 0;
+    line-height: 1.4;
+  }
+  .dbx-lb-words a {
+    color: var(--dbx-general);
+  }
+  .dbx-lb-words section:not([hidden]) + section:not([hidden]) {
+    margin-top: 0.75rem;
+    padding-top: 0.65rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+  }
+  .dbx-lb-commentary > div {
+    max-width: 70ch;
+  }
+  .dbx-lb-commentary-title {
+    font-weight: 700;
+  }
+  .dbx-lb-note-list {
+    columns: 240px;
+    column-gap: 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .dbx-lb-note-list > li {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0.15rem 0;
+    break-inside: avoid;
+  }
+  .dbx-lb-note-list > li > div {
+    min-width: 0;
+  }
+  /* The card of the artist (#110), a panel as the tags' is. Its width is the code's (`WIDTH`). */
+  .dbx-lb-card {
+    position: fixed;
+    box-sizing: border-box;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    width: 400px;
+    padding: 0 1rem;
+    border-radius: 6px;
+    background: rgba(22, 22, 26, 0.98);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.6);
+  }
+  .dbx-lb-card p {
+    margin: 0;
+  }
+  .dbx-lb-card-artist,
+  .dbx-lb-card > .dbx-lb-card-note {
+    padding: 0.9rem 0;
+  }
+  .dbx-lb-card-artist + .dbx-lb-card-artist {
+    border-top: 1px solid rgba(255, 255, 255, 0.2);
+  }
+  .dbx-lb-card-name {
+    margin: 0;
+    font-size: 1rem;
+    line-height: 1.4;
+    font-weight: 700;
+    color: var(--dbx-artist);
+    overflow-wrap: anywhere;
+  }
+  .dbx-lb-card-others {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.75rem;
+    line-height: 1.5;
+    color: rgba(255, 255, 255, 0.55);
+  }
+  .dbx-lb-card-artist > .dbx-lb-card-note {
+    margin-top: 0.35rem;
+  }
+  .dbx-lb-card-note {
+    color: rgba(255, 255, 255, 0.7);
+  }
+  .dbx-lb-card-pages {
+    display: grid;
+    grid-template-columns: fit-content(8rem) minmax(0, 1fr);
+    column-gap: 1rem;
+    margin: 0.6rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .dbx-lb-card-pages > li {
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-column: 1 / -1;
+    align-items: center;
+    min-height: 2.1rem;
+    margin: 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  .dbx-lb-card-site {
+    min-width: 3.5rem;
+    font-size: 0.8125rem;
+    color: rgba(255, 255, 255, 0.55);
+  }
+  .dbx-lb-card-site,
+  .dbx-lb-card-closed,
+  .dbx-lb-card-pages a > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .dbx-lb-card-pages a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-width: 0;
+    padding: 0.35rem 0;
+    color: var(--dbx-general);
+  }
+  .dbx-lb-card-pages a:hover {
+    color: var(--dbx-general-hover);
+  }
+  .dbx-lb-card-pages a:focus-visible {
+    outline-offset: -2px;
+  }
+  .dbx-lb-card-pages .dbx-icon {
+    color: rgba(255, 255, 255, 0.55);
+  }
+  .dbx-lb-card-closed {
+    color: rgba(255, 255, 255, 0.55);
+  }
+  .dbx-lb-card-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.7rem;
+  }
+  .dbx-lb-card-foot .dbx-lb-btn {
+    background: rgba(255, 255, 255, 0.1);
+  }
+  .dbx-lb-card-foot .dbx-lb-btn:hover {
+    background: rgba(255, 255, 255, 0.18);
+  }
+  .dbx-lb-card-saved {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-width: 0;
+    padding: 0.3rem 0.5rem;
+    color: rgba(255, 255, 255, 0.7);
+  }
+  .dbx-lb-card-saved > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .dbx-lb-card-saved .dbx-icon {
+    fill: currentColor;
   }
   .dbx-lb-source-group {
     gap: 0;

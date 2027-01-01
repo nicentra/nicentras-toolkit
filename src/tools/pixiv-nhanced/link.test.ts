@@ -12,6 +12,26 @@ describe("a work's link", () => {
   });
 });
 
+describe("the link of an image of a work", () => {
+  it("is phixiv's own, or the place on pixiv's page, from the second image on", () => {
+    expect(workLink("www.phixiv.net", "9001", 4)).toBe(
+      "https://www.phixiv.net/artworks/9001/4",
+    );
+    expect(workLink("www.pixiv.net", "9001", 4)).toBe(
+      "https://www.pixiv.net/artworks/9001#4",
+    );
+  });
+
+  it("is the work's own for its first image", () => {
+    expect(workLink("www.phixiv.net", "9001", 1)).toBe(
+      "https://www.phixiv.net/artworks/9001",
+    );
+    expect(workLink("www.pixiv.net", "9001", 1)).toBe(
+      "https://www.pixiv.net/artworks/9001",
+    );
+  });
+});
+
 describe("the work an address of pixiv's is of", () => {
   it("is read from the work's page, under a language too", () => {
     const paths = [

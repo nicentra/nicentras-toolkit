@@ -1,6 +1,8 @@
 // The link of a post that is copied: the post's own address on X, or the same
 // post on a host that Discord shows with the post's pictures and videos.
 
+import { SITE } from "./site";
+
 /** The hosts a post's link may be copied on, in the order the options page offers them. */
 export const LINK_HOSTS = ["x.com", "fixupx.com", "fixvx.com"] as const;
 
@@ -39,4 +41,22 @@ export function statusOfPath(path: string): StatusRef | null {
   const match = /^\/(\w{1,15})\/status\/(\d{1,25})\/?$/.exec(path);
   if (!match?.[1] || !match[2] || match[1] === "i") return null;
   return { user: match[1], id: match[2] };
+}
+
+/**
+ * The id of the post an address of X's is of: the post's own, or that of a
+ * part of it (`/photo/1`, `/video/1`, `/analytics`). Null where it is of none.
+ */
+export function postIdOf(address: string): string | null {
+  if (!URL.canParse(address)) return null;
+  const { origin, pathname } = new URL(address);
+  const match = /^\/(?:\w{1,15}|i\/web)\/status\/(\d{1,25})(?:\/|$)/.exec(pathname);
+  return origin === SITE ? (match?.[1] ?? null) : null;
+}
+
+/** The id of the post whose picture or video an address of X's shows by itself, `…/photo/<n>`. Null where it shows none. */
+export function picturedIdOf(address: string): string | null {
+  return /\/status\/\d+\/(?:photo|video)\/\d+\/?(?:[?#]|$)/.test(address)
+    ? postIdOf(address)
+    : null;
 }
