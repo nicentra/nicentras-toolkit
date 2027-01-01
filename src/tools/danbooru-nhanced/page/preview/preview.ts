@@ -1,9 +1,10 @@
 // The preview in Danbooru's page: its data, its lightbox, what opens it, and
 // the hand-over from the page before, as the user script starts them.
-import type { User } from "../../query";
-import type { Settings } from "../../settings";
+import { canonicalQuery, type User } from "../../query";
+import type { SavedSearch, Settings } from "../../settings";
 import type { Follows, LinkHosts } from "../../source";
 import { type Ask, api } from "./api";
+import { createArtistStore } from "./artist-store";
 import { createLightbox, type Lightbox, visibleArticles } from "./lightbox";
 import { createPagination, takeHandOff } from "./pages";
 import { createPostStore } from "./post-store";
@@ -16,6 +17,7 @@ export function startPreview({
   user,
   kept,
   keep,
+  onSaved,
   ask = api,
   navigate,
   linkHosts = () => ({ x: "x.com", pixiv: "www.pixiv.net" }),
@@ -28,6 +30,8 @@ export function startPreview({
   kept: Settings;
   /** Keep a change the preview makes: the sound, the volume, the gallery mode. */
   keep: (values: Partial<Settings>) => void;
+  /** Told of the saved searches once one was saved from the preview. */
+  onSaved: (list: SavedSearch[]) => void;
   ask?: Ask;
   /** Go to another page of the site: a test's stand-in for the browser's. */
   navigate?: (url: string) => void;
@@ -47,6 +51,12 @@ export function startPreview({
   const lightbox = createLightbox({
     user,
     store,
+    artists: createArtistStore({ ask }),
+    saving: {
+      searches: () => kept.savedSearches,
+      canonical: (query) => canonicalQuery(query, user),
+      onSaved,
+    },
     pagination,
     kept,
     keep,

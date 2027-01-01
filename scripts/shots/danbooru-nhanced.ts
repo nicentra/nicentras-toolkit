@@ -9,7 +9,8 @@
 // where pixiv could not tell (signed out), and says whether the work is
 // bookmarked where it could, once not and once so (#81); 1002 has its source
 // on the stand-in Twitter, shown once not seen there and once seen liked and
-// retweeted (#81). In Danbooru's light theme: the filter bar, and the preview
+// retweeted (#81). The card of the artist (#110) is of one, of two, and of
+// one that Danbooru has no entry of. In Danbooru's light theme: the filter bar, and the preview
 // with what came of a share, once shared and once not (#97).
 import { By } from "selenium-webdriver";
 import { PIXIV_WORK } from "../../src/test/pixiv.ts";
@@ -173,6 +174,27 @@ async function shared(scene: Scene): Promise<void> {
   );
 }
 
+/** The preview with the card of the post's artists pinned, `names` their tags. */
+async function artistCard(
+  scene: Scene,
+  names: string,
+  theme: "dark" | "light" = "dark",
+): Promise<void> {
+  scene.danbooru.theme = theme;
+  const post = scene.danbooru.api.posts.get(1001);
+  if (post) post.tag_string_artist = names;
+  await preview(scene);
+  await scene.driver.actions().sendKeys("c").perform();
+  await scene.waitUntil(
+    () =>
+      scene.driver.executeScript<boolean>(
+        `const card = document.querySelector(".dbx-lb-card:not([hidden])");
+         return !!card && !card.textContent.includes("Asking Danbooru");`,
+      ),
+    "The card of the artist, answered,",
+  );
+}
+
 export const DANBOORU_NHANCED_STATES: State[] = [
   { tool, name: "page", page: "options", reach: optionsPage },
   {
@@ -329,6 +351,30 @@ export const DANBOORU_NHANCED_STATES: State[] = [
         "The preview's tags",
       );
     },
+  },
+  {
+    tool,
+    name: "preview-artist",
+    page: "site",
+    reach: (scene) => artistCard(scene, "made_up_artist"),
+  },
+  {
+    tool,
+    name: "preview-artist-light",
+    page: "site",
+    reach: (scene) => artistCard(scene, "made_up_artist", "light"),
+  },
+  {
+    tool,
+    name: "preview-artists",
+    page: "site",
+    reach: (scene) => artistCard(scene, "made_up_artist made_up_painter"),
+  },
+  {
+    tool,
+    name: "preview-artist-unknown",
+    page: "site",
+    reach: (scene) => artistCard(scene, "made_up_guest"),
   },
   {
     tool,

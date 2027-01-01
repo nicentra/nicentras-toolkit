@@ -27,7 +27,9 @@ import { onSwipe } from "@/page/swipe";
 import { RATINGS, type User } from "../../query";
 import type { Settings } from "../../settings";
 import { debounce, h, icon } from "../h";
-import { toast } from "../overlays";
+import { dialogIsOpen, toast } from "../overlays";
+import { type ArtistCard, createArtistCard, type Saving } from "./artist-card";
+import type { ArtistStore } from "./artist-store";
 import { keyAction } from "./keys";
 import { handOff, type Pagination, pageLink, currentPage } from "./pages";
 import {
@@ -84,6 +86,8 @@ function destroyVideo(video: HTMLVideoElement) {
 export function createLightbox({
   user,
   store,
+  artists: artistStore,
+  saving,
   pagination,
   kept,
   keep,
@@ -94,6 +98,10 @@ export function createLightbox({
 }: {
   user: User;
   store: PostStore;
+  /** What the card of the artist shows (#110). */
+  artists: ArtistStore;
+  /** The saved searches, one of which the card keeps. */
+  saving: Saving;
   pagination: Pagination;
   /** The settings as they are now, which the caller keeps current. */
   kept: PreviewSettings;
@@ -276,12 +284,21 @@ export function createLightbox({
     stage.addEventListener("click", (event) => {
       if (event.target === stage) close();
     });
+    // Never both open: what opens closes the other.
+    const card: ArtistCard = createArtistCard({
+      names: artists,
+      root,
+      store: artistStore,
+      saving,
+      onShow: () => tags.hide(),
+    });
     const tags = panelOver({
       button: tagsButton,
       panel: tagsPanel,
       root,
       maxWidth: 36 * 16,
       onShow: () => {
+        card.hide();
         delete tagsPanel.dataset.postId;
         renderTags(post());
       },
@@ -313,7 +330,7 @@ export function createLightbox({
       nextButton,
       counter,
       pageInfo,
-      artists,
+      card,
       rating,
       meta,
       upButton,
@@ -338,6 +355,7 @@ export function createLightbox({
   const onResize = debounce(() => {
     layout();
     built?.tags.position();
+    built?.card.position();
   }, 50);
 
   function open(at: HTMLElement) {
@@ -370,6 +388,7 @@ export function createLightbox({
     turning = false;
     token++;
     built.tags.hide();
+    built.card.hide();
     clearMedia();
     clearPreloads();
     built.root.classList.remove("dbx-open");
@@ -551,14 +570,7 @@ export function createLightbox({
     name(p.prevButton, atStart ? "Previous page (←)" : "Previous (←)");
     name(p.nextButton, atEnd ? "Next page (→)" : "Next (→)");
 
-    p.artists.replaceChildren(
-      ...(shown ? tagsOf(shown, "artist") : []).map((tag) =>
-        h("a", {
-          href: `/posts?tags=${encodeURIComponent(tag)}`,
-          text: tag.replace(/_/g, " "),
-        }),
-      ),
-    );
+    p.card.turnTo(id, shown ? tagsOf(shown, "artist") : null);
 
     const rating = shown?.rating || at.dataset.rating;
     p.rating.dataset.rating = rating ?? "";
@@ -718,7 +730,8 @@ export function createLightbox({
   }
 
   function onKeyDown(event: KeyboardEvent) {
-    if (!isOpen) return;
+    // A dialog over the preview ("Save search") takes its own keys.
+    if (!isOpen || dialogIsOpen()) return;
     const onControl =
       event.target instanceof Element &&
       !!event.target.closest(".dbx-lb button, .dbx-lb a");
@@ -728,7 +741,7 @@ export function createLightbox({
     event.stopImmediatePropagation();
     if (!what.action) return;
     event.preventDefault();
-    const { tags, openLink } = parts();
+    const { tags, card, openLink } = parts();
     switch (what.action) {
       case "previous":
         go(-1);
@@ -738,10 +751,15 @@ export function createLightbox({
         break;
       case "escape":
         if (tags.isOpen) tags.hide();
+        else if (card.isOpen) card.hide();
         else close();
         break;
       case "tags":
         tags.toggle();
+        break;
+      case "artist":
+        // Held down, it would open and close.
+        if (!event.repeat) card.toggle();
         break;
       case "close":
         close();

@@ -138,6 +138,55 @@ export const POSTS: ReadonlyMap<number, StandInPost> = new Map(
   ].map((post) => [post.id, post]),
 );
 
+/** An artist as `/artists.json` answers them, with the fields the tool asks for. */
+export type StandInArtist = {
+  id: number;
+  name: string;
+  other_names: string[];
+  is_deleted: boolean;
+  is_banned: boolean;
+  tag: { post_count: number };
+  urls: { url: string; is_active: boolean }[];
+};
+
+/**
+ * The artists Danbooru has an entry of: the one of every post, with their
+ * accounts as Danbooru keeps them, several times and some of them closed, and
+ * a second one. `made_up_guest` is a tag without an entry.
+ */
+export const ARTISTS: ReadonlyMap<string, StandInArtist> = new Map(
+  [
+    {
+      id: 501,
+      name: "made_up_artist",
+      other_names: ["Made_Up_Artist", "Painter_Made-up", "mua_art"],
+      is_deleted: false,
+      is_banned: false,
+      tag: { post_count: 1445 },
+      urls: [
+        { url: "https://painter.example/gallery", is_active: true },
+        { url: "https://old-pictures.example/mua", is_active: false },
+        { url: "https://www.pixiv.net/stacc/mua-art", is_active: true },
+        { url: "https://www.pixiv.net/users/9100", is_active: true },
+        { url: "https://www.pixiv.net/fanbox/creator/9100", is_active: true },
+        { url: "https://mua-art.fanbox.cc", is_active: true },
+        { url: "https://x.com/i/user/9200", is_active: true },
+        { url: "https://x.com/made_up_artist", is_active: true },
+        { url: "https://twitter.com/mua_old", is_active: false },
+      ],
+    },
+    {
+      id: 502,
+      name: "made_up_painter",
+      other_names: [],
+      is_deleted: false,
+      is_banned: false,
+      tag: { post_count: 24 },
+      urls: [{ url: "https://x.com/made_up_painter", is_active: true }],
+    },
+  ].map((artist) => [artist.name, artist]),
+);
+
 const escape = (text: string) =>
   text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 

@@ -110,6 +110,10 @@ export type OpenDialog = {
   requestClose: () => void;
 };
 
+/** Whether one of the tool's dialogs is open. */
+export const dialogIsOpen = () =>
+  document.querySelector("dialog.dbx-dialog[open]") !== null;
+
 /**
  * Open a modal `<dialog>` (`openModal` of `src/page/dialog.ts`) in the tool's
  * look. `onRequestClose` may answer false to keep it open. Danbooru's own
