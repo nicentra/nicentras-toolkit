@@ -115,6 +115,14 @@ export const PIXIV_FEED: readonly (readonly PixivWork[])[] = [
   ],
 ];
 
+/** `count` made-up works of one image, numbered from `from` down, as a feed lists them. */
+export const pixivWorks = (from: number, count: number): PixivWork[] =>
+  Array.from({ length: count }, (_, at) => ({
+    id: from - at,
+    title: `Made-up work ${from - at}`,
+    ...(at % 2 ? SKETCHER : PAINTER),
+  }));
+
 /** The size of each of a work's images. */
 export const imagesOf = (work: PixivWork) => work.images ?? [[1600, 1200] as const];
 
