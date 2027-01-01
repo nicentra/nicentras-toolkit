@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shareLink, sourceKind } from "./source";
+import { searchOfXPost, shareLink, sourceKind } from "./source";
 
 describe("where a post's source is", () => {
   it.each([
@@ -26,6 +26,34 @@ describe("where a post's source is", () => {
     "https://www.pixiv.net/en/artworks/9001",
     "https://www.pixiv.net/member_illust.php?mode=medium&illust_id=9001",
   ])("is a work on pixiv, by its pixiv_id, at %s", (source) => {
+    expect(sourceKind({ source, pixiv_id: 9001 })).toEqual({ kind: "pixiv", id: 9001 });
+  });
+
+  it.each([
+    ["the fourth", "https://i.pximg.net/img-original/img/2026/12/22/9001_p3.jpg", 4],
+    [
+      "the eleventh",
+      "https://i.pximg.net/img-original/img/2026/12/22/9001_p10.png",
+      11,
+    ],
+  ])("is %s image of the work where it is the file of that", (_, source, image) => {
+    expect(sourceKind({ source, pixiv_id: 9001 })).toEqual({
+      kind: "pixiv",
+      id: 9001,
+      image,
+    });
+  });
+
+  it.each([
+    ["a file of another work", "https://i.pximg.net/img-original/img/2026/8001_p3.jpg"],
+    [
+      "a file whose work ends the same",
+      "https://i.pximg.net/img-original/19001_p3.jpg",
+    ],
+    ["a file elsewhere", "https://example.org/9001_p3.jpg"],
+    ["a look-alike host", "https://notpximg.net/9001_p3.jpg"],
+    ["a ugoira's file", "https://i.pximg.net/img-original/img/2026/9001_ugoira0.jpg"],
+  ])("is the work alone for %s", (_, source) => {
     expect(sourceKind({ source, pixiv_id: 9001 })).toEqual({ kind: "pixiv", id: 9001 });
   });
 
@@ -76,7 +104,27 @@ describe("the link a share copies", () => {
     ).toBe("https://www.phixiv.net/artworks/9001");
   });
 
+  it("is the image of the work the post is, at both addresses", () => {
+    const fourth = { kind: "pixiv", id: 9001, image: 4 } as const;
+    expect(shareLink(fourth, HOSTS, COPIED)).toBe(
+      "https://www.pixiv.net/artworks/9001#4",
+    );
+    expect(shareLink(fourth, { ...HOSTS, pixiv: "www.phixiv.net" }, COPIED)).toBe(
+      "https://www.phixiv.net/artworks/9001/4",
+    );
+  });
+
   it("is the source as the copy button copies it, elsewhere", () => {
     expect(shareLink({ kind: "other" }, HOSTS, COPIED)).toBe(COPIED);
+  });
+});
+
+describe("the search for a post on Twitter", () => {
+  it("goes by the post's number, whatever host and poster the source names", () => {
+    const url = new URL(searchOfXPost("1870000000000000001"));
+    expect(url.origin + url.pathname).toBe("https://danbooru.donmai.us/posts");
+    expect([...url.searchParams]).toEqual([
+      ["tags", "source:*/status/1870000000000000001*"],
+    ]);
   });
 });

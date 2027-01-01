@@ -6,8 +6,9 @@
 // The page asks, with the torrent's address, the gallery and the page's
 // heading; it hears each step and how it ended, in words, and nothing of the
 // settings. What it sends is read from the site's page, which a script of
-// the page can change, so the listener takes only a torrent of the tracker
-// of that gallery (`isTorrentAddress`).
+// the page can change: the listener takes only an address of the tracker's
+// form (`isTorrentAddress`), and only a torrent of the gallery the page names
+// is downloaded, which the site's API tells (`sendTorrent`).
 import { browser } from "wxt/browser";
 import * as settings from "./settings";
 import { API } from "./site";
@@ -56,17 +57,22 @@ export const isToken = (value: unknown): value is string =>
   typeof value === "string" && /^[0-9a-f]{10}$/.test(value);
 
 /**
- * Whether `url` is a torrent of the tracker, of the gallery `gid`:
- * `https://ehtracker.org/get/<gid>/<key>/<hash>.torrent`, with nothing after.
+ * The gallery's number and the torrent's hash in an address of a torrent of
+ * the tracker: `https://ehtracker.org/get/<gid>/<key>/<hash>.torrent`, with
+ * nothing after. The number is that of the gallery the torrent was added to,
+ * or of its first version (#103).
  */
-export function isTorrentAddress(url: unknown, gid: unknown): boolean {
-  if (typeof url !== "string" || !isGid(gid)) return false;
-  const match =
-    /^https:\/\/ehtracker\.org\/get\/(\d{1,10})\/[\w-]{1,100}\/[0-9a-f]{40}\.torrent$/i.exec(
+function torrentAt(url: string): { gid: string; hash: string } | null {
+  const [, gid, hash] =
+    /^https:\/\/ehtracker\.org\/get\/(\d{1,10})\/[\w-]{1,100}\/([0-9a-f]{40})\.torrent$/i.exec(
       url,
-    );
-  return match?.[1] === gid;
+    ) ?? [];
+  return gid && hash ? { gid, hash: hash.toLowerCase() } : null;
 }
+
+/** Whether `url` has the form of a torrent of the tracker, whosever it is. */
+export const isTorrentAddress = (url: unknown): url is string =>
+  typeof url === "string" && torrentAt(url) !== null;
 
 /**
  * Send the torrent at `ask.url` to Transmission, saying each step, and give
@@ -74,6 +80,10 @@ export function isTorrentAddress(url: unknown, gid: unknown): boolean {
  * torrent is downloaded with the cookies of the tabs outside containers,
  * where the owner is signed in to the site: a tab of another store (a
  * container, a private window) asks for nothing to be sent.
+ *
+ * Only a torrent of the gallery that `ask` names is downloaded: one whose
+ * address has the gallery's number, or whose hash the site's API lists for
+ * the gallery. Where the API does not answer, the number alone decides.
  */
 export async function sendTorrent(
   ask: TorrentAsk,
@@ -93,11 +103,24 @@ export async function sendTorrent(
       "Not sent: Firefox does not let the extension download from ehtracker.org. Allow it in EH nHanced's settings.",
     );
 
+  const torrent = torrentAt(ask.url);
+  const asked = askGallery(ask.gid, ask.token);
+  if (torrent?.gid !== ask.gid) {
+    step("Checking whose torrent it is…");
+    const gallery = await asked;
+    if (!gallery)
+      throw new Failure(
+        "Not sent: the torrent's address names another gallery, and the site's API did not say whether the torrent is this one's too. Try again later.",
+      );
+    if (!torrent || !gallery.hashes.includes(torrent.hash))
+      throw new Failure(
+        "Not sent: this is a torrent of another gallery. The site's API does not list it for this one.",
+      );
+  }
+
   step("Downloading torrent…");
-  const [bytes, title] = await Promise.all([
-    download(ask.url),
-    galleryTitle(ask.gid, ask.token, ask.heading),
-  ]);
+  const [bytes, gallery] = await Promise.all([download(ask.url), asked]);
+  const title = gallery?.title || ask.heading.trim();
   if (!title) throw new Failure("Could not determine the gallery title.");
 
   step("Adding to Transmission…");
@@ -180,7 +203,8 @@ async function mayDownload(): Promise<boolean> {
 /**
  * The torrent, downloaded with the browser's cookies, as the script's
  * request does, a redirect followed: the link the site gives a signed-in
- * account downloads only with the sign-in.
+ * account downloads only with the sign-in. No word says its address, which
+ * has the account's own key.
  */
 async function download(url: string): Promise<Uint8Array> {
   let response: Response;
@@ -193,8 +217,8 @@ async function download(url: string): Promise<Uint8Array> {
   } catch (error) {
     throw new Failure(
       error instanceof DOMException && error.name === "TimeoutError"
-        ? `Timed out waiting for ${url}`
-        : `Could not reach ${url}`,
+        ? "ehtracker.org did not answer in time."
+        : "Could not reach ehtracker.org.",
     );
   }
   if (response.status !== 200)
@@ -205,16 +229,21 @@ async function download(url: string): Promise<Uint8Array> {
   return bytes;
 }
 
+/** What the site's API says of a gallery. */
+export type Gallery = {
+  /** Its title, its references decoded, or nothing where the API gives none. */
+  title: string;
+  /** The hashes of its torrents, its outdated ones' too, in lower case. */
+  hashes: string[];
+};
+
 /**
- * The gallery's title, as the script names the torrent after it: the
- * Japanese title the site's API gives, else its romanized one, entities
- * decoded; else the page's heading. Asked without the browser's cookies.
+ * A gallery as the site's API says it (`gdata`), or null where the API did
+ * not answer, or answered an error. Its title is the one the script names a
+ * torrent after: the Japanese one, else the romanized one. Asked without the
+ * browser's cookies.
  */
-export async function galleryTitle(
-  gid: string,
-  token: string,
-  heading: string,
-): Promise<string> {
+export async function askGallery(gid: string, token: string): Promise<Gallery | null> {
   try {
     const response = await fetch(API, {
       method: "POST",
@@ -229,19 +258,26 @@ export async function galleryTitle(
     });
     const { gmetadata } = (await response.json()) as { gmetadata?: unknown };
     const [gallery] = Array.isArray(gmetadata) ? (gmetadata as unknown[]) : [];
-    const { title, title_jpn: titleJpn } = (gallery ?? {}) as {
-      title?: unknown;
-      title_jpn?: unknown;
-    };
+    if (typeof gallery !== "object" || gallery === null || "error" in gallery)
+      return null;
+    const {
+      title,
+      title_jpn: titleJpn,
+      torrents,
+    } = gallery as { title?: unknown; title_jpn?: unknown; torrents?: unknown };
     const given = [titleJpn, title].find(
       (one): one is string => typeof one === "string" && one !== "",
     );
-    const decoded = decodeEntities(given ?? "").trim();
-    if (decoded) return decoded;
+    return {
+      title: decodeEntities(given ?? "").trim(),
+      hashes: (Array.isArray(torrents) ? (torrents as unknown[]) : [])
+        .map((torrent) => (torrent as { hash?: unknown } | null)?.hash)
+        .filter((hash) => typeof hash === "string")
+        .map((hash) => hash.toLowerCase()),
+    };
   } catch {
-    // The page's heading, then.
+    return null;
   }
-  return heading.trim();
 }
 
 /** The named references the site's titles are written with: those of HTML's escaping. */

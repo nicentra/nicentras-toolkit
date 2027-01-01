@@ -1,8 +1,18 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { browser } from "wxt/browser";
 import { fakeBrowser } from "wxt/testing/fake-browser";
+import { promised } from "../../../test/browser";
+import { resourceTimings } from "../../../test/resource-timings";
 import { showPage } from "../../../test/show-page";
-import { X_POSTS, type XDone, xPostPage, xScript } from "../../../test/x";
+import {
+  X_POSTS,
+  type XBehaviour,
+  type XDone,
+  type XPost,
+  xArticle,
+  xPostPage,
+  xScript,
+} from "../../../test/x";
 import { createRecorder, getSeen, type Recorder } from "../seen";
 import { DEFAULTS } from "../settings";
 import { listenToBackground } from "./asked";
@@ -15,7 +25,18 @@ const FROM_BACKGROUND = {
 const SHARE = { tool: "twitter-nhanced", ask: "share", id: X_POSTS.fresh.id };
 
 let stop: () => void = () => undefined;
-afterEach(() => stop());
+/** What the page tells the background script of itself. */
+let told: unknown[] = [];
+beforeEach(() => {
+  told = [];
+  vi.spyOn(promised.runtime, "sendMessage").mockImplementation(async (message) => {
+    told.push(message);
+  });
+});
+afterEach(() => {
+  stop();
+  history.replaceState(null, "", "/");
+});
 
 /** The post's page of the stand-in X, its script, and the page's listener. */
 function onX({
@@ -23,15 +44,25 @@ function onX({
   follow = true,
   shownTime = 200,
   recorder,
+  behaviour,
+  read,
 }: {
   signedOut?: boolean;
   follow?: boolean;
   shownTime?: number;
   recorder?: Recorder;
+  behaviour?: XBehaviour;
+  /** The post X has at an address, where it goes there without a load. */
+  read?: (path: string) => XPost;
 } = {}) {
   showPage(xPostPage(X_POSTS.fresh, { signedOut }));
   const done: XDone[] = [];
-  const stopScript = xScript(document, (what) => done.push(what));
+  const stopScript = xScript(
+    document,
+    (what) => done.push(what),
+    { goes: !!read, ...behaviour },
+    async (path) => (read ? xArticle(read(path), { current: true }) : null),
+  );
   const stopListening = listenToBackground({
     kept: { ...DEFAULTS, follow },
     times: TIMES,
@@ -94,6 +125,33 @@ describe("the page asked by the background script", () => {
     expect(await getSeen(X_POSTS.fresh.id)).toBeNull();
   });
 
+  it("writes down each step as it is done, not once all are", async () => {
+    onX({ recorder: createRecorder(), behaviour: { never: ["repost"] } });
+
+    const sharing = asked(SHARE);
+    await expect
+      .poll(() => getSeen(X_POSTS.fresh.id), { interval: 5 })
+      .toMatchObject({ liked: true, retweeted: false });
+    // X never says that the retweet is done: the share is not through yet.
+    expect(await Promise.race([sharing, Promise.resolve("still at it")])).toBe(
+      "still at it",
+    );
+
+    expect(await sharing).toMatchObject({ shared: { like: "done", repost: "slow" } });
+  });
+
+  it("tells the background script of each step as it begins, by its name alone", async () => {
+    onX();
+
+    await asked(SHARE);
+    const begins = (step: string) => ({ tool: "twitter-nhanced", begins: step });
+    expect(told).toEqual([begins("like"), begins("repost"), begins("follow")]);
+
+    told = [];
+    await asked({ ...SHARE, ask: "undo" });
+    expect(told).toEqual([begins("like"), begins("repost")]);
+  });
+
   it("says X is signed out, and clicks nothing", async () => {
     const { done } = onX({ signedOut: true });
 
@@ -142,5 +200,83 @@ describe("the page asked by the background script", () => {
 
     expect(await asked(SHARE, sender)).toBeUndefined();
     expect(done).toEqual([]);
+  });
+});
+
+describe("the page asked to go to a post", () => {
+  const GO = { ...SHARE, ask: "go", id: X_POSTS.shared.id };
+  const at = (path: string) => () => {
+    expect(location.pathname).toBe(path);
+    return X_POSTS.shared;
+  };
+
+  it("goes there without a load, and shares it there", async () => {
+    const { done } = onX({ read: at(`/i/status/${X_POSTS.shared.id}`) });
+
+    expect(await asked(GO)).toBe(true);
+    expect(await asked({ ...GO, ask: "undo" })).toEqual({
+      undone: { signedOut: false, like: "done", repost: "done" },
+    });
+    expect(done).toEqual([
+      { action: "unlike", id: X_POSTS.shared.id },
+      { action: "unrepost", id: X_POSTS.shared.id },
+    ]);
+  });
+
+  it("stays where it shows the post already", async () => {
+    onX();
+
+    expect(await asked({ ...GO, id: X_POSTS.fresh.id })).toBe(true);
+    expect(location.pathname).toBe("/");
+  });
+
+  it.each([
+    ["X does not follow the address", undefined],
+    ["X shows another post at the address", () => X_POSTS.quoting],
+  ])("says no where %s, whatever the address says", async (_, read) => {
+    onX({ read, shownTime: 50 });
+
+    expect(await asked(GO)).toBe(false);
+  });
+
+  it("says no where X is signed out", async () => {
+    onX({ signedOut: true });
+
+    expect(await asked(GO)).toBe(false);
+    expect(location.pathname).toBe("/");
+  });
+});
+
+describe("the page asked whether X has answered", () => {
+  const SETTLED = { ...SHARE, ask: "settled" };
+  const API = "https://x.com/i/api";
+
+  it("says so once each request of what it did was answered, and not before", async () => {
+    const { answers, observed } = resourceTimings();
+    onX();
+    await asked(SHARE);
+    const over = vi.fn();
+    const settled = asked(SETTLED).then(over);
+
+    answers(`${API}/graphql/made-up/FavoriteTweet`, `${API}/graphql/made-up/Likes`);
+    answers(`${API}/graphql/made-up/CreateRetweet`);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(over).not.toHaveBeenCalled();
+
+    answers(`${API}/1.1/friendships/create.json`);
+    await settled;
+    expect(over).toHaveBeenCalledExactlyOnceWith(true);
+    // Nothing more is noted of the page.
+    expect(observed()).toBe(0);
+  });
+
+  it("says so at once where nothing was asked of X", async () => {
+    resourceTimings();
+    onX();
+    expect(await asked(SETTLED)).toBe(true);
+
+    onX({ follow: false });
+    await asked({ ...SHARE, ask: "undo" });
+    expect(await asked(SETTLED)).toBe(true);
   });
 });
