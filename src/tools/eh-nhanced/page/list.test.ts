@@ -7,6 +7,7 @@ import {
   LIST_VIEWS,
   OUTDATED,
   searchPage,
+  SINGLE,
   type StandInGallery,
   torrentsPage,
   UPDATED,
@@ -54,7 +55,7 @@ describe.each(LIST_VIEWS)("the list in the view dm_%s", (view) => {
 
     expect(installListButtons(vi.fn())).toBe(true);
 
-    for (const gallery of [GALLERY, UPDATED, OUTDATED]) {
+    for (const gallery of [GALLERY, UPDATED, OUTDATED, SINGLE]) {
       const arrow = buttonOf(gallery).previousElementSibling;
       expect(arrow).toHaveAttribute(
         "href",
@@ -75,32 +76,31 @@ describe.each(LIST_VIEWS)("the list in the view dm_%s", (view) => {
     const { send, end } = heldSend();
     installListButtons(send);
 
-    fireEvent.click(buttonOf(UPDATED));
+    fireEvent.click(buttonOf(SINGLE));
 
-    expect(saidBy(UPDATED)).toHaveTextContent("Reading the torrents…");
+    expect(saidBy(SINGLE)).toHaveTextContent("Reading the torrents…");
     await vi.waitFor(() =>
-      expect(saidBy(UPDATED)).toHaveTextContent(/^Downloading torrent…$/),
+      expect(saidBy(SINGLE)).toHaveTextContent(/^Downloading torrent…$/),
     );
     expect(asked).toEqual([
-      `${location.origin}/gallerytorrents.php?gid=${UPDATED.gid}&t=${UPDATED.token}`,
+      `${location.origin}/gallerytorrents.php?gid=${SINGLE.gid}&t=${SINGLE.token}`,
     ]);
-    // The newest, not the outdated one.
     expect(send.mock.calls.map(([ask]) => ask)).toEqual([
       {
-        url: addressOf(UPDATED.torrents[0]),
-        gid: String(UPDATED.gid),
-        token: UPDATED.token,
-        heading: UPDATED.title,
+        url: addressOf(SINGLE.torrents[0]),
+        gid: String(SINGLE.gid),
+        token: SINGLE.token,
+        heading: SINGLE.title,
       },
     ]);
-    expect(buttonOf(UPDATED)).toHaveAttribute("aria-disabled", "true");
+    expect(buttonOf(SINGLE)).toHaveAttribute("aria-disabled", "true");
 
     end('Added as "the name".');
 
     await vi.waitFor(() =>
-      expect(saidBy(UPDATED)).toHaveTextContent(/^Added as "the name"\.$/),
+      expect(saidBy(SINGLE)).toHaveTextContent(/^Added as "the name"\.$/),
     );
-    expect(buttonOf(UPDATED)).toHaveAttribute("aria-disabled", "false");
+    expect(buttonOf(SINGLE)).toHaveAttribute("aria-disabled", "false");
     expect(saidBy(GALLERY)).toBeEmptyDOMElement();
   });
 });
@@ -157,6 +157,22 @@ describe("a gallery of the list", () => {
     expect(again.closest("li")).toHaveTextContent("Downloading torrent…");
     expect(again).toHaveAttribute("aria-disabled", "true");
     expect(send).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks in the pop-up where its one newer torrent has an outdated one beside it, and sends none by itself", async () => {
+    showPage(searchPage());
+    const { send } = heldSend();
+    installListButtons(send);
+
+    fireEvent.click(buttonOf(UPDATED));
+
+    const buttons = within(await dialog()).getAllByRole("button", {
+      name: /to Transmission$/,
+    });
+    expect(buttons.map((button) => button.getAttribute("aria-label"))).toEqual(
+      UPDATED.torrents.map(({ name }) => `Send ${name} to Transmission`),
+    );
+    expect(send).not.toHaveBeenCalled();
   });
 
   it("says in the pop-up that it has only outdated torrents, and sends none by itself", async () => {

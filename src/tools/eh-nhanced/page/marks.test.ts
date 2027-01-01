@@ -9,6 +9,7 @@ import {
   newsPage,
   OUTDATED,
   searchPage,
+  SINGLE,
   type StandInGallery,
   UPDATED,
   WITHOUT,
@@ -171,7 +172,7 @@ describe("the marks of the library", () => {
     expect(asked).toHaveBeenCalledExactlyOnceWith({
       tool: "eh-nhanced",
       ask: "known",
-      galleries: [GALLERY, UPDATED, WITHOUT, OUTDATED, LONG].map((gallery) => ({
+      galleries: [GALLERY, UPDATED, WITHOUT, OUTDATED, LONG, SINGLE].map((gallery) => ({
         gid: gid(gallery),
         token: gallery.token,
       })),

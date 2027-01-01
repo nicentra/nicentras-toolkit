@@ -1,8 +1,9 @@
 // The search's list, in each of its five views, and every list of the site's
 // like it: beside the site's arrow of a gallery's torrents, a button that
 // sends the gallery's torrent to Transmission. The gallery's torrents are
-// asked for on a click, and never before. Where there is one to send, it is
-// sent; where there are several, or none but outdated ones, the pop-up opens.
+// asked for on a click, and never before. Where there is one and no other, it
+// is sent; where there is a choice, an outdated one among them, or nothing but
+// an outdated one, the pop-up opens.
 //
 // The row says each step, and what came of it, in a place that is there in
 // every view and takes no room, so that nothing moves: after the words of a
@@ -84,10 +85,13 @@ function installButton(
   });
 }
 
-/** The gallery's one torrent that is not outdated, where there is one and no other. */
+/**
+ * The gallery's one torrent, where there is nothing to choose: an outdated one
+ * beside it is a choice too, and one that is outdated itself is asked about.
+ */
 function onlyOne({ torrents }: TorrentsRead) {
-  const current = torrents.filter((torrent) => !torrent.outdated);
-  return current.length === 1 ? current[0] : undefined;
+  const [torrent, ...others] = torrents;
+  return torrent && !torrent.outdated && !others.length ? torrent : undefined;
 }
 
 /** What a row's words keep free before them, in pixels, and at the end of their cell. */
