@@ -121,18 +121,27 @@ export const imagesOf = (work: PixivWork) => work.images ?? [[1600, 1200] as con
 /** pixiv's picture server. */
 const FILES = "https://i.pximg.net";
 
+/** An image of a work, as its files are named: a ugoira's has no number. */
+const named = (work: PixivWork, page: number) =>
+  `img/${work.id}${work.frames ? "" : `_p${page}`}`;
+
 /** The thumbnail a list shows of a work: a square cut from its first image. */
 export const pixivThumbnail = (work: PixivWork) =>
-  `${FILES}/c/250x250_80_a2/custom-thumb/img/${work.id}_p0_custom1200.jpg`;
+  `${FILES}/c/250x250_80_a2/custom-thumb/${named(work, 0)}_custom1200.jpg`;
+
+/** An image of 1200 pixels at most, pixiv's `regular`. */
+export const pixivPicture = (work: PixivWork, page = 0) =>
+  `${FILES}/img-master/${named(work, page)}_master1200.jpg`;
 
 /** The files of a work's image, null where pixiv gives none. */
 function urlsOf(work: PixivWork, page: number) {
-  const file = (path: string) => (work.hidden ? null : `${FILES}${path}`);
+  const file = (path: string) => (work.hidden ? null : `${FILES}/${path}`);
+  const image = named(work, page);
   return {
-    thumb_mini: file(`/c/128x128/img-master/img/${work.id}_p${page}_square1200.jpg`),
-    small: file(`/c/540x540_70/img-master/img/${work.id}_p${page}_master1200.jpg`),
-    regular: file(`/img-master/img/${work.id}_p${page}_master1200.jpg`),
-    original: file(`/img-original/img/${work.id}_p${page}.png`),
+    thumb_mini: file(`c/128x128/img-master/${image}_square1200.jpg`),
+    small: file(`c/540x540_70/img-master/${image}_master1200.jpg`),
+    regular: work.hidden ? null : pixivPicture(work, page),
+    original: file(`img-original/${image}${work.frames ? "_ugoira0" : ""}.png`),
   };
 }
 

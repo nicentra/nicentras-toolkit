@@ -5,11 +5,20 @@
 import { onRest } from "@/page/rest";
 import type { Settings } from "../../settings";
 import type { Times } from "../steps";
+import { createAhead } from "./ahead";
 import { createLightbox, type Lightbox } from "./lightbox";
-import { thumbnailOf } from "./list";
+import { firstPicture, thumbnailOf, workOf } from "./list";
+import { planResting } from "./plan";
 import { createShareButton } from "./share";
 import type { TurnTimes } from "./turn";
 import { createWorkStore } from "./work-store";
+
+/**
+ * How long the pointer rests on a thumbnail before its work is loaded, in
+ * ms, so that the preview opens with its picture there: one that only passes
+ * over it asks pixiv nothing.
+ */
+const SETTLED = 150;
 
 export type Preview = {
   lightbox: Lightbox;
@@ -43,8 +52,10 @@ export function startPreview({
   signal?: AbortSignal;
 }): Preview {
   const store = createWorkStore({ times });
+  const ahead = createAhead();
   const lightbox = createLightbox({
     store,
+    ahead,
     kept,
     share: createShareButton({ kept, store, copy, follow }),
     onClosed: () => resting.suppressUnderPointer(),
@@ -54,11 +65,26 @@ export function startPreview({
     glance,
     signal,
   });
+  let settling: ReturnType<typeof setTimeout> | undefined;
   const resting = onRest({
     target: thumbnailOf,
     allowed: () => kept.hoverPreview && !lightbox.isOpen,
     delay: () => kept.hoverDelay,
+    begins: (thumbnail) => {
+      settling = setTimeout(() => {
+        const id = workOf(thumbnail);
+        if (!id || !kept.preloadRange) return;
+        ahead.follow(() =>
+          planResting(store, { id, guess: firstPicture(thumbnail, id) }),
+        );
+      }, SETTLED);
+    },
+    leaves: () => {
+      clearTimeout(settling);
+      if (!lightbox.isOpen) ahead.stop();
+    },
     rested: (thumbnail) => {
+      clearTimeout(settling);
       if (kept.hoverPreview && !lightbox.isOpen) lightbox.open(thumbnail);
     },
     signal,

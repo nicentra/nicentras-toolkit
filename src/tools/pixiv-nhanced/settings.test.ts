@@ -11,7 +11,7 @@ describe("the settings", () => {
       hoverPreview: true,
       hoverDelay: 1000,
       crossPage: true,
-      preloadRange: 2,
+      preloadRange: 5,
       imageQuality: "auto",
       tagTranslations: true,
     };
@@ -58,7 +58,7 @@ describe("the settings", () => {
       0, 250, 10_000, 0, 300, 1000, 1000,
     ]);
     expect([0, 4, 11, -2, "x"].map((v) => readSetting("preloadRange", v))).toEqual([
-      0, 4, 10, 0, 2,
+      0, 4, 10, 0, 5,
     ]);
     expect(
       ["original", "auto", "regular", 1].map((v) => readSetting("imageQuality", v)),

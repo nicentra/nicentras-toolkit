@@ -22,6 +22,7 @@ export function onRest<T extends Element>({
   allowed,
   delay,
   begins,
+  leaves,
   rested,
   signal,
 }: {
@@ -33,6 +34,8 @@ export function onRest<T extends Element>({
   delay: () => number;
   /** Told as the pointer comes to rest on something. */
   begins?: (on: T) => void;
+  /** Told as that ends before it has rested for as long: the pointer left it, or the rest was let go of. */
+  leaves?: (on: T) => void;
   rested: (on: T) => void;
   /** Takes the listeners away once it is aborted: a test's. */
   signal?: AbortSignal;
@@ -45,7 +48,9 @@ export function onRest<T extends Element>({
   const cancel = () => {
     clearTimeout(timer);
     timer = undefined;
+    const left = hovered;
     hovered = null;
+    if (left) leaves?.(left);
   };
 
   document.addEventListener(

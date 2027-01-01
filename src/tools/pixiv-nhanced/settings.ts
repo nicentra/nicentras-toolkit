@@ -32,8 +32,13 @@ const RULES = {
   hoverDelay: (value: unknown = 1000) => clampInt(value, 0, 10_000, 1000),
   /** The preview goes on to the next or the previous page of a list. */
   crossPage: notOff,
-  /** How many works it loads ahead, each way: each costs pixiv a request or two. */
-  preloadRange: (value: unknown = 2) => clampInt(value, 0, 10, 2),
+  /**
+   * How many works it loads ahead, the way the owner goes, and two at most
+   * the other way; 0 loads none, and none that the pointer rests on. Going on
+   * by one costs pixiv one question whatever it is: more only make the first
+   * burst larger.
+   */
+  preloadRange: (value: unknown = 5) => clampInt(value, 0, 10, 5),
   imageQuality: (value: unknown = "auto"): ImageQuality =>
     value === "original" ? "original" : "auto",
   /** The preview shows a tag's English beside it, where pixiv has one. */

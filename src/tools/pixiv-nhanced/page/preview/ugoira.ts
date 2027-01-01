@@ -18,8 +18,8 @@ export type Frame = { width: number; height: number; close(): void };
 /** How long a frame is shown that says nothing of it, in ms, as pixiv's are at the least. */
 const DELAY = 60;
 
-/** Load a file of pixiv's: it carries the page's address, as pixiv's pictures want it, and no cookie. */
-async function load(url: string, signal: AbortSignal): Promise<Blob> {
+/** Load a ugoira's zip: it carries the page's address, as pixiv's pictures want it, and no cookie. */
+export async function loadZip(url: string, signal: AbortSignal): Promise<Blob> {
   const response = await fetch(url, { credentials: "omit", signal });
   if (!response.ok) throw new Error(`pixiv answered ${response.status}`);
   return response.blob();
@@ -33,7 +33,7 @@ export function play<F extends Frame = ImageBitmap>({
   onReady,
   onFailed,
   onChange,
-  zip = load,
+  zip = loadZip,
   decode = (file) => createImageBitmap(file) as Promise<Frame> as Promise<F>,
   draw = (frame) =>
     canvas.getContext("2d")?.drawImage(frame as unknown as CanvasImageSource, 0, 0),

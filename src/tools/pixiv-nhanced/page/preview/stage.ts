@@ -8,7 +8,7 @@ import { fit } from "@/page/fit";
 import { h } from "@/page/h";
 import type { ImageQuality } from "../../settings";
 import { type Animation, play } from "./ugoira";
-import { type Picture, type Ugoira, wantsOriginal, zipOf } from "./work";
+import { type Artwork, type Picture, type Ugoira, wantsOriginal, zipOf } from "./work";
 
 /** What the stage shows: an image, or a ugoira by its still and its frames. */
 export type Shown = {
@@ -36,6 +36,8 @@ export type Stage = {
   fail(words: string): void;
   /** Fit the frame into the stage, as the window or the room beside it changed. */
   layout(): void;
+  /** The zip that a ugoira would be played from in this window. */
+  zipOf(work: Artwork, ugoira: Ugoira): string;
   /** Let go of everything that is shown or being loaded. */
   clear(): void;
 };
@@ -47,14 +49,20 @@ export const sizeOf = ({ width, height }: Picture): Size => ({
   known: !!(width && height),
 });
 
+/** The class of a stage that has the strip of a work's images beside the picture. */
+export const SET = "pnx-lb-set";
+
 const MISSING = "The picture isn’t available. Open the artwork to view it.";
 
 export function createStage({
   quality,
+  zip,
   onAnimation,
 }: {
   /** The image quality as it is kept now. */
   quality: () => ImageQuality;
+  /** Load a ugoira's zip. */
+  zip: (url: string, signal: AbortSignal) => Promise<Blob>;
   /** Told as a ugoira begins, plays, pauses or ends. */
   onAnimation: () => void;
 }): Stage {
@@ -125,9 +133,11 @@ export function createStage({
     say(words);
   };
 
-  const layer = (src: string) => {
+  const layer = (src: string, priority: "high" | "auto") => {
     const image = h("img", { class: "pnx-lb-media", alt: "" });
     image.decoding = "async";
+    // Before the pictures loaded ahead, which are of a low one.
+    image.fetchPriority = priority;
     image.src = src;
     return image;
   };
@@ -138,7 +148,7 @@ export function createStage({
     if (!picture?.regular || !picture.original || original || shown?.ugoira) return;
     if (!wantsOriginal(frameSize(), quality())) return;
     const now = turn;
-    const image = layer(picture.original);
+    const image = layer(picture.original, "auto");
     original = image;
     // Where it does not come, the smaller one stays.
     image.addEventListener("load", () => {
@@ -155,7 +165,7 @@ export function createStage({
       return;
     }
     const now = turn;
-    const image = layer(file);
+    const image = layer(file, "high");
     regular = image;
     frame.insertBefore(image, message);
     image.addEventListener("load", () => {
@@ -184,6 +194,7 @@ export function createStage({
       canvas: on,
       ugoira,
       url: zipOf(ugoira, frameSize(), quality()),
+      zip,
       onReady: () => {
         frame.insertBefore(on, message);
         ready(on);
@@ -224,6 +235,14 @@ export function createStage({
     say,
     fail,
     layout,
+    zipOf({ first }, ugoira) {
+      // A ugoira has one image, and so the whole stage: no strip beside it.
+      const beside = element.classList.contains(SET);
+      element.classList.remove(SET);
+      const frameOf = fit(element, first.width || 1, first.height || 1);
+      element.classList.toggle(SET, beside);
+      return zipOf(ugoira, frameOf, quality());
+    },
     clear,
   };
 }

@@ -7,8 +7,8 @@
 // is its own, and the thumbnail of the work it shows is in the window behind
 // it, where the owner comes out again.
 //
-// pixiv is asked of the work shown and of those around it alone, and of none
-// that is gone past at speed (`GLANCE`).
+// pixiv is asked of the work shown and of those around it alone (`plan.ts`),
+// and of none that is gone past at speed (`GLANCE`).
 import { ChevronLeft, ChevronRight, type IconNode, X } from "lucide";
 import { debounce, h } from "@/page/h";
 import { onSwipe } from "@/page/swipe";
@@ -17,10 +17,12 @@ import type { Settings } from "../../settings";
 import { heartWords } from "../../words";
 import type { Press } from "../steps";
 import { stepToast } from "../toast";
+import type { Ahead } from "./ahead";
 import { createBar, icon } from "./bar";
 import { keyAction } from "./keys";
 import {
   currentPage,
+  firstPicture,
   heartOf,
   languageOf,
   pageLink,
@@ -30,12 +32,13 @@ import {
   thumbnails,
   workOf,
 } from "./list";
+import { planAround } from "./plan";
 import type { ShareButton } from "./share";
-import { createStage, type Size, sizeOf } from "./stage";
+import { createStage, SET, type Size, sizeOf } from "./stage";
 import { createStrip } from "./strip";
 import { turnPage, type TurnTimes } from "./turn";
 import { turn as turnWheel, type Wheel, wheelAt } from "./wheel";
-import { around, type Artwork, type Picture } from "./work";
+import type { Artwork, Picture } from "./work";
 import type { WorkStore } from "./work-store";
 
 /** The settings the preview reads, as they are now. */
@@ -78,6 +81,7 @@ function name(button: HTMLElement, label: string) {
 
 export function createLightbox({
   store,
+  ahead,
   kept,
   share,
   onClosed,
@@ -88,6 +92,8 @@ export function createLightbox({
   signal,
 }: {
   store: WorkStore;
+  /** What is loaded before it is gone to. */
+  ahead: Ahead;
   /** The settings as they are now, which the caller keeps current. */
   kept: PreviewSettings;
   share: ShareButton;
@@ -107,6 +113,8 @@ export function createLightbox({
   /** The work shown: its thumbnail, its id, its place in the list, and the image of it shown. */
   let shown = { link: null as unknown as HTMLAnchorElement, id: "", index: 0 };
   let at = 0;
+  /** The way the owner is going through the list. */
+  let going: 1 | -1 = 1;
   /** Counts what is shown: an answer that comes late is for what was shown before. */
   let turn = 0;
   /** When the work shown was gone to, and its image, by `Date.now()`: 0 as the preview opens. */
@@ -117,9 +125,9 @@ export function createLightbox({
   let address = { pathname: "", search: "" };
   let wheel: Wheel = wheelAt(0, Number.NEGATIVE_INFINITY);
   let wheeled = Number.NEGATIVE_INFINITY;
-  let ahead: ReturnType<typeof setTimeout> | undefined;
-  /** The pictures loaded ahead, by their address. */
-  const loaded = new Map<string, HTMLImageElement>();
+  /** Whether what is shown is looked at, not gone past at speed: then what is around it is loaded. */
+  let settled = true;
+  let settling: ReturnType<typeof setTimeout> | undefined;
 
   // The owner may be scrolling the page as the preview opens: the wheel that
   // turns then is not for it.
@@ -153,6 +161,7 @@ export function createLightbox({
     });
     const stage = createStage({
       quality: () => kept.imageQuality,
+      zip: (address, gone) => ahead.zip(address, gone),
       onAnimation: () => {
         if (isOpen) render();
       },
@@ -232,6 +241,7 @@ export function createLightbox({
     if (samePage(here(), address)) {
       readList();
       render();
+      loadAheadAgain();
     } else close();
   }, 150);
   const watcher = new MutationObserver((changes) => {
@@ -258,6 +268,7 @@ export function createLightbox({
       wheel = wheelAt(performance.now(), wheeled);
     }
     address = here();
+    going = 1;
     since = 0;
     flicked = 0;
     void showWork("first");
@@ -269,12 +280,11 @@ export function createLightbox({
     turn++;
     turning?.abort();
     turning = null;
-    clearTimeout(ahead);
+    clearTimeout(settling);
+    ahead.stop();
     built.bar.tags.hide();
     built.stage.clear();
     built.strip.hide();
-    for (const image of loaded.values()) image.removeAttribute("src");
-    loaded.clear();
     built.root.classList.remove("pnx-open");
     watcher.disconnect();
     window.removeEventListener("keydown", onKeyDown, true);
@@ -301,6 +311,7 @@ export function createLightbox({
 
   function goWork(step: 1 | -1, image: "first" | "last") {
     if (turning) return;
+    going = step;
     readList();
     // Where the work is gone from the list, another one stands in its place.
     const gone =
@@ -365,9 +376,10 @@ export function createLightbox({
     const { id, link } = shown;
     // As the preview opens, the pointer is on the thumbnail: it stays there.
     if (since) bringIntoWindow(link);
-    const atSpeed = Date.now() - since < glance;
+    let atSpeed = Date.now() - since < glance;
     since = Date.now();
-    clearTimeout(ahead);
+    clearTimeout(settling);
+    settled = !atSpeed;
     at = 0;
     const heart = heartOf(link, id);
     if (heart) store.sawHeart(id, heart.full);
@@ -378,7 +390,11 @@ export function createLightbox({
       render();
       if (atSpeed) await pause(glance);
       if (now !== turn) return;
-      work = (await store.load(id)) ?? undefined;
+      atSpeed = false;
+      const asked = store.load(id);
+      // Beside it, not after it: pixiv answers several at once as soon as one.
+      loadAhead();
+      work = (await asked) ?? undefined;
       if (now !== turn) return;
       if (!work) {
         stage.fail("Couldn’t load this artwork.");
@@ -396,15 +412,16 @@ export function createLightbox({
     const { id, link } = shown;
     const work = store.get(id);
     if (!work) return;
-    loadAheadSoon();
 
     // The room for the strip is there before the image is fitted beside it.
-    stage.element.classList.toggle("pnx-lb-set", work.count > 1);
+    stage.element.classList.toggle(SET, work.count > 1);
     const known = store.pictures(id);
     const picture = known?.[at] ?? (at === 0 ? work.first : undefined);
-    if (picture) showPicture(work, picture, now);
+    let quick = atSpeed;
+    if (picture) quick = showPicture(work, picture, now) || atSpeed;
     else stage.wait(pictureOf(link), sizeIn(link));
     render();
+    loadAhead(quick);
     if (known) return;
 
     if (atSpeed) await pause(glance);
@@ -417,11 +434,14 @@ export function createLightbox({
       else stage.fail("Couldn’t load this artwork’s images.");
     }
     render();
-    loadAheadSoon();
+    loadAheadAgain();
   }
 
-  /** Put an image on the stage: at once, or once the key that flicks through them rests. */
-  function showPicture(work: Artwork, picture: Picture, now: number) {
+  /**
+   * Put an image on the stage: at once, or once the key that flicks through
+   * them rests. Gives back whether it was flicked to.
+   */
+  function showPicture(work: Artwork, picture: Picture, now: number): boolean {
     const { stage } = parts();
     const thumbnail =
       (at === 0 ? pictureOf(shown.link) || work.first.thumb : picture.thumb) ?? "";
@@ -435,14 +455,15 @@ export function createLightbox({
       );
     const quick = Date.now() - flicked < FLICK;
     flicked = Date.now();
-    if (!quick || loaded.has(picture.regular ?? "")) {
+    if (!quick || ahead.has(picture.regular ?? "")) {
       show();
-      return;
+      return quick;
     }
     stage.wait(thumbnail, sizeOf(picture));
     setTimeout(() => {
       if (now === turn) show();
     }, FLICK);
+    return quick;
   }
 
   /** The thumbnail of the work shown, in the window behind the preview. */
@@ -452,45 +473,40 @@ export function createLightbox({
       link.scrollIntoView({ block: "center" });
   }
 
-  const loadAheadSoon = () => {
-    clearTimeout(ahead);
-    ahead = setTimeout(() => void loadAhead(), glance);
-  };
-
   /**
-   * Once the work has been looked at a moment, load what is likely next: the
-   * images around the one shown, and the works around it, each with its first
-   * image.
+   * Load what is likely next from where the owner is now: at once, or, gone
+   * past at speed, once it has been shown a moment.
    */
-  async function loadAhead() {
-    const now = turn;
-    const images = store.pictures(shown.id);
-    const wanted = new Set<string>();
-    const want = (file: string | null | undefined) => {
-      if (!file) return;
-      wanted.add(file);
-      if (loaded.has(file)) return;
-      const image = new Image();
-      image.decoding = "async";
-      image.src = file;
-      loaded.set(file, image);
+  function loadAhead(atSpeed = false) {
+    clearTimeout(settling);
+    settled = !atSpeed;
+    const { stage } = parts();
+    const on = list;
+    const from = { index: shown.index, at, step: going };
+    const near = (place: number) => {
+      const link = on[place];
+      const id = link && workOf(link);
+      return id ? { id, guess: firstPicture(link, id) } : null;
     };
-    want(images?.[at + 1]?.regular);
-    want(images?.[at - 1]?.regular);
-    await Promise.all(
-      around(shown.index, list.length, kept.preloadRange).map(async (index) => {
-        const id = workOf(list[index] as Element);
-        const work = id ? await store.load(id) : null;
-        if (now === turn) want(work?.first.regular);
-      }),
-    );
-    if (now !== turn) return;
-    for (const [file, image] of loaded) {
-      if (wanted.has(file)) continue;
-      image.removeAttribute("src");
-      loaded.delete(file);
-    }
+    const begin = () => {
+      settled = true;
+      ahead.follow(() =>
+        planAround(store, {
+          ...from,
+          near,
+          range: kept.preloadRange,
+          zipOf: (work, ugoira) => stage.zipOf(work, ugoira),
+        }),
+      );
+    };
+    if (atSpeed) settling = setTimeout(begin, glance);
+    else begin();
   }
+
+  /** Load ahead anew, as more is known now or the list grew; of one gone past at speed, in its time. */
+  const loadAheadAgain = () => {
+    if (settled) loadAhead();
+  };
 
   function render() {
     const { stage, strip, bar, previous, next } = parts();
@@ -498,7 +514,7 @@ export function createLightbox({
     const work = store.get(id);
     const pictures = store.pictures(id);
     const count = work?.count ?? 1;
-    stage.element.classList.toggle("pnx-lb-set", count > 1);
+    stage.element.classList.toggle(SET, count > 1);
     strip.render({ id, count, pictures, at });
 
     const atStart = index === 0;

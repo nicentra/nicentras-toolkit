@@ -12,7 +12,7 @@
 // measured: the address first, the old list still there, then none, then the
 // new one. It is put into a browser's page as its own source, and runs in a
 // unit test's document as it is.
-import { type PixivWork, pixivThumbnail } from "./pixiv-works.ts";
+import { pixivPicture, type PixivWork, pixivThumbnail } from "./pixiv-works.ts";
 
 /** The address of the feed, and how the pages of it are asked for (`?p=2`). */
 export const PIXIV_FEED_PATH = "/bookmark_new_illust.php";
@@ -48,7 +48,8 @@ export function feedItem(
 
 /** A work in the ranking, in its own markup: no label on the link, the work named on the heart. */
 export function rankingItem(work: PixivWork, rank: number, full = false): string {
-  return `<li id="${rank}"><div class="group relative"><a class="relative group w-full" target="_blank" href="/en/artworks/${work.id}"><figure><img src="https://i.pximg.net/c/480x960/img-master/img/${work.id}_p0_master1200.jpg" alt=""></figure></a><button type="button" data-ga4-label="bookmark_button" data-ga4-entity-id="illust/${work.id}">${heartSvg(full)}</button></div><a href="/en/artworks/${work.id}"><div class="charcoal-text-ellipsis">${work.title}</div></a></li>`;
+  const picture = pixivPicture(work).replace("/img-master/", "/c/480x960/img-master/");
+  return `<li id="${rank}"><div class="group relative"><a class="relative group w-full" target="_blank" href="/en/artworks/${work.id}"><figure><img src="${picture}" alt=""></figure></a><button type="button" data-ga4-label="bookmark_button" data-ga4-entity-id="illust/${work.id}">${heartSvg(full)}</button></div><a href="/en/artworks/${work.id}"><div class="charcoal-text-ellipsis">${work.title}</div></a></li>`;
 }
 
 /** The feed's pager, as pixiv's older one: the previous page first, the next last, and each by its number. */

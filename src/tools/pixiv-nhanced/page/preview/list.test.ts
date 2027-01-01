@@ -2,9 +2,10 @@ import { afterEach, describe, expect, it } from "vitest";
 import { standInPixiv } from "../../../../test/pixiv";
 import { feedItem, PIXIV_FEED_PATH, rankingItem } from "../../../../test/pixiv-list";
 import { showPixiv } from "../../../../test/pixiv-page";
-import { PIXIV_FEED, type PixivWork } from "../../../../test/pixiv-works";
+import { PIXIV_FEED, pixivPicture, type PixivWork } from "../../../../test/pixiv-works";
 import {
   currentPage,
+  firstPicture,
   heartOf,
   languageOf,
   pageLink,
@@ -35,6 +36,55 @@ const show = (html: string) => {
   document.body.innerHTML = html;
 };
 const find = (selector: string) => document.querySelector(selector) as HTMLElement;
+
+describe("a work's first picture, by its thumbnail's address", () => {
+  const guessed = (src: string, id = "153892982") => {
+    show(`<a href="/artworks/${id}"><img src="${src}"></a>`);
+    return firstPicture(find("a"), id);
+  };
+  const at = "img/2026/12/30/00/00/30/153892982";
+  const picture = `https://i.pximg.net/img-master/${at}_p0_master1200.jpg`;
+
+  it.each([
+    ["cut by pixiv", `c/250x250_80_a2/img-master/${at}_p0_square1200.jpg`, picture],
+    [
+      "cut by the artist",
+      `c/250x250_80_a2/custom-thumb/${at}_p0_custom1200.jpg`,
+      picture,
+    ],
+    ["the ranking's", `c/480x960/img-master/${at}_p0_master1200.jpg`, picture],
+    [
+      "a ugoira's",
+      `c/480x960/img-master/${at}_master1200.jpg`,
+      `https://i.pximg.net/img-master/${at}_master1200.jpg`,
+    ],
+  ])("is worked out from one that is %s", (_, path, expected) => {
+    expect(guessed(`https://i.pximg.net/${path}`)).toBe(expected);
+  });
+
+  it("is what pixiv says of the works of the feed and of the ranking", () => {
+    onFeed();
+    const feed = (PIXIV_FEED[0] ?? []).map((work) => pixivPicture(work));
+    const all = () =>
+      thumbnails().map((link) => firstPicture(link, workOf(link) ?? ""));
+    expect(all()).toEqual(feed);
+    show((PIXIV_FEED[0] ?? []).map((work, rank) => rankingItem(work, rank)).join(""));
+    expect(all()).toEqual(feed);
+  });
+
+  it("is none of another image, another work, another server, or a thumbnail without a picture", () => {
+    for (const src of [
+      `https://i.pximg.net/c/250x250_80_a2/img-master/${at}_p1_square1200.jpg`,
+      `https://i.pximg.net/c/250x250_80_a2/img-master/${at.replace("982", "983")}_p0_square1200.jpg`,
+      `https://i.example.net/c/250x250_80_a2/img-master/${at}_p0_square1200.jpg`,
+      "https://s.pximg.net/common/images/limit_unknown_360.png",
+      "data:image/gif;base64,R0lGODlhAQABAAAAACw=",
+    ])
+      expect(guessed(src)).toBeNull();
+    show('<a href="/artworks/153892982" data-ga4-label="thumbnail_link"></a>');
+    expect(firstPicture(find("a"), "153892982")).toBeNull();
+  });
+});
 
 describe("the thumbnails of a page", () => {
   it("are the links that hold a work's picture, in the page's order", () => {

@@ -28,6 +28,8 @@ export type WorkStore = {
   /** Its images, where they are known: a work of one image has its first. */
   pictures(id: string): Picture[] | undefined;
   loadPictures(id: string): Promise<Picture[] | null>;
+  /** A ugoira's frames, where they are known. */
+  ugoira(id: string): Ugoira | undefined;
   loadUgoira(id: string): Promise<Ugoira | null>;
   /** Whether the account follows an artist, asked anew each time. */
   followed(userId: string): Promise<boolean | null>;
@@ -99,6 +101,7 @@ export function createWorkStore({ times }: { times?: Times } = {}): WorkStore {
       return pictures.known.get(id) ?? (work?.count === 1 ? [work.first] : undefined);
     },
     loadPictures: async (id) => store.pictures(id) ?? (await pictures.load(id)),
+    ugoira: (id) => ugoiras.known.get(id),
     loadUgoira: (id) => ugoiras.load(id),
     followed: (userId) => readFollowed(asker, userId),
 

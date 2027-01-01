@@ -93,7 +93,9 @@ async function shows(driver: WebDriver, file: string): Promise<Seen> {
   return last as unknown as Seen;
 }
 
-const regular = (id: number, page = 0) => `${id}_p${page}_master1200.jpg`;
+/** The name of an image's file: a ugoira's has no number, as pixiv's. */
+const regular = (id: number, page = 0) =>
+  `${id}${id === 9103 ? "" : `_p${page}`}_master1200.jpg`;
 
 it("opens on hovering, and goes through a work's images and on with ↓ and the wheel", async () => {
   const { driver } = toolkit;

@@ -94,6 +94,26 @@ export function placeIn(
 export const pictureOf = (link: Element): string =>
   link.querySelector("img")?.currentSrc || link.querySelector("img")?.src || "";
 
+/**
+ * How pixiv names a work's thumbnails (seen: 250 pixels square on most
+ * pages, with the picture cut by pixiv, `img-master/…_p0_square1200`, or by
+ * the artist, `custom-thumb/…_p0_custom1200`; the ranking's, whole,
+ * `img-master/…_p0_master1200`; a ugoira's without the `_p0`).
+ */
+const THUMBNAIL =
+  /^(https:\/\/i\.pximg\.net)\/(?:c\/[^/]+\/)?(?:img-master|custom-thumb)\/(img\/(?:[^/]+\/)*(\d+)(?:_p0)?)_(?:square|custom|master)1200\.jpg$/;
+
+/**
+ * The address of a work's first picture (`regular`), worked out from its
+ * thumbnail's, before pixiv has said it: true of ten works of ten that were
+ * looked at, and a guess all the same, to load by and never to show by. Null
+ * where the thumbnail has no picture yet, or one of another form.
+ */
+export function firstPicture(link: Element, id: string): string | null {
+  const [, server, file, work] = THUMBNAIL.exec(pictureOf(link)) ?? [];
+  return work === id ? `${server}/img-master/${file}_master1200.jpg` : null;
+}
+
 /** pixiv's own heart on a work's thumbnail. */
 export type Heart = { button: HTMLButtonElement; full: boolean };
 

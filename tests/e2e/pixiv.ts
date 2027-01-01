@@ -130,7 +130,7 @@ function drawingOf(work: PixivWork, page: number, at = 0): Drawing {
 
 /** What `path` is of a work, as the files' addresses say it; null where it is none. */
 function fileAt(path: string, works: readonly PixivWork[]) {
-  const [, id, page] = /\/img\/(\d+)_(?:p(\d+)|ugoira)/.exec(path) ?? [];
+  const [, id, page] = /\/img\/(\d+)(?:_p(\d+))?[_.]/.exec(path) ?? [];
   const work = works.find((each) => String(each.id) === id);
   if (!work) return null;
   const drawing = drawingOf(work, Number(page ?? 0));

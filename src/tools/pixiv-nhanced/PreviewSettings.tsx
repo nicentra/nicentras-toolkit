@@ -50,11 +50,11 @@ export function PreviewSettings({
       />
       <FoundNumberRow
         label="Preload"
-        help="The works around the one shown are loaded ahead, so that they show at once. Each one asks pixiv for the work and its first image."
+        help="The next works the way you go are loaded ahead, and a couple behind, so that they show at once; so is the one the pointer rests on, before the preview opens. Each asks pixiv for the work and its first image. 0 loads none ahead."
         value={kept.preloadRange}
         min={0}
         max={10}
-        unit="works in each direction"
+        unit="works ahead"
         onChange={(preloadRange) => keep({ preloadRange })}
       />
       <FoundChoice

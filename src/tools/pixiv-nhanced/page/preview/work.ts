@@ -180,13 +180,3 @@ export const zipOf = (
   ugoira.originalSrc && wantsMore(frame, UGOIRA, quality)
     ? ugoira.originalSrc
     : ugoira.src;
-
-/** The places of a list to load ahead around `index`, the nearest first, the next before the previous. */
-export function around(index: number, length: number, range: number): number[] {
-  const places: number[] = [];
-  for (let distance = 1; distance <= range; distance++) {
-    if (index + distance < length) places.push(index + distance);
-    if (index - distance >= 0) places.push(index - distance);
-  }
-  return places;
-}

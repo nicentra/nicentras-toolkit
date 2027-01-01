@@ -1,5 +1,6 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { madeImages } from "../../../../test/images";
 import {
   PIXIV_FEED,
   PIXIV_FEED_PATH,
@@ -9,6 +10,7 @@ import {
 } from "../../../../test/pixiv";
 import { feedItem, type PixivListBehaviour } from "../../../../test/pixiv-list";
 import { showPixiv } from "../../../../test/pixiv-page";
+import { pixivPicture } from "../../../../test/pixiv-works";
 import type { askFollow } from "../../follow";
 import { DEFAULTS, type Settings } from "../../settings";
 import { heartOf, thumbnails } from "./list";
@@ -106,7 +108,10 @@ const bar = () =>
     .map((part) => part.textContent);
 const message = () => find(".pnx-lb-message")?.textContent;
 const regular = (id: number, page = 0) =>
-  `https://i.pximg.net/img-master/img/${id}_p${page}_master1200.jpg`;
+  pixivPicture(
+    PIXIV_FEED.flat().find((work) => work.id === id) ?? { ...HILLS, id },
+    page,
+  );
 const toasts = () =>
   [...document.querySelectorAll(".pnx-toasts .pnx-toast")].map(
     (toast) => toast.textContent,
@@ -118,19 +123,74 @@ const asked = (pixiv: PixivStandIn) =>
 const rest = (ms = GLANCE * 1.5) => new Promise((resolve) => setTimeout(resolve, ms));
 
 describe("opening the preview", () => {
-  it("waits the hover delay on a thumbnail, and asks pixiv nothing before", async () => {
-    const { pixiv, lightbox } = await preview({
-      at: null,
-      values: { hoverDelay: 400 },
-    });
+  it("waits the hover delay on a thumbnail", async () => {
+    const { lightbox } = await preview({ at: null, values: { hoverDelay: 400 } });
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 
     hover(9102);
     vi.advanceTimersByTime(399);
     expect(lightbox.isOpen).toBe(false);
-    expect(asked(pixiv)).toEqual([]);
     vi.advanceTimersByTime(1);
     expect(lightbox.isOpen).toBe(true);
+  });
+
+  it("loads the work once the pointer has rested a moment, so that it opens with its picture", async () => {
+    const { pixiv, lightbox } = await preview({
+      at: null,
+      values: { hoverDelay: 1000 },
+    });
+    const { images } = madeImages();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+
+    hover(9102);
+    vi.advanceTimersByTime(149);
+    expect(asked(pixiv)).toEqual([]);
+    vi.advanceTimersByTime(1);
+    // Its picture begins before pixiv has said where it is.
+    expect(images.map(({ address }) => address)).toEqual([regular(9102)]);
+    await vi.waitFor(() =>
+      expect(asked(pixiv)).toEqual(["/ajax/illust/9102", "/ajax/illust/9102/pages"]),
+    );
+
+    vi.advanceTimersByTime(850);
+    expect(lightbox.isOpen).toBe(true);
+    expect(shown()).toBe(regular(9102));
+    expect(bar()).toContain("1 / 5");
+  });
+
+  it("asks nothing for a pointer that only passes over thumbnails, or where nothing is loaded ahead", async () => {
+    const { pixiv, kept } = await preview({ at: null, values: { hoverDelay: 1000 } });
+    const { images } = madeImages();
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const leave = (id: number) =>
+      link(id).dispatchEvent(
+        new PointerEvent("pointerout", {
+          bubbles: true,
+          pointerType: "mouse",
+          relatedTarget: document.body,
+        }),
+      );
+
+    for (const id of [9101, 9102, 9103]) {
+      hover(id);
+      vi.advanceTimersByTime(140);
+    }
+    leave(9103);
+    vi.advanceTimersByTime(900);
+    kept.preloadRange = 0;
+    hover(9104);
+    vi.advanceTimersByTime(900);
+    expect(asked(pixiv)).toEqual([]);
+    expect(images).toEqual([]);
+    leave(9104);
+
+    // One left before the preview opened is let go of.
+    kept.preloadRange = 5;
+    hover(9101);
+    vi.advanceTimersByTime(900);
+    expect(images[0]?.image).toHaveAttribute("src");
+    leave(9101);
+    expect(images[0]?.image).not.toHaveAttribute("src");
   });
 
   it("does not open from a title, pixiv's heart, or with the hover turned off", async () => {
@@ -439,20 +499,111 @@ describe("going through works and their images", () => {
 });
 
 describe("what pixiv is asked", () => {
-  it("is the work shown, and after a moment those around it, each once", async () => {
-    const { pixiv } = await preview({ at: 9102, values: { preloadRange: 1 } });
-    await rest(GLANCE * 3);
-    expect(asked(pixiv).toSorted()).toEqual([
-      "/ajax/illust/9101",
-      "/ajax/illust/9102",
-      "/ajax/illust/9102/pages",
-      "/ajax/illust/9103",
+  /** A feed of `count` works of one image, from 9301 on, but for what `of` says of a place. */
+  const long = (count: number, of: Record<number, Partial<PixivWork>> = {}) =>
+    standInPixiv({
+      feed: [
+        Array.from({ length: count }, (_, at) => ({
+          id: 9301 + at,
+          title: `Work ${at + 1}`,
+          userId: HILLS.userId,
+          userName: HILLS.userName,
+          ...of[at],
+        })),
+      ],
+    });
+  /** How many questions each `key` pressed cost pixiv, one after the other, at leisure. */
+  const costs = async (pixiv: PixivStandIn, ...keys: string[]) => {
+    const each: number[] = [];
+    for (const key of keys) {
+      const before = asked(pixiv).length;
+      press(key);
+      await rest();
+      each.push(asked(pixiv).length - before);
+    }
+    return each;
+  };
+
+  it("is the work shown and five on, then one more with each work gone on by, and none going back", async () => {
+    const pixiv = long(14);
+    await preview({ pixiv, at: 9301 });
+    await rest();
+    expect(asked(pixiv)).toEqual(
+      [9301, 9302, 9303, 9304, 9305, 9306].map((id) => `/ajax/illust/${id}`),
+    );
+    const next = Array.from({ length: 6 }, () => "ArrowRight");
+    expect(await costs(pixiv, ...next)).toEqual([1, 1, 1, 1, 1, 1]);
+    expect(await costs(pixiv, "ArrowLeft", "ArrowLeft", "ArrowRight")).toEqual([
+      0, 0, 0,
     ]);
+    // At the list's end there is no more to ask.
+    expect(await costs(pixiv, ...next)).toEqual([0, 1, 1, 0, 0, 0]);
+    expect(asked(pixiv)).toHaveLength(14);
+  });
+
+  it("is the images of a work, and the frames of a ugoira, once as well, as it is the next", async () => {
+    const images = [
+      [800, 600],
+      [800, 600],
+      [800, 600],
+    ] as const;
+    const pixiv = long(5, { 2: { images }, 3: { frames: [80, 80] } });
+    await preview({ pixiv, at: 9301, values: { preloadRange: 1 } });
+    await rest();
+    expect(asked(pixiv)).toHaveLength(2);
+    const next = Array.from({ length: 3 }, () => "ArrowRight");
+    expect(await costs(pixiv, ...next)).toEqual([2, 2, 1]);
+    expect(asked(pixiv).slice(2)).toEqual([
+      "/ajax/illust/9303",
+      "/ajax/illust/9303/pages",
+      "/ajax/illust/9304",
+      "/ajax/illust/9304/ugoira_meta",
+      "/ajax/illust/9305",
+    ]);
+  });
+
+  it("is nothing ahead for a while once pixiv refused, and what is gone to all the same", async () => {
+    const pixiv = long(14);
+    const answer = pixiv.answer;
+    pixiv.answer = (request) => {
+      const given = answer(request);
+      const refused = /^\/ajax\/illust\/930[2-9]/.test(request.path);
+      return refused ? { status: 429, type: "text/plain", body: "" } : given;
+    };
+    await preview({ pixiv, at: 9301 });
+    await rest();
+    // Four at a time: the fifth is never asked.
+    expect(asked(pixiv)).toHaveLength(5);
+
+    pixiv.answer = answer;
     press("ArrowRight");
-    await rest(GLANCE * 3);
-    press("ArrowLeft");
-    await rest(GLANCE * 3);
-    expect(asked(pixiv).filter((path) => path === "/ajax/illust/9102")).toHaveLength(1);
+    await vi.waitFor(() => expect(shown()).toBe(regular(9302)));
+    await rest();
+    press("ArrowRight");
+    await vi.waitFor(() => expect(shown()).toBe(regular(9303)));
+    await rest();
+    expect(asked(pixiv).slice(5)).toEqual(["/ajax/illust/9302", "/ajax/illust/9303"]);
+  });
+
+  it("is waited for, not asked twice, where the owner goes to what is under way", async () => {
+    const pixiv = long(4);
+    await preview({ pixiv, at: null });
+    const answer = window.fetch;
+    const waiting: (() => void)[] = [];
+    vi.stubGlobal("fetch", async (input: URL, init?: RequestInit) => {
+      const given = answer(input, init);
+      if (String(input).includes("/9302"))
+        await new Promise<void>((go) => waiting.push(go));
+      return given;
+    });
+    hover(9301);
+    await vi.waitFor(() => expect(waiting).toHaveLength(1));
+    press("ArrowRight");
+    await rest();
+    expect(shown()).not.toBe(regular(9302));
+    waiting[0]?.();
+    await vi.waitFor(() => expect(shown()).toBe(regular(9302)));
+    expect(asked(pixiv).filter((path) => path.endsWith("/9302"))).toHaveLength(1);
   });
 
   it("is nothing of a work gone past at speed", async () => {
@@ -481,6 +632,8 @@ describe("the picture", () => {
       return element;
     });
     const [small] = images() as [HTMLImageElement];
+    // Before those loaded ahead of it, which are of a low priority.
+    expect(small.fetchPriority).toBe("high");
     fireEvent.load(small);
     expect(small).toHaveClass("pnx-loaded");
 

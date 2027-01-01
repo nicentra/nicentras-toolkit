@@ -6,7 +6,7 @@ import {
   type PixivWork,
   ugoiraAnswer,
 } from "../../../../test/pixiv-works";
-import { around, artworkOf, picturesOf, ugoiraOf, wantsOriginal, zipOf } from "./work";
+import { artworkOf, picturesOf, ugoiraOf, wantsOriginal, zipOf } from "./work";
 
 const [LANDSCAPE, SET, UGOIRA, TOWER] = PIXIV_FEED[0] as [
   PixivWork,
@@ -115,11 +115,4 @@ describe("which file is shown", () => {
       zipOf({ ...ugoira, originalSrc: null }, { width: 900, height: 600 }, "original"),
     ).toBe(ugoira.src);
   });
-});
-
-it("loads the works around the one shown, the nearest first and the next before the previous", () => {
-  expect(around(5, 20, 2)).toEqual([6, 4, 7, 3]);
-  expect(around(0, 3, 2)).toEqual([1, 2]);
-  expect(around(2, 3, 2)).toEqual([1, 0]);
-  expect(around(5, 20, 0)).toEqual([]);
 });
