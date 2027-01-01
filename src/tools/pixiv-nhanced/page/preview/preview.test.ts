@@ -380,7 +380,7 @@ describe("going through works and their images", () => {
     await vi.waitFor(() => expect(shown()).toBe(regular(9103)));
     press("ArrowLeft");
     await vi.waitFor(() => expect(shown()).toBe(regular(9102)));
-    fireEvent.click(button("Previous (←)"));
+    fireEvent.click(button("Previous work (←)"));
     await vi.waitFor(() => expect(shown()).toBe(regular(9101)));
   });
 
@@ -425,6 +425,51 @@ describe("going through works and their images", () => {
       "800×6000",
       "3 / 5",
     ]);
+  });
+
+  it("has arrows at the strip's ends that do what ↑ and ↓ do, past the last image too, and say so", async () => {
+    await preview({ at: 9102 });
+    expect(button("Previous work (↑)")).toBeVisible();
+    for (const page of [1, 2, 3, 4]) {
+      fireEvent.click(button("Next image (↓)"));
+      await vi.waitFor(() => expect(shown()).toBe(regular(9102, page)));
+    }
+    fireEvent.click(button("Previous image (↑)"));
+    await vi.waitFor(() => expect(shown()).toBe(regular(9102, 3)));
+    fireEvent.click(button("Next image (↓)"));
+    await vi.waitFor(() => expect(shown()).toBe(regular(9102, 4)));
+
+    fireEvent.click(button("Next work (↓)"));
+    await vi.waitFor(() => expect(shown()).toBe(regular(9103)));
+    // A work of one image has no strip, and so no such arrows.
+    expect(within(dialog()).queryAllByRole("button", { name: /[↑↓]/ })).toEqual([]);
+  });
+
+  it("stays open where the strip's arrow went from under the pointer, and the next click comes", async () => {
+    const { lightbox } = await preview({ at: 9102 });
+    press("ArrowDown", "ArrowDown", "ArrowDown", "ArrowDown");
+    await vi.waitFor(() => expect(button("Next work (↓)")).toBeVisible());
+    const pointer = { clientX: 1160, clientY: 640 };
+    fireEvent.click(button("Next work (↓)"), pointer);
+    await vi.waitFor(() => expect(shown()).toBe(regular(9103)));
+
+    const stage = find(".pnx-lb-stage") as Element;
+    fireEvent.click(stage, pointer);
+    expect(lightbox.isOpen).toBe(true);
+    // A click elsewhere beside the picture closes, as ever.
+    fireEvent.click(stage, { clientX: 1160, clientY: 500 });
+    expect(lightbox.isOpen).toBe(false);
+  });
+
+  it("has no arrow where nothing is beyond, and names pixiv's page where that is what comes", async () => {
+    await preview({
+      pixiv: standInPixiv({ feed: [[HARBOUR], PIXIV_FEED[1] ?? []] }),
+      at: 9102,
+    });
+    expect(screen.queryByRole("button", { name: /^Previous/ })).toBeNull();
+    for (let page = 1; page < 5; page++) fireEvent.click(button("Next image (↓)"));
+    fireEvent.click(button("Next page (↓)"));
+    await vi.waitFor(() => expect(shown()).toBe(regular(9201)));
   });
 
   it("goes an image on with a notch of the wheel, and nowhere while the page's wheel still turns", async () => {
@@ -481,7 +526,7 @@ describe("going through works and their images", () => {
 
     // It is seen by itself: the arrow and the count follow.
     await vi.waitFor(() => expect(bar()[0]).toBe("4 / 5"));
-    fireEvent.click(button("Next (→)"));
+    fireEvent.click(button("Next work (→)"));
     await vi.waitFor(() => expect(shown()).toBe(regular(9001)));
   });
 

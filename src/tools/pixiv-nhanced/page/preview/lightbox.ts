@@ -68,6 +68,13 @@ export const GLANCE = 300;
  */
 const FLICK = 120;
 
+/**
+ * How near the strip's arrow that was clicked last a click on the stage may
+ * be and still be meant for it, in px: past the last image the next work may
+ * have no strip, and the arrow is gone from under the pointer.
+ */
+const ARROW = 24;
+
 /** How near the window's edge a thumbnail may be and still be in sight, in px: pixiv's head lies over it. */
 const EDGE = 72;
 
@@ -120,6 +127,8 @@ export function createLightbox({
   /** When the work shown was gone to, and its image, by `Date.now()`: 0 as the preview opens. */
   let since = 0;
   let flicked = 0;
+  /** Where the strip's arrow was clicked last. */
+  let arrowAt: { x: number; y: number } | null = null;
   /** The turn of pixiv's page under way, and the address the list shown is of. */
   let turning: AbortController | null = null;
   let address = { pathname: "", search: "" };
@@ -166,15 +175,24 @@ export function createLightbox({
         if (isOpen) render();
       },
     });
-    const strip = createStrip((image) => {
-      if (turning || image === at) return;
-      at = image;
-      void showImage();
+    const strip = createStrip({
+      pick: (image) => {
+        if (turning || image === at) return;
+        at = image;
+        void showImage();
+      },
+      step: (by, { clientX, clientY }) => {
+        arrowAt = { x: clientX, y: clientY };
+        goImage(by);
+      },
     });
-    const previous = button("pnx-lb-nav pnx-lb-prev", "Previous (←)", ChevronLeft, () =>
-      goWork(-1, "first"),
+    const previous = button(
+      "pnx-lb-nav pnx-lb-prev",
+      "Previous work (←)",
+      ChevronLeft,
+      () => goWork(-1, "first"),
     );
-    const next = button("pnx-lb-nav pnx-lb-next", "Next (→)", ChevronRight, () =>
+    const next = button("pnx-lb-nav pnx-lb-next", "Next work (→)", ChevronRight, () =>
       goWork(1, "first"),
     );
     const bar = createBar({
@@ -202,7 +220,11 @@ export function createLightbox({
     root.append(stage.element, bar.element, bar.panel);
 
     stage.element.addEventListener("click", (event) => {
-      if (event.target === stage.element) close();
+      if (event.target !== stage.element) return;
+      const { clientX, clientY } = event;
+      const meant =
+        arrowAt && Math.hypot(clientX - arrowAt.x, clientY - arrowAt.y) < ARROW;
+      if (!meant) close();
     });
     onSwipe(stage.element, (step) => goWork(step, "first"));
     root.addEventListener("wheel", onWheel, { passive: false });
@@ -271,6 +293,7 @@ export function createLightbox({
     going = 1;
     since = 0;
     flicked = 0;
+    arrowAt = null;
     void showWork("first");
   }
 
@@ -515,14 +538,27 @@ export function createLightbox({
     const pictures = store.pictures(id);
     const count = work?.count ?? 1;
     stage.element.classList.toggle(SET, count > 1);
-    strip.render({ id, count, pictures, at });
 
-    const atStart = index === 0;
-    const atEnd = index >= list.length - 1;
-    previous.hidden = atStart && !canTurn(-1);
-    next.hidden = atEnd && !canTurn(1);
-    name(previous, atStart ? "Previous page (←)" : "Previous (←)");
-    name(next, atEnd ? "Next page (→)" : "Next (→)");
+    // What is beyond the work shown, each way: another work, another page, or nothing.
+    const beyond = (step: 1 | -1) => {
+      if (step === 1 ? index < list.length - 1 : index > 0) return "work";
+      return canTurn(step) ? "page" : null;
+    };
+    const [before, after] = [beyond(-1), beyond(1)];
+    previous.hidden = !before;
+    next.hidden = !after;
+    name(previous, `Previous ${before ?? "work"} (←)`);
+    name(next, `Next ${after ?? "work"} (→)`);
+    const up = at > 0 ? "image" : before;
+    const down = at < count - 1 ? "image" : after;
+    strip.render({
+      id,
+      count,
+      pictures,
+      at,
+      up: up && `Previous ${up} (↑)`,
+      down: down && `Next ${down} (↓)`,
+    });
     bar.render({
       place: index + 1,
       places: list.length,

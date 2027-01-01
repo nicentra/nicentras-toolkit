@@ -9,6 +9,7 @@ import {
   ExternalLink,
   Heart,
   type IconNode,
+  Images,
   Pause,
   Play,
   Tag,
@@ -94,7 +95,12 @@ export function createBar({
   const restricted = h("span", { class: "pnx-lb-pill pnx-lb-restricted" });
   const ai = h("span", { class: "pnx-lb-pill", title: "Made by an AI", text: "AI" });
   const size = h("span", { class: "pnx-lb-quiet pnx-lb-size" });
-  const images = h("span", { class: "pnx-lb-pill pnx-lb-images" });
+  // As pixiv marks a thumbnail of several images, and not as the work's own place is said.
+  const imagesPlace = h("span");
+  const images = h("span", { class: "pnx-lb-pill pnx-lb-images" }, [
+    icon(Images),
+    imagesPlace,
+  ]);
 
   const heartCount = h("span");
   const heart = h(
@@ -272,8 +278,9 @@ export function createBar({
       ai.hidden = !work?.ai;
       put(size, picture?.width ? `${picture.width}×${picture.height}` : "");
       const count = work?.count ?? 1;
-      put(images, count > 1 ? `${now.at + 1} / ${count}` : "");
-      images.title = count > 1 ? `Image ${now.at + 1} of ${count} (↑ and ↓)` : "";
+      images.hidden = count < 2;
+      put(imagesPlace, `${now.at + 1} / ${count}`);
+      images.title = `Image ${now.at + 1} of ${count} (↑ and ↓)`;
 
       const { bookmark } = now;
       heart.setAttribute("aria-pressed", String(!!bookmark?.bookmarked));

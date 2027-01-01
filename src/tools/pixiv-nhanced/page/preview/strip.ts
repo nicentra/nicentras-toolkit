@@ -1,11 +1,16 @@
 // The strip of a work's images at the right of the stage, running down as
 // the keys do: small thumbnails, the shown one marked and kept in sight, and
-// a click goes to one. A work may have 200 images: the strip scrolls by
-// itself, and the browser loads each thumbnail as it comes into sight.
+// a click goes to one; and at its ends an arrow up and an arrow down, which
+// do what ↑ and ↓ do and say so, past the first and the last image too. A
+// work may have 200 images: the thumbnails scroll between the arrows, and the
+// browser loads each as it comes into sight.
+import { ChevronDown, ChevronUp } from "lucide";
 import { h } from "@/page/h";
+import { icon } from "./bar";
 import type { Picture } from "./work";
 
 export type Strip = {
+  /** The thumbnails and their arrows. */
   element: HTMLElement;
   /** Show the images of a work, as far as they are known, with the one at `at` marked. */
   render(work: {
@@ -13,19 +18,52 @@ export type Strip = {
     count: number;
     pictures: readonly Picture[] | undefined;
     at: number;
+    /** What the arrows go to, as their tips say it: null where there is nothing. */
+    up: string | null;
+    down: string | null;
   }): void;
   hide(): void;
 };
 
-export function createStrip(pick: (at: number) => void): Strip {
-  const element = h("div", {
+export function createStrip({
+  pick,
+  step,
+}: {
+  /** Go to an image. */
+  pick: (at: number) => void;
+  /** Do what ↓ (1) or ↑ (−1) does: `event` is the click on its arrow. */
+  step: (by: 1 | -1, event: MouseEvent) => void;
+}): Strip {
+  const arrow = (by: 1 | -1) =>
+    h(
+      "button",
+      {
+        type: "button",
+        class: "pnx-lb-step",
+        on: { click: (event) => step(by, event) },
+      },
+      icon(by === 1 ? ChevronDown : ChevronUp),
+    );
+  const upward = arrow(-1);
+  const downward = arrow(1);
+  const scroller = h("div", {
     class: "pnx-lb-strip",
     role: "group",
     "aria-label": "Images",
-    hidden: true,
   });
+  const element = h("div", { class: "pnx-lb-side", hidden: true }, [
+    upward,
+    scroller,
+    downward,
+  ]);
   let items: HTMLButtonElement[] = [];
   let shown: { id: string; at: number } | null = null;
+
+  const say = (button: HTMLElement, words: string | null) => {
+    button.hidden = !words;
+    button.title = words ?? "";
+    button.setAttribute("aria-label", words ?? "");
+  };
 
   const build = (id: string, count: number) => {
     items = Array.from({ length: count }, (_, at) => {
@@ -45,27 +83,29 @@ export function createStrip(pick: (at: number) => void): Strip {
         image,
       );
     });
-    element.replaceChildren(...items);
-    element.scrollTop = 0;
+    scroller.replaceChildren(...items);
+    scroller.scrollTop = 0;
     shown = { id, at: -1 };
   };
 
   const hide = () => {
     if (element.hidden) return;
     element.hidden = true;
-    element.replaceChildren();
+    scroller.replaceChildren();
     items = [];
     shown = null;
   };
 
   return {
     element,
-    render({ id, count, pictures, at }) {
+    render({ id, count, pictures, at, up, down }) {
       if (count < 2) {
         hide();
         return;
       }
       element.hidden = false;
+      say(upward, up);
+      say(downward, down);
       if (shown?.id !== id || items.length !== count) build(id, count);
       for (const [index, item] of items.entries()) {
         const image = item.firstElementChild as HTMLImageElement;
@@ -82,8 +122,8 @@ export function createStrip(pick: (at: number) => void): Strip {
       shown = { id, at };
       const item = items[at];
       if (item)
-        element.scrollTop =
-          item.offsetTop - (element.clientHeight - item.offsetHeight) / 2;
+        scroller.scrollTop =
+          item.offsetTop - (scroller.clientHeight - item.offsetHeight) / 2;
     },
     hide,
   };

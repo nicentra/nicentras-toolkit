@@ -49,8 +49,23 @@ export const sizeOf = ({ width, height }: Picture): Size => ({
   known: !!(width && height),
 });
 
+/**
+ * How large the thumbnail of an image is shown while the image's own shape is
+ * not known, in px: a calm tile, and not a small square blown up to the
+ * stage's height, which then takes another shape.
+ */
+const TILE = 480;
+
 /** The class of a stage that has the strip of a work's images beside the picture. */
 export const SET = "pnx-lb-set";
+
+/**
+ * How far right of the middle of its room a frame stands, where the room is
+ * `off` px left of the window's middle, as the strip takes some at its right:
+ * in the window's middle where it fits there, else as near as it does.
+ */
+const toMiddle = (room: number, width: number, off: number) =>
+  Math.min(off, Math.max(0, (room - width) / 2));
 
 const MISSING = "The picture isn’t available. Open the artwork to view it.";
 
@@ -85,12 +100,22 @@ export function createStage({
   /** Counts what is shown: whatever comes late is for what was shown before. */
   let turn = 0;
 
-  const frameSize = () => fit(element, size.width, size.height, size.known);
+  function frameSize() {
+    const { width, height, known } = size;
+    if (known || shown) return fit(element, width, height, known);
+    const scale = TILE / Math.max(width, height);
+    return fit(element, width * scale, height * scale);
+  }
 
   function layout() {
     const { width, height } = frameSize();
     frame.style.width = `${width}px`;
     frame.style.height = `${height}px`;
+    const style = getComputedStyle(element);
+    const left = Number.parseFloat(style.paddingLeft) || 0;
+    const right = Number.parseFloat(style.paddingRight) || 0;
+    const room = element.clientWidth - left - right;
+    frame.style.translate = `${toMiddle(room, width, (right - left) / 2)}px`;
     // A larger window may want more detail.
     if (regular?.classList.contains("pnx-loaded")) bringOriginal();
   }

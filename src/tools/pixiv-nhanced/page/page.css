@@ -171,7 +171,11 @@ html.pnx-ui {
     padding: 20px 72px;
     overflow: hidden;
   }
-  /* Room for the strip of a work's images, left of the arrow, which stays where it is. */
+  /*
+   * Room for the strip of a work's images, left of the arrow, which stays
+   * where it is. A picture that fits stands in the window's middle all the
+   * same (`toMiddle` of `stage.ts`).
+   */
   .pnx-lb-stage.pnx-lb-set {
     padding-right: 168px;
   }
@@ -187,11 +191,20 @@ html.pnx-ui {
     width: 100%;
     height: 100%;
     display: block;
-    /* A thumbnail is a square cut from the image: never stretched to its shape. */
     object-fit: contain;
   }
+  /*
+   * A thumbnail is a square cut from the image: it fills the image's shape,
+   * and is never stretched to it. It is drawn larger than the frame and cut to
+   * it, as the blur fades out over the thumbnail's own edges.
+   */
   .pnx-lb-placeholder {
+    inset: -24px;
+    width: calc(100% + 48px);
+    height: calc(100% + 48px);
+    object-fit: cover;
     filter: blur(12px);
+    clip-path: inset(24px round 8px);
     transition: opacity 0.2s;
   }
   .pnx-lb-placeholder:not([src]) {
@@ -244,28 +257,32 @@ html.pnx-ui {
     display: none;
   }
 
-  .pnx-lb-nav {
-    position: absolute;
-    top: 50%;
+  /* The arrows: from work to work at the sides, from image to image at the strip's ends. */
+  .pnx-lb-nav,
+  .pnx-lb-step {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 48px;
-    height: 96px;
     border-radius: 8px;
     color: #fff;
     opacity: 0.48;
-    transform: translateY(-50%);
     transition:
       opacity 0.2s,
       background-color 0.2s;
   }
-  .pnx-lb-nav .pnx-lb-icon {
-    font-size: 32px;
-  }
-  .pnx-lb-nav:is(:hover, :focus-visible) {
+  :is(.pnx-lb-nav, .pnx-lb-step):is(:hover, :focus-visible) {
     opacity: 1;
     background: rgb(255 255 255 / 0.08);
+  }
+  .pnx-lb-nav {
+    position: absolute;
+    top: 50%;
+    width: 48px;
+    height: 96px;
+    transform: translateY(-50%);
+  }
+  .pnx-lb-nav .pnx-lb-icon {
+    font-size: 32px;
   }
   .pnx-lb-prev {
     left: 12px;
@@ -295,16 +312,43 @@ html.pnx-ui {
     font-size: 20px;
   }
 
-  .pnx-lb-strip {
+  .pnx-lb-side {
     position: absolute;
     inset: 20px 72px 20px auto;
-    box-sizing: border-box;
-    width: 80px;
+    width: 88px;
     display: flex;
     flex-direction: column;
-    justify-content: safe center;
+    align-items: center;
+    justify-content: center;
+    /* A click above or below it is one beside the picture. */
+    pointer-events: none;
+  }
+  .pnx-lb-side > * {
+    pointer-events: auto;
+  }
+  .pnx-lb-step {
+    flex: none;
+    width: 72px;
+    height: 24px;
+  }
+  /* Where there is nothing beyond, the thumbnails stay where they are. */
+  .pnx-lb-step[hidden] {
+    display: flex;
+    visibility: hidden;
+  }
+  .pnx-lb-step .pnx-lb-icon {
+    font-size: 20px;
+  }
+  /* The thumbnails scroll between the arrows, with room around them for the ring of the one with the focus. */
+  .pnx-lb-strip {
+    position: relative;
+    min-height: 0;
+    box-sizing: border-box;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
     gap: 8px;
-    padding: 4px;
+    padding: 8px;
     overflow: hidden auto;
     overscroll-behavior: contain;
     scrollbar-width: none;
@@ -333,6 +377,11 @@ html.pnx-ui {
     box-shadow:
       0 0 0 2px rgb(12 12 14),
       0 0 0 4px var(--pnx-blue);
+  }
+  /* Around the ring of the one shown, which is the one that Tab goes to. */
+  .pnx-lb-thumb:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 5px;
   }
 
   .pnx-lb-bar {
@@ -392,8 +441,12 @@ html.pnx-ui {
     color: #fff;
   }
   .pnx-lb-images {
-    background: var(--pnx-blue);
-    color: #fff;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .pnx-lb-images .pnx-lb-icon {
+    font-size: 14px;
   }
   .pnx-lb-actions,
   .pnx-lb-links {
@@ -507,17 +560,28 @@ html.pnx-ui {
     .pnx-lb-known {
       flex: 1 1 100%;
     }
+    /* The bar's second row: what can be done stays in the window's corner. */
+    .pnx-lb-actions {
+      margin-left: auto;
+    }
+    /* Above both rows. */
+    &:has(.pnx-lb.pnx-open) :is(.pnx-toast, .pnx-toasts) {
+      bottom: 104px;
+    }
   }
   @media (max-width: 640px) {
     .pnx-lb-stage {
       padding: 8px;
     }
     .pnx-lb-stage.pnx-lb-set {
-      padding-right: 72px;
+      padding-right: 80px;
     }
-    .pnx-lb-strip {
+    .pnx-lb-side {
       inset: 56px 4px 8px auto;
-      width: 64px;
+      width: 72px;
+    }
+    .pnx-lb-step {
+      width: 56px;
     }
     .pnx-lb-thumb {
       width: 56px;
@@ -535,7 +599,7 @@ html.pnx-ui {
       right: 4px;
     }
     .pnx-lb-set .pnx-lb-next {
-      right: 76px;
+      right: 84px;
     }
     .pnx-lb-size {
       display: none;
@@ -548,7 +612,8 @@ html.pnx-ui {
     .pnx-lb-placeholder,
     .pnx-lb-media,
     .pnx-lb-thumb,
-    .pnx-lb-nav {
+    .pnx-lb-nav,
+    .pnx-lb-step {
       transition: none;
     }
     .pnx-lb-spinner {
