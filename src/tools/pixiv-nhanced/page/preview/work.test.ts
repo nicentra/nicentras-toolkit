@@ -18,7 +18,9 @@ const [LANDSCAPE, SET, UGOIRA, TOWER] = PIXIV_FEED[0] as [
 describe("a work", () => {
   it("is read from pixiv's answer", () => {
     expect(
-      artworkOf(illustAnswer(LANDSCAPE, { id: "5000", private: false })),
+      artworkOf(
+        illustAnswer(LANDSCAPE, { id: "5000", private: false }, { english: true }),
+      ),
     ).toMatchObject({
       id: "9101",
       title: LANDSCAPE.title,
@@ -43,6 +45,20 @@ describe("a work", () => {
       bookmarked: false,
     });
     expect(artworkOf(illustAnswer(UGOIRA, null))?.ugoira).toBe(true);
+  });
+
+  it("has no translation of a tag that says the tag again", () => {
+    const tags = [
+      ["Landscape", "landscape"],
+      ["VOCALOID", "VOCALOID"],
+      ["初音ミク", "Hatsune Miku"],
+    ] as const;
+    const answer = illustAnswer({ ...LANDSCAPE, tags }, null, { english: true });
+    expect(artworkOf(answer)?.tags.map(({ translation }) => translation)).toEqual([
+      null,
+      null,
+      "Hatsune Miku",
+    ]);
   });
 
   it("has no file where pixiv gives none, or an address that is not pixiv's https", () => {

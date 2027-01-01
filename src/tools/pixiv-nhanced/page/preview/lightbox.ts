@@ -41,7 +41,7 @@ import type { WorkStore } from "./work-store";
 /** The settings the preview reads, as they are now. */
 export type PreviewSettings = Pick<
   Settings,
-  "crossPage" | "preloadRange" | "imageQuality" | "linkHost"
+  "crossPage" | "preloadRange" | "imageQuality" | "tagTranslations" | "linkHost"
 >;
 
 export type Lightbox = {
@@ -49,6 +49,8 @@ export type Lightbox = {
   /** Open the preview at a thumbnail of the page. */
   open(thumbnail: HTMLAnchorElement): void;
   close(): void;
+  /** The settings changed: show what goes by them. */
+  refresh(): void;
 };
 
 /**
@@ -516,6 +518,7 @@ export function createLightbox({
       at,
       bookmark: store.bookmark(id),
       playing: stage.animation ? stage.animation.playing : null,
+      translations: kept.tagTranslations,
     });
     share.render(id, pressHeart(link, id));
   }
@@ -613,5 +616,8 @@ export function createLightbox({
     },
     open,
     close,
+    refresh() {
+      if (isOpen) render();
+    },
   };
 }

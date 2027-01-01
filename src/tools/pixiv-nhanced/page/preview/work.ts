@@ -6,6 +6,10 @@
 //   for (`xRestrict`: 1 is R-18, 2 R-18G), whether an AI made it (`aiType`
 //   2), how many images it has, the first one's size and its files (`urls`,
 //   each null for what the account may not see), its bookmarks and its tags.
+//   It is asked in English (`lang=en`) whichever language the page is in:
+//   pixiv gives a tag's translation then alone, where it has one, and nothing
+//   else of it that is read here differs (measured against `lang=ja`, what a
+//   Japanese page gets).
 // - `/ajax/illust/<id>/pages`: each of its images, its size and its files.
 // - `/ajax/illust/<id>/ugoira_meta`: a ugoira's frames, a zip of pictures, at
 //   most 600 pixels (`src`) or larger (`originalSrc`), and how long each is
@@ -27,7 +31,7 @@ export type Picture = {
   height: number;
 };
 
-/** A tag, in the artist's words, and in pixiv's translation where it has one. */
+/** A tag, in the artist's words, and in English where pixiv has a translation that says more. */
 export type Tag = { name: string; translation: string | null };
 
 export type Artwork = {
@@ -91,9 +95,10 @@ export function artworkOf(answer: unknown): Artwork | null {
     tags: (Array.isArray(tags) ? tags : []).flatMap((value) => {
       const tag = fields(value);
       const name = text(tag.tag);
-      // pixiv's page gives the translation into its language under `en`, whichever it is.
-      const translation = text(fields(tag.translation).en) || null;
-      return name ? [{ name, translation }] : [];
+      const english = text(fields(tag.translation).en).trim();
+      // One that says the tag again says nothing.
+      const again = english.toLowerCase() === name.trim().toLowerCase();
+      return name ? [{ name, translation: again ? null : english || null }] : [];
     }),
     first: {
       thumb: address(urls.thumb),
@@ -140,7 +145,7 @@ export function ugoiraOf(answer: unknown): Ugoira | null {
 }
 
 export const readArtwork = async (asker: Asker, id: string) =>
-  artworkOf(await asker.get(`/ajax/illust/${id}`));
+  artworkOf(await asker.get(`/ajax/illust/${id}?lang=en`));
 export const readPictures = async (asker: Asker, id: string) =>
   picturesOf(await asker.get(`/ajax/illust/${id}/pages`));
 export const readUgoira = async (asker: Asker, id: string) =>

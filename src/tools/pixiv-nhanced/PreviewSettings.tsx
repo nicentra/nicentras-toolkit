@@ -9,8 +9,9 @@ const QUALITIES: Record<ImageQuality, string> = {
 
 /**
  * The preview's settings, as Danbooru nHanced has its own. Each counts from
- * the preview's next use in an open tab, and switching the hover off stops
- * one under way.
+ * the preview's next use in an open tab, but for the tags' English, which a
+ * preview that is open shows or hides at once; and switching the hover off
+ * stops one under way.
  */
 export function PreviewSettings({
   kept,
@@ -62,6 +63,12 @@ export function PreviewSettings({
         items={QUALITIES}
         chosen={kept.imageQuality}
         onChange={(imageQuality) => keep({ imageQuality })}
+      />
+      <FoundFlag
+        label="Show tags in English"
+        help="Each tag has pixiv's English translation beside it, in smaller letters, where pixiv has one, whichever language pixiv is in. Off, the tags stand alone."
+        on={kept.tagTranslations}
+        onChange={(tagTranslations) => keep({ tagTranslations })}
       />
     </ToolGroup>
   );

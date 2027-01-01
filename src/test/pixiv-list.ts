@@ -31,16 +31,19 @@ export function feedItem(
   {
     bookmark = null as string | null,
     signedIn = true,
+    lang = "en",
     escape = (text: string) => text,
   } = {},
 ): string {
+  // pixiv's Japanese pages are under no language.
+  const under = lang === "en" ? "/en" : "";
   const count = work.images?.length ?? 1;
   const badge =
     count > 1 ? `<div class="sc-count"><span>${count}</span></div>` : "<div></div>";
   // Signed out, pixiv's label is on the block around the button, as seen.
   const label = 'data-ga4-label="bookmark_button"';
   const heart = `<div${signedIn ? "" : ` ${label}`}><button type="button"${signedIn ? ` ${label}` : ""} data-work="${work.id}" data-bookmark="${bookmark ?? ""}">${heartSvg(!!bookmark)}</button></div>`;
-  return `<li class="sc-item"><div><div class="sc-thumb"><div><a data-gtm-value="${work.id}" data-gtm-user-id="${work.userId}" data-ga4-label="thumbnail_link" href="/en/artworks/${work.id}"><div><div radius="4"><img src="${pixivThumbnail(work)}" alt=""></div></div>${badge}</a><div class="sc-heart">${heart}</div></div></div></div><div class="sc-title"><a data-ga4-label="title_link" href="/en/artworks/${work.id}">${escape(work.title)}</a></div><div><a href="/en/users/${work.userId}">${escape(work.userName)}</a></div></li>`;
+  return `<li class="sc-item"><div><div class="sc-thumb"><div><a data-gtm-value="${work.id}" data-gtm-user-id="${work.userId}" data-ga4-label="thumbnail_link" href="${under}/artworks/${work.id}"><div><div radius="4"><img src="${pixivThumbnail(work)}" alt=""></div></div>${badge}</a><div class="sc-heart">${heart}</div></div></div></div><div class="sc-title"><a data-ga4-label="title_link" href="${under}/artworks/${work.id}">${escape(work.title)}</a></div><div><a href="${under}/users/${work.userId}">${escape(work.userName)}</a></div></li>`;
 }
 
 /** A work in the ranking, in its own markup: no label on the link, the work named on the heart. */
@@ -62,18 +65,20 @@ export function feedPage({
   items,
   page,
   pages,
+  lang = "en",
   data,
   script,
 }: {
   items: string;
   page: number;
   pages: number;
+  lang?: string;
   /** pixiv's `__NEXT_DATA__`, as a `<script>`. */
   data: string;
   script: string;
 }): string {
   return `<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8">
+<html lang="${lang}"><head><meta charset="utf-8">
 <title>Newest by followed - pixiv</title>
 <style>
   body { margin: 0; background: #ffffff; color: #1f1f1f; font: 14px/22px sans-serif; }

@@ -441,8 +441,8 @@ html.pnx-ui {
     width: max-content;
     display: flex;
     flex-wrap: wrap;
-    gap: 4px 16px;
-    padding: 12px 16px;
+    gap: 2px 20px;
+    padding: 10px 12px 10px 16px;
     overflow-y: auto;
     overscroll-behavior: contain;
     border: 1px solid var(--pnx-line);
@@ -450,15 +450,54 @@ html.pnx-ui {
     background: rgb(31 31 31 / 0.98);
     box-shadow: 0 8px 24px rgb(0 0 0 / 0.48);
   }
+  /* A tag, its English and its entry stand together: cut in a window narrower than them, never apart. */
   .pnx-lb-tag {
+    display: flex;
+    align-items: center;
+    max-width: 100%;
+    white-space: nowrap;
+  }
+  .pnx-lb-tag-search {
+    flex: 0 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    border-radius: 4px;
     color: #5cbeff;
   }
-  .pnx-lb-tag:hover {
+  .pnx-lb-tag-search:hover {
     color: #fff;
   }
+  .pnx-lb-tag-name,
   .pnx-lb-translation {
-    margin-left: 6px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  /* The English gives way before the tag does. */
+  .pnx-lb-translation {
+    flex-shrink: 9999;
     color: var(--pnx-quiet);
+    font-size: 12px;
+  }
+  /* Quiet beside each tag of many: it lights up under the pointer. */
+  .pnx-lb-dictionary {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    color: rgb(255 255 255 / 0.4);
+  }
+  .pnx-lb-dictionary .pnx-lb-icon {
+    font-size: 14px;
+  }
+  .pnx-lb-dictionary:is(:hover, :focus-visible) {
+    background: rgb(255 255 255 / 0.14);
+    color: #fff;
   }
 
   @media (max-width: 960px) {

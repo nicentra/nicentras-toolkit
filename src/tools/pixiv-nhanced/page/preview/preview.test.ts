@@ -219,19 +219,60 @@ describe("what the preview says of a work", () => {
     ]);
   });
 
-  it("has the tags over their button, each with its translation and its search", async () => {
-    await preview();
+  it("has the tags over their button, each with its search and its English, on a Japanese pixiv too", async () => {
+    await preview({
+      pixiv: standInPixiv({ following: [HILLS.userId], lang: "ja" }),
+    });
     press("t");
-    const tag = screen.getByRole("link", { name: /#風景/ });
-    expect(tag).toHaveTextContent("#風景scenery");
-    expect(tag).toHaveAttribute(
-      "href",
-      `/en/tags/${encodeURIComponent("風景")}/artworks`,
-    );
+    const tag = screen.getByRole("link", { name: "#風景 scenery" });
+    expect(tag).toHaveAttribute("href", `/tags/${encodeURIComponent("風景")}/artworks`);
+    expect(screen.getByRole("link", { name: "#朝" })).toBeVisible();
     // Escape closes the tags first, then the preview.
     press("Escape");
     expect(find(".pnx-lb-tags")).not.toBeVisible();
     expect(dialog()).toHaveClass("pnx-open");
+  });
+
+  it("links each tag to its entry in pixiv's dictionary, whatever is in the tag", async () => {
+    const tags = [
+      ["Fate/Grand Order"],
+      ["C#"],
+      ["何故?"],
+      ["風景", "scenery"],
+    ] as const;
+    await preview({ pixiv: standInPixiv({ feed: [[{ ...HILLS, tags }]] }) });
+    press("t");
+    const entries = tags.map(([tag]) =>
+      screen.getByRole("link", { name: `${tag} in pixiv's dictionary` }),
+    );
+    expect(entries.map((entry) => entry.getAttribute("href"))).toEqual([
+      "https://dic.pixiv.net/a/Fate%2FGrand%20Order",
+      "https://dic.pixiv.net/a/C%23",
+      "https://dic.pixiv.net/a/%E4%BD%95%E6%95%85%3F",
+      "https://dic.pixiv.net/a/%E9%A2%A8%E6%99%AF",
+    ]);
+    for (const entry of entries) {
+      expect(entry).toHaveAttribute("target", "_blank");
+      expect(entry).toHaveAttribute("rel", "noopener");
+    }
+  });
+
+  it("shows the tags alone where their English is turned off, at once, and asks pixiv nothing for it", async () => {
+    const { pixiv, kept, refresh } = await preview({
+      values: { tagTranslations: false },
+    });
+    press("t");
+    expect(screen.getByRole("link", { name: "#風景" })).toBeVisible();
+    await rest(GLANCE * 2);
+    const before = pixiv.asked.length;
+
+    kept.tagTranslations = true;
+    refresh();
+    expect(screen.getByRole("link", { name: "#風景 scenery" })).toBeVisible();
+    kept.tagTranslations = false;
+    refresh();
+    expect(screen.queryByText("scenery")).toBeNull();
+    expect(pixiv.asked).toHaveLength(before);
   });
 
   it("opens the work's page with Enter, and copies its link at the address kept", async () => {

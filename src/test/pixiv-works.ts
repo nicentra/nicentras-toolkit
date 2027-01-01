@@ -72,6 +72,12 @@ export const PIXIV_FEED: readonly (readonly PixivWork[])[] = [
         ["海", "sea"],
         ["風景", "scenery"],
         ["習作", "study"],
+        ["港町/灯台", "port town / lighthouse"],
+        ["Harbour", "harbour"],
+        ["夕焼け"],
+        ["水彩風", "watercolour style"],
+        ["空と海と船 #3?"],
+        ["オリジナル1000users入り", "original work with 1000+ bookmarks"],
       ],
       bookmarkCount: 812,
     },
@@ -130,10 +136,15 @@ function urlsOf(work: PixivWork, page: number) {
   };
 }
 
-/** The work as `/ajax/illust/<id>` gives it, with its bookmark where it has one. */
+/**
+ * The work as `/ajax/illust/<id>` gives it, with its bookmark where it has
+ * one, and its tags' translations where it is asked in English (`lang=en`)
+ * alone, as measured.
+ */
 export function illustAnswer(
   work: PixivWork,
   bookmarkData: { id: string; private: boolean } | null,
+  { english = false } = {},
 ) {
   const [width, height] = imagesOf(work)[0] ?? [1, 1];
   const { thumb_mini, ...urls } = urlsOf(work, 0);
@@ -161,7 +172,7 @@ export function illustAnswer(
       tags: (work.tags ?? []).map(([tag, translation]) => ({
         tag,
         locked: true,
-        ...(translation ? { translation: { en: translation } } : {}),
+        ...(english && translation ? { translation: { en: translation } } : {}),
       })),
     },
     bookmarkCount: work.bookmarkCount ?? 10,

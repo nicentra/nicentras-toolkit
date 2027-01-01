@@ -13,7 +13,10 @@ import { createWorkStore } from "./work-store";
 
 export type Preview = {
   lightbox: Lightbox;
-  /** The settings changed: a hover under way is let go of where the hover was turned off. */
+  /**
+   * The settings changed: an open preview shows its tags by them, and a hover
+   * under way is let go of where the hover was turned off.
+   */
   refresh: () => void;
 };
 
@@ -64,6 +67,7 @@ export function startPreview({
     lightbox,
     refresh() {
       if (!kept.hoverPreview) resting.cancel();
+      lightbox.refresh();
     },
   };
 }

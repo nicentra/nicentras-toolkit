@@ -36,6 +36,8 @@ const RULES = {
   preloadRange: (value: unknown = 2) => clampInt(value, 0, 10, 2),
   imageQuality: (value: unknown = "auto"): ImageQuality =>
     value === "original" ? "original" : "auto",
+  /** The preview shows a tag's English beside it, where pixiv has one. */
+  tagTranslations: notOff,
 } satisfies Record<string, (value?: unknown) => unknown>;
 
 export type Settings = { [K in keyof typeof RULES]: ReturnType<(typeof RULES)[K]> };

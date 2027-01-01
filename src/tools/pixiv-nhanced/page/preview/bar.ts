@@ -3,6 +3,7 @@
 // whom it is for, its size, and the place among its images), on the right
 // what can be done with it. Long titles are cut, and the controls never.
 import {
+  BookOpen,
   Check,
   Copy,
   ExternalLink,
@@ -36,6 +37,8 @@ export type Known = {
   bookmark: { bookmarked: boolean; count: number } | null;
   /** Whether a ugoira plays, or null where none is there to. */
   playing: boolean | null;
+  /** Whether a tag's English is shown beside it. */
+  translations: boolean;
 };
 
 export type Bar = {
@@ -53,6 +56,13 @@ const RESTRICTED = ["", "R-18", "R-18G"] as const;
 /** A tag's search on pixiv. */
 const tagPath = (language: string, tag: string) =>
   `${language}/tags/${encodeURIComponent(tag)}/artworks`;
+
+/**
+ * A tag's entry in pixiv's dictionary, as pixiv's own code writes its address:
+ * the Japanese one, as the tags are. Whether a tag has an entry is not known.
+ */
+const dictionaryLink = (tag: string) =>
+  `https://dic.pixiv.net/a/${encodeURIComponent(tag)}`;
 
 export function createBar({
   signedIn,
@@ -73,6 +83,8 @@ export function createBar({
   copyLink: () => Promise<boolean>;
 }): Bar {
   let known: Known | null = null;
+  /** What the panel of tags shows: the work, and whether with its tags' English. */
+  let drawn: string | null = null;
   let copied: ReturnType<typeof setTimeout> | undefined;
 
   const counter = h("span", { class: "pnx-lb-counter" });
@@ -160,7 +172,7 @@ export function createBar({
     root: overlay,
     maxWidth: 36 * 16,
     onShow: () => {
-      delete panel.dataset.work;
+      drawn = null;
       drawTags();
     },
   });
@@ -181,26 +193,53 @@ export function createBar({
     copied = setTimeout(resetCopy, 1500);
   }
 
-  const tagLink = ({ name, translation }: WorkTag) =>
-    h("a", { class: "pnx-lb-tag", href: tagPath(known?.language ?? "", name) }, [
-      `#${name}`,
-      translation
-        ? h("span", { class: "pnx-lb-translation", text: translation })
-        : null,
+  /** A tag: a link to its search, its English in it, and its entry in pixiv's dictionary. */
+  function tagLinks({ name, translation }: WorkTag) {
+    const english = known?.translations ? translation : null;
+    const entry = `${name} in pixiv's dictionary`;
+    return h("span", { class: "pnx-lb-tag" }, [
+      h(
+        "a",
+        {
+          class: "pnx-lb-tag-search",
+          href: tagPath(known?.language ?? "", name),
+          // Whole, where a narrow window has no room for it.
+          title: english ? `#${name} (${english})` : `#${name}`,
+        },
+        [
+          h("span", { class: "pnx-lb-tag-name", text: `#${name}` }),
+          ...(english
+            ? [" ", h("span", { class: "pnx-lb-translation", text: english })]
+            : []),
+        ],
+      ),
+      h(
+        "a",
+        {
+          class: "pnx-lb-dictionary",
+          href: dictionaryLink(name),
+          target: "_blank",
+          rel: "noopener",
+          title: entry,
+          "aria-label": entry,
+        },
+        icon(BookOpen),
+      ),
     ]);
+  }
 
   function drawTags() {
     const work = known?.work;
     tagsCount.textContent = work ? String(work.tags.length) : "";
     if (panel.hidden) return;
-    const of = work?.id ?? "";
-    if (panel.dataset.work === of) return;
-    panel.dataset.work = of;
+    const of = `${work?.id ?? ""} ${known?.translations}`;
+    if (drawn === of) return;
+    drawn = of;
     panel.scrollTop = 0;
     const words = work ? "No tags." : "Loading tags…";
     panel.replaceChildren(
       ...(work?.tags.length
-        ? work.tags.map(tagLink)
+        ? work.tags.map(tagLinks)
         : [h("span", { class: "pnx-lb-quiet", text: words })]),
     );
     tags.position();

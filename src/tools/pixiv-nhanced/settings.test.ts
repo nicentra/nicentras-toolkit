@@ -13,6 +13,7 @@ describe("the settings", () => {
       crossPage: true,
       preloadRange: 2,
       imageQuality: "auto",
+      tagTranslations: true,
     };
     expect(await settings.getAll()).toEqual(defaults);
     expect(DEFAULTS).toEqual(defaults);

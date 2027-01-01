@@ -419,12 +419,14 @@ export function standInPixiv({
               feedItem(each, {
                 bookmark: bookmarkOf(each)?.id ?? null,
                 signedIn,
+                lang,
                 escape,
               }),
             )
             .join(""),
           page: shown,
           pages: feed.length,
+          lang,
           data: nextData(signedIn),
           script,
         }),
@@ -446,7 +448,8 @@ export function standInPixiv({
         return signedIn
           ? ok({ isBookmarkable: true, bookmarkData: bookmarkOf(shown) })
           : fail("An unknown error occurred");
-      return ok(illustAnswer(shown, bookmarkOf(shown)));
+      const english = url.searchParams.get("lang") === "en";
+      return ok(illustAnswer(shown, bookmarkOf(shown), { english }));
     }
     const user = /^\/ajax\/user\/(\d+)$/.exec(url.pathname);
     if (method === "GET" && user?.[1]) {

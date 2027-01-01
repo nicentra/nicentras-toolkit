@@ -87,6 +87,7 @@ describe("the preview's settings", () => {
       crossPage: false,
       preloadRange: 3,
       imageQuality: "original",
+      tagTranslations: false,
     });
     await shown();
 
@@ -101,6 +102,7 @@ describe("the preview's settings", () => {
     expect(screen.getByRole("combobox", { name: "Image quality" })).toHaveTextContent(
       "Always the original file",
     );
+    expect(flag("Show tags in English")).not.toBeChecked();
   });
 
   it("keep each change at once", async () => {
@@ -108,6 +110,7 @@ describe("the preview's settings", () => {
 
     fireEvent.click(flag("Open when hovering over a thumbnail"));
     fireEvent.click(flag("Continue to the next or previous page"));
+    fireEvent.click(flag("Show tags in English"));
     fireEvent.change(field("Hover delay"), { target: { value: "20000" } });
     fireEvent.change(field("Preload"), { target: { value: "4" } });
     await choose("Image quality", "Always the original file");
@@ -119,6 +122,7 @@ describe("the preview's settings", () => {
         hoverDelay: 10_000,
         preloadRange: 4,
         imageQuality: "original",
+        tagTranslations: false,
       }),
     );
   });
