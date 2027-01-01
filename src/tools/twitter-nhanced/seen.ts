@@ -15,8 +15,8 @@ import { browser } from "wxt/browser";
 // A page writes at most once a second, and only the posts whose state
 // changed from what is kept: a post seen with neither like nor retweet is
 // taken out. At most `LIMIT` posts are kept, the oldest by `at` going first,
-// which is checked once a page writes down its first new post, and again
-// after each `CHECK_EVERY` more: not on every write.
+// some at once (`trim`), which is checked once a page writes down its first
+// new post, and again after each `CHECK_EVERY` more: not on every write.
 import { storage } from "#imports";
 import { isStatusId } from "./link";
 
@@ -28,6 +28,9 @@ export type Seen = Sight & { at: number };
 
 /** The most posts kept: past it, the oldest go. */
 export const LIMIT = 10_000;
+
+/** How much room is made once there are more, as a part of the limit: 500 of 10,000. */
+const ROOM = 0.05;
 
 /** How many posts a page writes down anew between two checks of `LIMIT`. */
 export const CHECK_EVERY = 100;
@@ -68,6 +71,10 @@ export function watchSeen(id: string, heard: (seen: Seen | null) => void): () =>
   return storage.watch(keyOf(id), (value) => heard(readSeen(value)));
 }
 
+/** Every key kept under the prefix, without the area. */
+const everyKey = async () =>
+  (await browser.storage.local.getKeys()).filter((key) => key.startsWith(PREFIX));
+
 /**
  * Every key kept under the prefix, without the area, with what its rule
  * reads of it. The keys are listed first, and only the record's values are
@@ -75,9 +82,7 @@ export function watchSeen(id: string, heard: (seen: Seen | null) => void): () =>
  * tools' values (Media Toolkit's token, Transmission's password).
  */
 async function everyEntry(): Promise<{ key: string; seen: Seen | null }[]> {
-  const keys = (await browser.storage.local.getKeys()).filter((key) =>
-    key.startsWith(PREFIX),
-  );
+  const keys = await everyKey();
   if (!keys.length) return [];
   const values: Record<string, unknown> = await browser.storage.local.get(keys);
   return Object.entries(values).map(([key, value]) => ({
@@ -109,14 +114,23 @@ export function watchEverySeen(heard: () => void): () => void {
   return () => browser.storage.local.onChanged.removeListener(listener);
 }
 
-/** Keep at most `limit` posts: the oldest by `at` go, and every entry the rule refuses. */
+/**
+ * Keep at most `limit` posts. Past it, every entry the rule refuses goes, and
+ * the oldest by `at`, some more of them than there are too many (`ROOM`): only
+ * then are the entries read, which takes seconds of a full record, with every
+ * write waiting meanwhile (2.7 s, measured in Firefox 162; its keys, 0.1 s).
+ */
 export async function trim(limit = LIMIT): Promise<void> {
+  if ((await everyKey()).length <= limit) return;
   const entries = await everyEntry();
   const gone = entries.filter(({ seen }) => !seen).map(({ key }) => key);
   const kept = entries
     .flatMap(({ key, seen }) => (seen ? [{ key, at: seen.at }] : []))
     .sort((a, b) => a.at - b.at);
-  gone.push(...kept.slice(0, Math.max(0, kept.length - limit)).map(({ key }) => key));
+  if (kept.length > limit) {
+    const left = limit - Math.floor(limit * ROOM);
+    gone.push(...kept.slice(0, kept.length - left).map(({ key }) => key));
+  }
   if (gone.length)
     await storage.removeItems(gone.map((key) => `local:${key}` as const));
 }
@@ -167,7 +181,7 @@ export type Recorder = {
  * ms, the first at once, and only where the page sees a post otherwise than
  * it saw it last; `writeSeen` then writes only what differs from what is
  * kept. Once it writes down its first new post, and after each `checkEvery`
- * more, it trims what is kept to `limit`.
+ * more, it trims what is kept to `limit`, beside what it writes.
  */
 export function createRecorder({
   every = WRITE_EVERY,
@@ -194,7 +208,8 @@ export function createRecorder({
         if (added && (!checked || addedSince >= checkEvery)) {
           checked = true;
           addedSince = 0;
-          await trim(limit);
+          // Nothing waits for it: past the limit it takes seconds (#99).
+          void trim(limit).catch(() => undefined);
         }
       } catch {
         // The storage refused: what was noted is seen again, and noted, on a change.

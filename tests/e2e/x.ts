@@ -13,8 +13,11 @@ import {
   X_PICTURED,
   X_POSTS,
   type XAction,
+  xArticle,
+  type XBehaviour,
   type XDone,
   type XPost,
+  type XWait,
   xListPage,
   xPicturePage,
   xPostPage,
@@ -52,6 +55,31 @@ export type XStandIn = {
   accent?: string;
   /** What X's page never answers, as one whose request hangs. */
   never: XAction[];
+  /**
+   * What X's page waits for before it draws a post and opens or closes a menu,
+   * as a client's page does; none, and the post comes in the page itself.
+   */
+  waits: XWait[];
+  /** Whether X's page goes to another post without a load, as its client follows the browser's Back. */
+  goes: boolean;
+  /** How long the server takes over each thing done, in ms: one cut off meanwhile is not done. */
+  takes: number;
+  /** The content security policy of X's pages, where a test gives them one. */
+  policy?: string;
+};
+
+/**
+ * Where X's client sends each thing it does, as it has long been known to:
+ * the tool reads the end of these names alone.
+ */
+const REQUESTS: Record<XAction, string> = {
+  like: "/i/api/graphql/stand-in/FavoriteTweet",
+  unlike: "/i/api/graphql/stand-in/UnfavoriteTweet",
+  repost: "/i/api/graphql/stand-in/CreateRetweet",
+  unrepost: "/i/api/graphql/stand-in/DeleteRetweet",
+  follow: "/i/api/1.1/friendships/create.json",
+  unfollow: "/i/api/1.1/friendships/destroy.json",
+  quote: "/i/api/graphql/stand-in/CreateTweet",
 };
 
 function send(response: ServerResponse, status: number, type: string, body: string) {
@@ -66,25 +94,35 @@ async function bodyOf(request: IncomingMessage): Promise<string> {
 }
 
 /**
- * The stand-in's script in the page, with what the owner follows and what X
- * never answers: it tells
+ * The stand-in's script in the page, with what the owner follows, what X
+ * never answers and what its page waits for: it tells
  * the server what it did, one report after the other, so that the server
  * hears them in the order they were done (two requests at once may arrive
  * either way round).
  */
-function scriptOf({ following, never }: XStandIn): string {
-  const behaviour = JSON.stringify({ following: [...following], never });
+function scriptOf({ following, never, waits, goes }: XStandIn): string {
+  const behaviour = JSON.stringify({
+    following: [...following],
+    never,
+    waits,
+    goes,
+  } satisfies XBehaviour);
   return `<script>
 (() => {
+  const requests = ${JSON.stringify(REQUESTS)};
   let reported = Promise.resolve();
   const report = (done) => {
-    reported = reported.then(() => fetch("/stand-in/done", {
+    reported = reported.then(() => fetch(requests[done.action], {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(done),
     })).catch(() => undefined);
   };
-  (${xScript.toString()})(document, report, ${behaviour});
+  const read = async (path) => {
+    const response = await fetch("/stand-in/posts" + path);
+    return response.ok ? response.text() : null;
+  };
+  (${xScript.toString()})(document, report, ${behaviour}, read);
 })();
 </script>`;
 }
@@ -121,33 +159,58 @@ export function standInX({ following = [] }: { following?: string[] } = {}): XSt
     following: new Set(following),
     signedOut: false,
     never: [],
+    waits: [],
+    goes: false,
+    takes: 0,
+  };
+  const postAt = (path: string) => {
+    const status = /^\/(?:\w{1,15}|i)\/status\/(\d+)$/.exec(path);
+    return status?.[1] ? standIn.posts.get(status[1]) : undefined;
   };
   standIn.answer = (request, response) => {
     const asked = new URL(request.url ?? "/", `https://${X}`);
-    if (request.method === "POST" && asked.pathname === "/stand-in/done") {
+    if (request.method === "POST" && Object.values(REQUESTS).includes(asked.pathname)) {
       bodyOf(request).then(
-        (body) => {
-          keep(standIn, JSON.parse(body) as XDone);
-          send(response, 204, "text/plain", "");
-        },
+        (body) =>
+          setTimeout(() => {
+            // The page was left before X had answered: it is not done.
+            if (response.destroyed) return;
+            keep(standIn, JSON.parse(body) as XDone);
+            send(response, 200, "application/json", "{}");
+          }, standIn.takes),
         () => send(response, 400, "text/plain", "Bad Request"),
       );
       return;
     }
+    // A post as X's client reads it, which goes to it without a load.
+    if (asked.pathname.startsWith("/stand-in/posts/")) {
+      const read = postAt(asked.pathname.slice("/stand-in/posts".length));
+      if (read) send(response, 200, "text/html", xArticle(read, { current: true }));
+      else send(response, 404, "text/plain", "Not Found");
+      return;
+    }
     const script = scriptOf(standIn);
     let html: string | null = null;
-    const status = /^\/(?:\w{1,15}|i)\/status\/(\d+)(\/photo\/1)?$/.exec(
-      asked.pathname,
+    const { pathname } = asked;
+    // The view of a post's picture is its address with this at the end.
+    const view = "/photo/1";
+    const post = postAt(
+      pathname.endsWith(view) ? pathname.slice(0, -view.length) : pathname,
     );
-    const post = status?.[1] ? standIn.posts.get(status[1]) : undefined;
     const { signedOut, accent } = standIn;
     /** The posts as they stand now. */
     const now = (posts: readonly XPost[]) =>
       posts.map((one) => standIn.posts.get(one.id) ?? one);
-    if (post && status?.[2] && !signedOut)
+    if (post && pathname.endsWith(view) && !signedOut)
       html = xPicturePage(post, now(X_PICTURE.replies), { accent, script });
-    else if (post) html = xPostPage(post, { signedOut, accent, script });
-    else if (asked.pathname === "/home" && !signedOut)
+    else if (post)
+      html = xPostPage(post, {
+        signedOut,
+        accent,
+        script,
+        undrawn: standIn.waits.length > 0,
+      });
+    else if (pathname === "/home" && !signedOut)
       html = xListPage(now(Object.values(X_POSTS)), { accent, script });
     else if (asked.pathname === "/pictures" && !signedOut)
       html = xListPage(now(Object.values(X_PICTURED)), { accent, script });
@@ -155,7 +218,8 @@ export function standInX({ following = [] }: { following?: string[] } = {}): XSt
       send(response, 404, "text/plain", "Not Found");
       return;
     }
-    standIn.visited.push({ path: asked.pathname });
+    standIn.visited.push({ path: pathname });
+    if (standIn.policy) response.setHeader("Content-Security-Policy", standIn.policy);
     send(response, 200, "text/html; charset=utf-8", html);
   };
   return standIn;

@@ -175,8 +175,19 @@ export type XDone =
 
 export type XAction = XDone["action"];
 
+/**
+ * What X's page waits for before it shows something: a timer of no time, a
+ * frame, a `ResizeObserver`'s first word, or the end of a transition. Firefox
+ * slows each of them down in a page that is not shown.
+ */
+export type XWait = "timer" | "frame" | "resize" | "transition";
+
 /** How the stand-in's page behaves. */
 export type XBehaviour = {
+  /** What it waits for, one after the other, before it draws a post and opens or closes a menu. */
+  waits?: readonly XWait[];
+  /** Whether it goes to another post without a load, as the browser's Back has it go. */
+  goes?: boolean;
   /** How long X takes to answer a click, in ms. */
   after?: number;
   /** What X never answers, as a page whose request hangs. */
@@ -436,10 +447,13 @@ export function xPage({
   list = false,
   accent = BLUE,
   script = "",
+  undrawn = false,
 }: {
   title: string;
   articles: string[];
   signedOut?: boolean;
+  /** Whether the page comes without its posts, which its script then draws (`xScript`). */
+  undrawn?: boolean;
   /** A timeline, with its tabs over it. */
   list?: boolean;
   /** The colour the account chose for its X. */
@@ -451,6 +465,9 @@ export function xPage({
   const top = signedOut
     ? `<div class="flex items-center gap-2"><a data-interaction="mobile-top-bar-log-in" href="/i/jf/onboarding/web?mode=login">Log in</a><a href="/i/jf/onboarding/web?mode=signup">Sign up</a></div>`
     : "";
+  const posts = undrawn
+    ? `<template class="stand-in-undrawn">${articles.join("")}</template>`
+    : articles.join("");
   return `<!DOCTYPE html>
 <html lang="en" dir="ltr"><head>
 <meta charset="utf-8">
@@ -459,7 +476,7 @@ ${STYLE}
 </head>
 <body>
 ${top}
-<main>${list ? tabs(accent) : ""}${articles.join("")}</main>
+<main>${list ? tabs(accent) : ""}${posts}</main>
 ${signedOut ? "" : sidebar(accent)}
 <div id="layers"></div>
 ${script}
@@ -473,7 +490,13 @@ export function xPostPage(
     signedOut = false,
     accent,
     script = "",
-  }: { signedOut?: boolean; accent?: string; script?: string } = {},
+    undrawn = false,
+  }: {
+    signedOut?: boolean;
+    accent?: string;
+    script?: string;
+    undrawn?: boolean;
+  } = {},
 ): string {
   return xPage({
     title: `${post.name} on X: "${post.text}"`,
@@ -481,6 +504,7 @@ export function xPostPage(
     signedOut,
     accent,
     script,
+    undrawn,
   });
 }
 
@@ -532,6 +556,12 @@ export function xListPage(
  * Repost open X's dialog instead. What was done is told to `report`. Gives
  * back what stops it.
  *
+ * Where `waits` names something, a post is drawn and a menu opens and closes
+ * only once the page has waited for it, as a page does that measures what it
+ * draws (React Native Web measures by a timer of no time, and hears of a
+ * layout by a `ResizeObserver`). Where it `goes`, a `popstate` has it `read`
+ * the post of the address, and draw it in place of the one it shows.
+ *
  * It is put into a browser's page as its own source: it reaches nothing
  * outside itself.
  */
@@ -539,14 +569,46 @@ export function xScript(
   document: Document,
   report: (done: XDone) => void,
   behaviour: XBehaviour = {},
+  read: (path: string) => Promise<string | null> = () => Promise.resolve(null),
 ): () => void {
   const after = behaviour.after ?? 0;
+  const waits = behaviour.waits ?? [];
   const never = new Set<string>(behaviour.never ?? []);
   const following = new Set<string>(behaviour.following ?? []);
   const picks = new WeakMap<Element, () => void>();
   let open: { trigger: Element; menu: HTMLElement } | null = null;
   let dialog: HTMLElement | null = null;
 
+  /** Show something once the page has waited for what it waits for, at once where that is nothing. */
+  const later = (show: () => void, at = 0): void => {
+    const then = () => later(show, at + 1);
+    const wait = waits[at];
+    if (!wait) show();
+    else if (wait === "timer") setTimeout(then, 0);
+    else if (wait === "frame") requestAnimationFrame(then);
+    else {
+      const box = document.createElement("div");
+      box.style.cssText = "position: absolute; width: 1px; height: 1px; opacity: 0;";
+      document.body.append(box);
+      const end = () => {
+        box.remove();
+        then();
+      };
+      if (wait === "resize") {
+        const observer = new ResizeObserver(() => {
+          observer.disconnect();
+          end();
+        });
+        observer.observe(box);
+      } else {
+        box.style.transition = "opacity 150ms";
+        box.addEventListener("transitionend", end, { once: true });
+        // The transition begins from what the box is drawn with now.
+        box.getBoundingClientRect();
+        box.style.opacity = "1";
+      }
+    }
+  };
   /** Do what X does once its request is answered, unless it never is. */
   const answer = (action: string, done: () => void) => {
     if (never.has(action)) return;
@@ -554,10 +616,13 @@ export function xScript(
     else done();
   };
   const closeMenu = () => {
-    if (!open) return;
-    open.menu.remove();
-    open.trigger.setAttribute("aria-expanded", "false");
+    const was = open;
+    if (!was) return;
     open = null;
+    later(() => {
+      was.menu.remove();
+      was.trigger.setAttribute("aria-expanded", "false");
+    });
   };
   const openMenu = (
     trigger: Element,
@@ -582,9 +647,11 @@ export function xScript(
     const box = trigger.getBoundingClientRect();
     menu.style.top = `${box.bottom + (document.defaultView?.scrollY ?? 0)}px`;
     menu.style.left = `${Math.max(8, box.right - 220)}px`;
-    layers.append(menu);
-    trigger.setAttribute("aria-expanded", "true");
-    open = { trigger, menu };
+    later(() => {
+      layers.append(menu);
+      trigger.setAttribute("aria-expanded", "true");
+      open = { trigger, menu };
+    });
   };
   /** Turn a button of the bar, as X does: its testid, its words, its count and its colour. */
   const turn = (
@@ -706,9 +773,30 @@ export function xScript(
       ]);
     }
   };
+  /** Draw posts in place of what the page shows. */
+  const draw = (html: string) =>
+    later(() =>
+      document
+        .querySelector("main")
+        ?.replaceChildren(document.createRange().createContextualFragment(html)),
+    );
+  // X's client follows the browser's Back: it reads the post of the new address, and draws it.
+  const onPop = () => {
+    void read(document.location.pathname).then((html) => {
+      if (html !== null) draw(html);
+    });
+  };
+  // A page whose posts its script draws, as X's does.
+  const undrawn = document.querySelector<HTMLTemplateElement>(
+    "template.stand-in-undrawn",
+  );
+  if (undrawn) draw(undrawn.innerHTML);
+  const view = document.defaultView;
+  if (behaviour.goes) view?.addEventListener("popstate", onPop);
   document.addEventListener("click", onClick);
   document.addEventListener("keydown", onKey);
   return () => {
+    view?.removeEventListener("popstate", onPop);
     document.removeEventListener("click", onClick);
     document.removeEventListener("keydown", onKey);
     closeMenu();
