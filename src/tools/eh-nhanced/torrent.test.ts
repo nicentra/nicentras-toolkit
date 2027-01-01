@@ -12,6 +12,7 @@ import {
 } from "../../test/e-hentai";
 import { fakeTransmission } from "../../test/fake-transmission";
 import type { TransmissionOptions } from "../../test/transmission";
+import { noteSent, SENT } from "./sent";
 import * as settings from "./settings";
 import {
   askGallery,
@@ -178,6 +179,38 @@ describe("a torrent sent to Transmission", () => {
     expect(said).toBe(`Already in Transmission as "${TORRENT.name}".`);
     expect(steps).toEqual(["Downloading torrent…", "Adding to Transmission…"]);
     expect(transmission.renamed).toHaveLength(1);
+  });
+
+  it("is written down as sent once Transmission has it, and again where it had it before", async () => {
+    await standIns();
+    await send();
+    const first = (await SENT.get([GID])).get(GID);
+    expect(first?.at).toBeGreaterThan(Date.now() - 10_000);
+    await noteSent(GID, 1_000);
+
+    const { said } = await send();
+
+    expect(said).toMatch(/^Already in Transmission/);
+    expect((await SENT.get([GID])).get(GID)?.at).toBeGreaterThan(1_000);
+  });
+
+  it("is not written down as sent where Transmission did not take it", async () => {
+    await standIns(
+      { username: "owner", password: PASSWORD },
+      {},
+      { username: "owner", password: "not the password" },
+    );
+
+    await send();
+
+    expect(await SENT.count()).toBe(0);
+  });
+
+  it("is sent all the same where that cannot be written down", async () => {
+    await standIns();
+    vi.spyOn(SENT, "set").mockRejectedValue(new Error("the storage is full"));
+
+    expect((await send()).said).toBe(`Added as "${TARGET}".`);
   });
 
   it("is said to be added under its own name, where renaming it failed", async () => {

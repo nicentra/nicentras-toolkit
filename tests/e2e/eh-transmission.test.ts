@@ -259,9 +259,17 @@ it("sends a gallery's one torrent from the search's list on a click, and no row 
 
 it("has the button beside the site's arrow in every view, over nothing of the row", async () => {
   const { driver } = toolkit;
+  await driver.get(toolkit.page("options.html"));
+  // With the mark that a gallery has once it was sent.
+  await inExtension(
+    driver,
+    "await browser.storage.local.set({ [args[0]]: { at: Date.now() } });",
+    `ehNhanced.sent.${UPDATED.gid}`,
+  );
   for (const view of LIST_VIEWS) {
     await driver.get(`https://${EHENTAI}/?inline_set=dm_${view}`);
     await sendButton(driver, UPDATED.title);
+    await driver.wait(until.elementLocated(By.css(".nexh-mark")), 10_000);
     const buttons = await driver.executeScript<{ beside: boolean; over: string[] }[]>(
       `return [...document.querySelectorAll(".itg .nexh-send")].map((button) => {
          const box = button.getBoundingClientRect();
@@ -269,7 +277,7 @@ it("has the button beside the site's arrow in every view, over nothing of the ro
            other.left < box.right && box.left < other.right &&
            other.top < box.bottom && box.top < other.bottom;
          const words = document.createRange();
-         const said = button.closest("tr, .gl1t").querySelectorAll(".glink, .gt, .gtl, .ir, a[href*='/uploader/']");
+         const said = button.closest("tr, .gl1t").querySelectorAll(".glink, .gt, .gtl, .ir, .nexh-mark, a[href*='/uploader/']");
          return {
            beside: Math.abs(box.left - button.previousElementSibling.getBoundingClientRect().right) < 10,
            over: [...said].filter((one) => {

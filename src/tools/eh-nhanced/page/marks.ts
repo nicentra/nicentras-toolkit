@@ -61,7 +61,18 @@ export function installMarks(): boolean {
       return entry ? sentMark(entry, new Date()) : null;
     });
 
+  /** How often a change was heard of: what was read before one is read again. */
+  let changes = 0;
+  const read = async (): Promise<void> => {
+    const before = changes;
+    const kept = await SENT.get(gids);
+    if (changes !== before) return read();
+    sent.clear();
+    for (const [gid, entry] of kept) sent.set(gid, entry);
+    redraw();
+  };
   SENT.watch((changed) => {
+    changes++;
     for (const [gid, entry] of changed) {
       if (!gids.has(gid)) continue;
       if (entry) sent.set(gid, entry);
@@ -69,12 +80,6 @@ export function installMarks(): boolean {
     }
     redraw();
   });
-  const read = async () => {
-    const kept = await SENT.get(gids);
-    sent.clear();
-    for (const [gid, entry] of kept) sent.set(gid, entry);
-    redraw();
-  };
   read().catch(() => undefined);
   // One that the browser kept and shows again, as "Back" does, heard of no
   // change meanwhile.

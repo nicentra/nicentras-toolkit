@@ -54,7 +54,7 @@ export function createFitter() {
       if (!box || !words) return;
       // Right before the words, which a view centres; at the title's edge
       // where the first of them had no room left beside the mark.
-      const left = Math.max(box.left, words.left - GAP - own.width);
+      const left = Math.max(box.left, words.left - GAP - Math.ceil(own.width));
       mark.style.translate = `${left - own.left}px ${middle - own.height / 2 - own.top}px`;
       if (!keepHeight || box.height <= height + 1) return;
       title.style.setProperty("--nexh-lines", String(lines));
