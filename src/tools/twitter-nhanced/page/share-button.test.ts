@@ -68,7 +68,7 @@ const says = (words: string | RegExp) =>
   waitFor(() => expect(toast()).toHaveTextContent(words));
 
 describe("the share button", () => {
-  it("is in each post's bar right after its like and in the like's block, once", async () => {
+  it("is in each post's bar right before the group at its right end, in the block before that, once", async () => {
     onX(xListPage([X_POSTS.fresh, X_POSTS.shared]));
 
     const bars = [...document.querySelectorAll('article div[role="group"]')];
@@ -99,6 +99,28 @@ describe("the share button", () => {
     document.querySelector("main")?.append(document.createElement("div"));
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(shareButtons()).toHaveLength(2);
+
+    // On the post's own page that group is "Share post" alone.
+    onX(xPostPage(X_POSTS.fresh));
+    const [bar] = document.querySelectorAll('article div[role="group"]');
+    expect(bar && names(bar)).toEqual([
+      ["reply"],
+      ["retweet"],
+      ["like"],
+      ["bookmark", "share"],
+      ["Share post"],
+    ]);
+  });
+
+  it("is as large as X's own icons", () => {
+    onX(xPostPage(X_POSTS.fresh));
+    const reply = document.querySelector<SVGElement>('[data-testid="reply"] svg');
+    if (reply) reply.style.width = "22.5px";
+    document.querySelector(".tnx-share")?.remove();
+
+    return waitFor(() =>
+      expect(firstButton().style.getPropertyValue("--tnx-size")).toBe("22.5px"),
+    );
   });
 
   it("comes to a post X draws later", async () => {

@@ -9,6 +9,16 @@
 //   `div[role="group"]`, each action a `div` holding its button:
 //   `reply`, `retweet`, `like`, `bookmark` by `data-testid`, then "Share
 //   post" (seen).
+// - Where the bar's buttons stand was measured in the owner's pictures of a
+//   timeline, of a post's own page and of the picture view, whose post and
+//   replies are in a panel of about 350 pixels (#97). The actions with a
+//   count stand in columns of one width, the bookmark's among them on a
+//   post's own page; what comes after them, the group at the right end,
+//   stands close together: Grok, the bookmark and "Share post" in a list,
+//   "Share post" alone on a post's own page and in the panel's replies. That
+//   the columns grow (`flex-grow`) and the group does not is inferred: from
+//   that, and from the one class the actions' wrappers share on a post's page
+//   (seen), which in the classic client is `flex: 1 1 0%`.
 // - Its "More" menu opens from `button[data-testid="caret"]` (seen).
 // - Its own link is `a[href="/<user>/status/<id>"]` holding its `<time>`; a
 //   post it quotes is a `div[role="link"]` inside it (seen).
@@ -69,7 +79,7 @@ export function barOf(article: Element): HTMLElement | null {
   );
 }
 
-/** The actions of the bar the tool presses or draws after. */
+/** The actions of the bar the tool presses or draws like. */
 export type Action = "reply" | "like" | "retweet";
 
 /** The testids of an action's button: as it is, and pressed (liked, reposted). */
@@ -97,11 +107,22 @@ export function isPressed(button: Element | null): boolean {
   return !!id && Object.values(TESTIDS).some(([, pressed]) => pressed === id);
 }
 
-/** The wrapper of an action's button in the bar, which the bar lays out. */
-export function wrapperOf(button: Element, bar: Element): HTMLElement | null {
-  let wrapper: Element | null = button;
-  while (wrapper && wrapper.parentElement !== bar) wrapper = wrapper.parentElement;
-  return wrapper instanceof HTMLElement ? wrapper : null;
+/**
+ * The last of a bar's columns, which share the bar's width: what comes after
+ * it is the group at the bar's right end. Where none of them grows, as in a
+ * bar built otherwise than is known, it is the block of the like.
+ */
+export function lastColumnOf(bar: Element): HTMLElement | null {
+  const blocks = [...bar.children].filter(
+    (block): block is HTMLElement => block instanceof HTMLElement,
+  );
+  return (
+    blocks.findLast((block) => Number(getComputedStyle(block).flexGrow) > 0) ??
+    blocks.find((block) =>
+      block.querySelector('[data-testid="like"], [data-testid="unlike"]'),
+    ) ??
+    null
+  );
 }
 
 /**
