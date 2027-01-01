@@ -43,17 +43,11 @@ export type Outcome = "done" | "already" | "off" | "missing" | "slow" | "refused
  * the artist's name.
  */
 export type Shared =
-  | { signedOut: true }
-  | { unread: true }
-  | { gone: true }
+  | NotBegun
   | { bookmark: Outcome; follow: Outcome; artist: string | null };
 
 /** What came of taking a share back: as a share's, of the bookmark alone. */
-export type Undone =
-  | { signedOut: true }
-  | { unread: true }
-  | { gone: true }
-  | { bookmark: Outcome };
+export type Undone = NotBegun | { bookmark: Outcome };
 
 /**
  * How long pixiv may take to say that a step is done, how often the page is
@@ -85,11 +79,11 @@ async function until<T>(
 /** What the steps work with: pixiv's asker, and the work as pixiv gives it. */
 type Begun = { asker: Asker; work: NonNullable<Awaited<ReturnType<typeof readWork>>> };
 
+/** Why the steps cannot begin. */
+export type NotBegun = { signedOut: true } | { unread: true } | { gone: true };
+
 /** Read the page and the work, or say why the steps cannot begin. */
-async function begin(
-  document: Document,
-  id: string,
-): Promise<Begun | { signedOut: true } | { unread: true } | { gone: true }> {
+async function begin(document: Document, id: string): Promise<Begun | NotBegun> {
   const page = pageData(document);
   if (!page) return { unread: true };
   if (!page.signedIn) return { signedOut: true };
@@ -98,27 +92,45 @@ async function begin(
   return work ? { asker, work } : { gone: true };
 }
 
-/** Bookmark the work, or take the bookmark back, by pixiv's own request. */
+/**
+ * Click pixiv's own heart on the work's thumbnail, where there is one that
+ * can be clicked and that draws the work as pixiv says it is (`bookmarked`);
+ * null where there is none (#95). Its heart in a list is a toggle, unlike
+ * the one of the work's own page.
+ */
+export type Press = (bookmarked: boolean) => HTMLButtonElement | null;
+
+/**
+ * Bookmark the work, or take the bookmark back: by a click on pixiv's own
+ * heart where `press` makes one, so that the list shows it, else by pixiv's
+ * own request.
+ */
 async function bookmark(
   { asker, work }: Begun,
   id: string,
   want: boolean,
   times: Times,
+  press?: Press,
 ): Promise<Outcome> {
   if (!!work.bookmark === want) return "already";
-  const took = work.bookmark
-    ? await deleteBookmark(asker, work.bookmark)
+  let now = work;
+  const isDone = async () => {
+    now = (await readWork(asker, id)) ?? now;
+    return !!now.bookmark === want;
+  };
+  const heart = press?.(!!work.bookmark);
+  if (heart) {
+    if (await until(isDone, times.again, times.ask)) return "done";
+    // pixiv is at it still, which its heart says by being off; where it is not,
+    // the click did nothing, and the tool asks itself.
+    if (heart.disabled)
+      return (await until(isDone, times.step, times.ask)) ? "done" : "slow";
+  }
+  const took = now.bookmark
+    ? await deleteBookmark(asker, now.bookmark)
     : await addBookmark(asker, id);
   if (!took) return "refused";
-  const done = await until(
-    async () => {
-      const now = await readWork(asker, id);
-      return !!now && !!now.bookmark === want;
-    },
-    times.step,
-    times.ask,
-  );
-  return done ? "done" : "slow";
+  return (await until(isDone, times.step, times.ask)) ? "done" : "slow";
 }
 
 /**
@@ -163,19 +175,19 @@ async function follow(
 }
 
 /**
- * Share the work `id` the page shows: bookmark it, and follow its artist
- * where `follows` says so, each where it is not so already. Signed out,
- * nothing is done.
+ * Share the work `id` the page shows: bookmark it, unless `bookmarks` says
+ * not to, and follow its artist where `follows` says so, each where it is not
+ * so already. Signed out, nothing is done.
  */
 export async function share(
   document: Document,
   id: string,
-  { follows }: { follows: boolean },
+  { follows, bookmarks = true }: { follows: boolean; bookmarks?: boolean },
   times: Times = TIMES,
 ): Promise<Shared> {
   const begun = await begin(document, id);
   if (!("asker" in begun)) return begun;
-  const bookmarked = await bookmark(begun, id, true, times);
+  const bookmarked = bookmarks ? await bookmark(begun, id, true, times) : "off";
   const followed = follows ? await follow(document, begun, times) : "off";
   return {
     bookmark: bookmarked,
@@ -185,14 +197,25 @@ export async function share(
 }
 
 /** Take a share of the work back: its bookmark, where it has one. The follow stays. */
-export async function undo(
+export const undo = (
   document: Document,
   id: string,
   times: Times = TIMES,
+): Promise<Undone> => setBookmark(document, id, false, { times });
+
+/**
+ * Have the work `id` bookmarked, or not (`want`), from any page of pixiv's:
+ * the preview's heart (#95), which may click pixiv's own (`press`).
+ */
+export async function setBookmark(
+  document: Document,
+  id: string,
+  want: boolean,
+  { press, times = TIMES }: { press?: Press; times?: Times } = {},
 ): Promise<Undone> {
   const begun = await begin(document, id);
   if (!("asker" in begun)) return begun;
-  return { bookmark: await bookmark(begun, id, false, times) };
+  return { bookmark: await bookmark(begun, id, want, times, press) };
 }
 
 /**

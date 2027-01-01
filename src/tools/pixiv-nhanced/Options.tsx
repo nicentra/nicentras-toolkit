@@ -6,6 +6,7 @@ import { Problem, Standing } from "@/ui/standing";
 import { ToolGroup } from "@/ui/tool-group";
 import { ToolPart, ToolSection } from "@/ui/tool-section";
 import type { LinkHost } from "./link";
+import { PreviewSettings } from "./PreviewSettings";
 import type { Settings } from "./settings";
 import { SITE_ORIGINS } from "./site";
 import { PIXIV_NHANCED } from "./tool";
@@ -38,9 +39,9 @@ export function PixivNhancedOptions() {
         <ToolPart>
           <Problem tone="warn">
             Firefox does not let the extension into pixiv (www.pixiv.net), so there is
-            no share button there, and Danbooru nHanced's preview can neither share a
-            work there nor say whether it is bookmarked: it was taken away in the
-            extension's permissions.
+            neither the preview nor the share button there, and Danbooru nHanced's
+            preview can neither share a work there nor say whether it is bookmarked: it
+            was taken away in the extension's permissions.
           </Problem>
           <Button size="sm" onClick={askLeave}>
             Allow it on pixiv
@@ -48,26 +49,29 @@ export function PixivNhancedOptions() {
         </ToolPart>
       )}
       {kept ? (
-        <ToolGroup
-          id="share-button"
-          title="Share button"
-          blurb="A button beside the heart on an artwork's page on pixiv: one click copies the artwork's link, bookmarks it and follows the artist; a second click takes the bookmark back. The follow stays."
-        >
-          <FoundChoice
-            label="Link's address"
-            help="Where the copied link goes: the artwork on pixiv, or the same artwork on a site that Discord shows with the artwork."
-            items={LINK_HOSTS}
-            chosen={kept.linkHost}
-            onChange={(linkHost) => keep({ linkHost })}
-            words={Object.values(LINK_HOSTS)}
-          />
-          <FoundFlag
-            label="Follow the artist"
-            help="Sharing an artwork follows its artist too, where you do not follow them yet."
-            on={kept.follow}
-            onChange={(follow) => keep({ follow })}
-          />
-        </ToolGroup>
+        <>
+          <PreviewSettings kept={kept} keep={keep} />
+          <ToolGroup
+            id="share-button"
+            title="Share button"
+            blurb="A button beside the heart on an artwork's page on pixiv, and in the preview: one click copies the artwork's link, bookmarks it and follows the artist; a second click takes the bookmark back. The follow stays."
+          >
+            <FoundChoice
+              label="Link's address"
+              help="Where the copied link goes: the artwork on pixiv, or the same artwork on a site that Discord shows with the artwork."
+              items={LINK_HOSTS}
+              chosen={kept.linkHost}
+              onChange={(linkHost) => keep({ linkHost })}
+              words={Object.values(LINK_HOSTS)}
+            />
+            <FoundFlag
+              label="Follow the artist"
+              help="Sharing an artwork follows its artist too, where you do not follow them yet."
+              on={kept.follow}
+              onChange={(follow) => keep({ follow })}
+            />
+          </ToolGroup>
+        </>
       ) : (
         <ToolPart>
           <Standing tone="busy">Reading the settings…</Standing>

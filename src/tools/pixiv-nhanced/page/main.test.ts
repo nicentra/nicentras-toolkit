@@ -1,6 +1,6 @@
 import { screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
-import { PIXIV_WORK, standInPixiv } from "../../../test/pixiv";
+import { PIXIV_FEED_PATH, PIXIV_WORK, standInPixiv } from "../../../test/pixiv";
 import { showPixiv } from "../../../test/pixiv-page";
 import * as settings from "../settings";
 import { start } from "./main";
@@ -31,4 +31,31 @@ it("draws by the settings kept, and follows a change made on the options page", 
       }),
     ).toBeInTheDocument(),
   );
+});
+
+it("has the preview over a list of works by the settings kept, and follows a change of them", async () => {
+  await settings.setSome({ hoverPreview: false, hoverDelay: 0 });
+  stops.push(showPixiv(standInPixiv(), { path: PIXIV_FEED_PATH }));
+  const stop = new AbortController();
+  const button = await start({ signal: stop.signal });
+  stops.push(
+    () => stop.abort(),
+    () => button.stop(),
+  );
+  const hover = () =>
+    document
+      .querySelector('[data-ga4-label="thumbnail_link"] img')
+      ?.dispatchEvent(
+        new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" }),
+      );
+
+  hover();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(screen.queryByRole("dialog")).toBeNull();
+
+  await settings.setSome({ hoverPreview: true });
+  await waitFor(() => {
+    hover();
+    expect(screen.getByRole("dialog", { name: "Artwork preview" })).toBeInTheDocument();
+  });
 });

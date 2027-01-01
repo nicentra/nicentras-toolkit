@@ -7,10 +7,12 @@ import { listen as listenDanbooruNhanced } from "../tools/danbooru-nhanced/messa
 import { listen as listenEhNhanced } from "../tools/eh-nhanced/messages";
 import { listen as listenForSessionChanges } from "../tools/media-toolkit/auto-send";
 import { listen as listenMediaToolkit } from "../tools/media-toolkit/messages";
+import { listen as listenPixivNhanced } from "../tools/pixiv-nhanced/follow";
 
 export default defineBackground(() => {
   listenMediaToolkit();
   listenForSessionChanges();
   listenDanbooruNhanced();
   listenEhNhanced();
+  listenPixivNhanced();
 });

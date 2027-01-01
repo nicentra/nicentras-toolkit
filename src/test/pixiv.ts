@@ -22,28 +22,29 @@
 // server's side (`standInPixiv`) checks the session and the token, and
 // writes down what was done and what was asked. The unit tests run both in
 // their document, the server's side in place of `fetch`; the browser tests'
-// stand-in serves them. It imports nothing: the browser tests' Node reads
-// this file as it is, and `pixivScript` is put into the page as its own
-// source.
+// stand-in serves them. The browser tests' Node reads this file as it is,
+// with the two it imports, and `pixivScript` is put into the page as its own
+// source. The works and pixiv's answers of them are `pixiv-works.ts`, and a
+// page that lists works, the followed feed, is `pixiv-list.ts`.
 
-/** A made-up work of pixiv's, and its artist. */
-export type PixivWork = { id: number; title: string; userId: string; userName: string };
+import { feedItem, feedPage, PIXIV_FEED_PATH } from "./pixiv-list.ts";
+import {
+  illustAnswer,
+  pagesAnswer,
+  PIXIV_FEED,
+  PIXIV_OTHER_WORK,
+  PIXIV_WORK,
+  type PixivWork,
+  ugoiraAnswer,
+} from "./pixiv-works.ts";
 
-/** The source of the stand-in Danbooru's post 1001. */
-export const PIXIV_WORK: PixivWork = {
-  id: 9001,
-  title: "A made-up lighthouse",
-  userId: "70000001",
-  userName: "Made-up Painter",
-};
-
-/** Another work, by another artist, which the first work's page links to. */
-export const PIXIV_OTHER_WORK: PixivWork = {
-  id: 9002,
-  title: "A made-up harbour",
-  userId: "70000002",
-  userName: "Made-up Sketcher",
-};
+export { PIXIV_FEED_PATH } from "./pixiv-list.ts";
+export {
+  PIXIV_FEED,
+  PIXIV_OTHER_WORK,
+  PIXIV_WORK,
+  type PixivWork,
+} from "./pixiv-works.ts";
 
 /** The page's token, which pixiv's code sends as `x-csrf-token`. */
 export const PIXIV_TOKEN = "a made up token of the page";
@@ -90,6 +91,24 @@ function heart(work: PixivWork, full: boolean): string {
     : `<button type="button" class="sc-d9289f76-0 ebkyxS gtm-main-bookmark">${heartSvg(false)}</button>`;
 }
 
+/** What Next.js leaves in a page of pixiv's: whether it is signed in, as whom, and the token. */
+function nextData(signedIn: boolean): string {
+  const state = JSON.stringify({
+    api: { token: PIXIV_TOKEN },
+    userData: { self: signedIn ? { id: PIXIV_ACCOUNT } : null },
+  });
+  const data = JSON.stringify({
+    props: {
+      pageProps: {
+        isLoggedIn: signedIn,
+        gaUserData: { login: signedIn, userId: signedIn ? PIXIV_ACCOUNT : "" },
+        serverSerializedPreloadedState: state,
+      },
+    },
+  });
+  return `<script id="__NEXT_DATA__" type="application/json">${data.replaceAll("<", "\\u003c")}</script>`;
+}
+
 /**
  * A work's page, `/artworks/<id>`, signed in or not, the work bookmarked or
  * not and its artist followed or not, in a language; with a link to each of
@@ -106,19 +125,6 @@ export function pixivPage(
   } = {},
 ): string {
   const words = WORDS[lang];
-  const state = JSON.stringify({
-    api: { token: PIXIV_TOKEN },
-    userData: { self: signedIn ? { id: PIXIV_ACCOUNT } : null },
-  });
-  const data = JSON.stringify({
-    props: {
-      pageProps: {
-        isLoggedIn: signedIn,
-        gaUserData: { login: signedIn, userId: signedIn ? PIXIV_ACCOUNT : "" },
-        serverSerializedPreloadedState: state,
-      },
-    },
-  });
   // Signed out, Follow is pixiv's other button, which asks to sign in.
   const follow = signedIn
     ? `<button data-variant="Primary" data-size="S" disabled data-gtm-user-id="${work.userId}" data-click-action="click" data-click-label="follow" class="charcoal-button gtm-undefined">${words.follow}</button>`
@@ -154,7 +160,7 @@ export function pixivPage(
 <aside><div class="sc-5049302d-0"><h2><div><a data-gtm-value="${work.userId}" href="/en/users/${work.userId}"><img alt="${escape(work.userName)}"></a><div class="sc-5049302d-5"><a class="sc-5049302d-6" data-gtm-value="${work.userId}" href="/en/users/${work.userId}"><div>${escape(work.userName)}</div></a></div></div></h2>${follow}<a href="/en/users/${work.userId}/artworks">View all works</a></div>
 <nav aria-label="${words.more}"><ul>${more}</ul></nav></aside>
 </div>
-<script id="__NEXT_DATA__" type="application/json">${data.replaceAll("<", "\\u003c")}</script>
+${nextData(signedIn)}
 ${script}
 </body></html>`;
 }
@@ -326,8 +332,9 @@ export type PixivStandIn = {
 };
 
 /**
- * The stand-in's server side: a work's page (`script` in it, for a browser),
- * the work as `/ajax/illust/<id>` gives it and its bookmark as
+ * The stand-in's server side: a work's page and the followed feed (`script`
+ * in them, for a browser), the work as `/ajax/illust/<id>` gives it, its
+ * images, a ugoira's frames, and its bookmark as
  * `/ajax/illust/<id>/bookmarkData` does, an artist as `/ajax/user/<id>`
  * does, a bookmark added or taken back, and a follow or an unfollow, each
  * write only with the session's cookie and the page's token. A write of a
@@ -335,6 +342,7 @@ export type PixivStandIn = {
  */
 export function standInPixiv({
   works = [PIXIV_WORK, PIXIV_OTHER_WORK],
+  feed = PIXIV_FEED,
   bookmarked = [],
   following = [],
   lang = "en",
@@ -342,6 +350,8 @@ export function standInPixiv({
   script = "",
 }: {
   works?: PixivWork[];
+  /** The pages of the followed feed, each its works. */
+  feed?: readonly (readonly PixivWork[])[];
   bookmarked?: number[];
   following?: string[];
   lang?: PixivLanguage;
@@ -349,6 +359,7 @@ export function standInPixiv({
   script?: string;
 } = {}): PixivStandIn {
   let next = 5_000;
+  const known = [...works, ...feed.flat()];
   const standIn: PixivStandIn = {
     answer: () => ({ status: 500, type: "text/plain", body: "" }),
     done: [],
@@ -373,7 +384,7 @@ export function standInPixiv({
       .includes(`${PIXIV_SESSION.name}=${PIXIV_SESSION.value}`);
     standIn.asked.push({ method, path: url.pathname, signedIn });
     const work = (id: string | null | undefined) =>
-      works.find((each) => String(each.id) === id);
+      known.find((each) => String(each.id) === id);
     const bookmarkOf = (shown: PixivWork) => {
       const id = signedIn ? standIn.bookmarks.get(shown.id) : undefined;
       return id ? { id, private: false } : null;
@@ -397,6 +408,37 @@ export function standInPixiv({
         }),
       };
     }
+    if (method === "GET" && url.pathname === PIXIV_FEED_PATH) {
+      const shown = Number(url.searchParams.get("p") ?? 1);
+      return {
+        status: 200,
+        type: "text/html; charset=utf-8",
+        body: feedPage({
+          items: (feed[shown - 1] ?? [])
+            .map((each) =>
+              feedItem(each, {
+                bookmark: bookmarkOf(each)?.id ?? null,
+                signedIn,
+                lang,
+                escape,
+              }),
+            )
+            .join(""),
+          page: shown,
+          pages: feed.length,
+          lang,
+          data: nextData(signedIn),
+          script,
+        }),
+      };
+    }
+    const more = /^\/ajax\/illust\/(\d+)\/(pages|ugoira_meta)$/.exec(url.pathname);
+    if (method === "GET" && more) {
+      const shown = work(more[1]);
+      if (!shown) return fail("Work has been deleted or the ID does not exist.", 404);
+      if (more[2] === "pages") return ok(pagesAnswer(shown));
+      return shown.frames ? ok(ugoiraAnswer(shown)) : fail("Not a ugoira", 404);
+    }
     const illust = /^\/ajax\/illust\/(\d+)(\/bookmarkData)?$/.exec(url.pathname);
     if (method === "GET" && illust) {
       const shown = work(illust[1]);
@@ -406,18 +448,12 @@ export function standInPixiv({
         return signedIn
           ? ok({ isBookmarkable: true, bookmarkData: bookmarkOf(shown) })
           : fail("An unknown error occurred");
-      return ok({
-        illustId: String(shown.id),
-        illustTitle: shown.title,
-        userId: shown.userId,
-        userName: shown.userName,
-        isBookmarkable: true,
-        bookmarkData: bookmarkOf(shown),
-      });
+      const english = url.searchParams.get("lang") === "en";
+      return ok(illustAnswer(shown, bookmarkOf(shown), { english }));
     }
     const user = /^\/ajax\/user\/(\d+)$/.exec(url.pathname);
     if (method === "GET" && user?.[1]) {
-      const artist = works.find((each) => each.userId === user[1]);
+      const artist = known.find((each) => each.userId === user[1]);
       if (!artist) return fail("User not found", 404);
       return ok({
         userId: artist.userId,

@@ -76,6 +76,58 @@ describe("the share button's settings", () => {
   });
 });
 
+describe("the preview's settings", () => {
+  const field = (name: string) => screen.getByRole("spinbutton", { name });
+  const flag = (name: string) => screen.getByRole("switch", { name });
+
+  it("are shown as they are kept, above the share button's", async () => {
+    await settings.setSome({
+      hoverPreview: false,
+      hoverDelay: 250,
+      crossPage: false,
+      preloadRange: 3,
+      imageQuality: "original",
+      tagTranslations: false,
+    });
+    await shown();
+
+    const headings = screen
+      .getAllByRole("heading")
+      .map((heading) => heading.textContent);
+    expect(headings.slice(-2)).toEqual(["Preview", "Share button"]);
+    expect(flag("Open when hovering over a thumbnail")).not.toBeChecked();
+    expect(field("Hover delay")).toHaveValue(250);
+    expect(flag("Continue to the next or previous page")).not.toBeChecked();
+    expect(field("Preload")).toHaveValue(3);
+    expect(screen.getByRole("combobox", { name: "Image quality" })).toHaveTextContent(
+      "Always the original file",
+    );
+    expect(flag("Show tags in English")).not.toBeChecked();
+  });
+
+  it("keep each change at once", async () => {
+    await shown();
+
+    fireEvent.click(flag("Open when hovering over a thumbnail"));
+    fireEvent.click(flag("Continue to the next or previous page"));
+    fireEvent.click(flag("Show tags in English"));
+    fireEvent.change(field("Hover delay"), { target: { value: "20000" } });
+    fireEvent.change(field("Preload"), { target: { value: "4" } });
+    await choose("Image quality", "Always the original file");
+
+    await vi.waitFor(async () =>
+      expect(await kept()).toMatchObject({
+        hoverPreview: false,
+        crossPage: false,
+        hoverDelay: 10_000,
+        preloadRange: 4,
+        imageQuality: "original",
+        tagTranslations: false,
+      }),
+    );
+  });
+});
+
 describe("the leave to run on pixiv", () => {
   it("is asked for again, from the click, where it was taken away", async () => {
     leaveOnPixiv(false);

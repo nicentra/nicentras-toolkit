@@ -1,6 +1,6 @@
-// What Pixiv nHanced does for another tool, from the background script (#80,
-// #81). Danbooru nHanced's preview asks it for a post whose source is a work
-// on pixiv.
+// What Pixiv nHanced does on pixiv from the background script: for another
+// tool (#80, #81), as Danbooru nHanced's preview asks it for a post whose
+// source is a work on pixiv; and for its own preview (#95).
 //
 // - `shareOnPixiv` shares a work on pixiv, or takes its share back, by the
 //   share button's steps, on the work's page. The share goes by Pixiv
@@ -11,6 +11,8 @@
 //   `tabs.sendMessage` once Firefox says the tab is loading the work's page,
 //   for a bounded time. Where the owner took the extension's leave to run on
 //   pixiv back (in about:addons), no tab is opened.
+// - `followOnPixiv` follows a work's artist in the same way, and does nothing
+//   else there: a list's page has no Follow button to click.
 // - `isBookmarked` asks pixiv whether a work is bookmarked, with the default
 //   store's cookies, as pixiv's own code asks it
 //   (`GET /ajax/illust/<id>/bookmarkData`), which answers an error signed out
@@ -21,7 +23,7 @@
 import { browser } from "wxt/browser";
 import { inHiddenTab, type Turn } from "@/background/hidden-tab";
 import { isWorkId, workOfPath } from "./link";
-import { isShareAnswer, type ShareAnswer, shareAsk } from "./messages";
+import { type Asked, isShareAnswer, type ShareAnswer, shareAsk } from "./messages";
 import { SITE, SITE_ORIGINS } from "./site";
 
 /**
@@ -75,17 +77,28 @@ export function isWorkPage(url: string, id: string): boolean {
   }
 }
 
+/** How long it may take, and what is told of its turn in the hidden tab. */
+type Options = { times?: OnPixivTimes } & Turn;
+
 /** Share the work `id` on pixiv, or take its share back (`undo`). */
-export async function shareOnPixiv(
+export const shareOnPixiv = (id: string, undo: boolean, options?: Options) =>
+  onWorkPage(id, undo ? "undo" : "share", options);
+
+/** Follow the artist of the work `id` on pixiv, and do nothing else. */
+export const followOnPixiv = (id: string, options?: Options) =>
+  onWorkPage(id, "follow", options);
+
+/** Ask the work's page, in the hidden tab, to do `ask`. */
+async function onWorkPage(
   id: string,
-  undo: boolean,
-  { times = ON_PIXIV_TIMES, ...turn }: { times?: OnPixivTimes } & Turn = {},
+  ask: Asked,
+  { times = ON_PIXIV_TIMES, ...turn }: Options = {},
 ): Promise<OnPixiv> {
   if (!(await browser.permissions.contains({ origins: SITE_ORIGINS })))
     return { noLeave: true };
   const end = await inHiddenTab(
     `${SITE}/artworks/${id}`,
-    (tabId) => askPage(tabId, id, undo, times),
+    (tabId) => askPage(tabId, id, ask, times),
     {
       ...turn,
       arrived: (url) => isWorkPage(url, id),
@@ -106,13 +119,13 @@ export async function shareOnPixiv(
 async function askPage(
   tabId: number,
   id: string,
-  undo: boolean,
+  ask: Asked,
   times: OnPixivTimes,
 ): Promise<OnPixiv> {
   const end = Date.now() + times.come;
   for (;;) {
     const heard = await Promise.race([
-      browser.tabs.sendMessage(tabId, shareAsk(id, undo)).then(
+      browser.tabs.sendMessage(tabId, shareAsk(id, ask)).then(
         (answer: unknown) => ({ answer }),
         () => ({ answer: null }),
       ),

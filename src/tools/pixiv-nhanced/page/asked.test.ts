@@ -75,6 +75,15 @@ describe("the page asked by the background script", () => {
     expect(pixiv.following).toContain(PIXIV_WORK.userId);
   });
 
+  it("follows the artist alone where that is asked, whatever the settings say", async () => {
+    const pixiv = onPixiv({ follow: false });
+
+    expect(await asked({ ...SHARE, ask: "follow" })).toEqual({
+      shared: { bookmark: "off", follow: "done", artist: PIXIV_WORK.userName },
+    });
+    expect(pixiv.done).toEqual([{ action: "follow", userId: PIXIV_WORK.userId }]);
+  });
+
   it("takes the share back, and unfollows nobody", async () => {
     const pixiv = onPixiv();
     await asked(SHARE);
@@ -103,7 +112,7 @@ describe("the page asked by the background script", () => {
 
   it.each([
     ["another tool's message", { ...SHARE, tool: "twitter-nhanced" }],
-    ["a kind it does not know", { ...SHARE, ask: "follow" }],
+    ["a kind it does not know", { ...SHARE, ask: "unfollow" }],
     ["a field too many", { ...SHARE, follow: false }],
     ["an id that is no work's", { ...SHARE, id: "9001/bookmarks" }],
     ["an id as a number", { ...SHARE, id: PIXIV_WORK.id }],

@@ -3,14 +3,42 @@
 // pixiv through this tool (`onPixiv`: the words say where it was done). The
 // link is copied before anything is done on pixiv, so the words of a share
 // begin with it.
-import type { Outcome, Shared, Undone } from "./page/steps";
+import type { NotBegun, Outcome, Shared, Undone } from "./page/steps";
+
+/**
+ * Why an artist was not followed from the preview, which follows through the
+ * artwork's page in a tab of the background script's (`follow.ts`): the
+ * owner's tab is in a container or a private window, whose account that tab
+ * is not signed in to (`store`), or pixiv was signed out there, or showed
+ * another page, or Firefox does not let the extension into pixiv, or the
+ * background script failed; or the preview itself was not told whose artwork
+ * it is (`unknown`), and asked for no follow.
+ */
+export const NOT_FOLLOWED = {
+  store:
+    "the extension can do that only from a tab outside containers and private windows, so follow them on the artwork's page",
+  signedOut: "pixiv was signed out on the artwork's page",
+  unshown: "pixiv did not show the artwork's page",
+  noLeave: "Firefox does not let the extension into pixiv",
+  failed: "something went wrong in the extension",
+  unknown: "pixiv did not say whose artwork it is",
+} as const;
+
+/** What came of a follow asked from the preview: a step's outcome, or why there was none. */
+export type Followed = Outcome | keyof typeof NOT_FOLLOWED;
 
 /** Why a step was not done. */
-const WHY: Record<Exclude<Outcome, "done" | "already" | "off">, string> = {
+const WHY: Record<Exclude<Followed, "done" | "already" | "off">, string> = {
   missing: "no Follow button was found on pixiv's page",
   slow: "pixiv did not answer in time",
   refused: "pixiv refused it",
+  ...NOT_FOLLOWED,
 };
+
+/** What came of a share, from the work's page or from the preview. */
+export type SharedEnd =
+  | NotBegun
+  | { bookmark: Outcome; follow: Followed; artist: string | null };
 
 /** Clauses as one, without a comma before the last "and" unless a clause has one of its own. */
 function joined(clauses: readonly string[]): string {
@@ -24,11 +52,7 @@ function joined(clauses: readonly string[]): string {
 const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
 /** What stood in the way before any step, where the page could not begin. */
-function notBegun(
-  end: { signedOut: true } | { unread: true } | { gone: true },
-  undo: boolean,
-  onPixiv: boolean,
-): string {
+function notBegun(end: NotBegun, undo: boolean, onPixiv: boolean): string {
   const copied = undo ? "" : "Copied the link. ";
   const nothing = undo ? "nothing was taken back" : "nothing else was done";
   const there = onPixiv ? "nothing was done on pixiv" : nothing;
@@ -45,7 +69,10 @@ function notBegun(
  * or on pixiv (`onPixiv`) "Copied the link, bookmarked on pixiv, and followed
  * <artist>."; then what was so already, and what was not done and why.
  */
-export function sharedWords(shared: Shared, { onPixiv = false } = {}): string {
+export function sharedWords(
+  shared: Shared | SharedEnd,
+  { onPixiv = false } = {},
+): string {
   if (!("bookmark" in shared)) return notBegun(shared, false, onPixiv);
   const { bookmark, follow, artist } = shared;
   const who = artist ?? "the artist";
@@ -88,4 +115,20 @@ export function undoneWords(undone: Undone, { onPixiv = false } = {}): string {
   if (bookmark === "already" || bookmark === "off")
     return `It was not bookmarked${where}.`;
   return `The bookmark was not taken back: ${WHY[bookmark]}.`;
+}
+
+/**
+ * Why the preview's heart did not turn (F), or null where it did: "Not
+ * bookmarked: pixiv refused it.".
+ */
+export function heartWords(end: Undone, want: boolean): string | null {
+  if (!("bookmark" in end)) {
+    if ("signedOut" in end) return "pixiv is signed out: sign in to bookmark.";
+    return "unread" in end
+      ? "pixiv's page could not be read, so nothing was done."
+      : "pixiv did not give the work: it may be gone, or hidden from you.";
+  }
+  const { bookmark } = end;
+  if (bookmark === "done" || bookmark === "already" || bookmark === "off") return null;
+  return want ? `Not bookmarked: ${WHY[bookmark]}.` : undoneWords(end);
 }

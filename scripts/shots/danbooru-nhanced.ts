@@ -15,7 +15,7 @@ import { PIXIV_WORK } from "../../src/test/pixiv.ts";
 import { X_POSTS } from "../../src/test/x.ts";
 import { openDanbooru } from "../../tests/e2e/danbooru.ts";
 import { type } from "../../tests/e2e/pages.ts";
-import { signInToPixiv } from "./pixiv-nhanced.ts";
+import { signInToPixiv } from "../../tests/e2e/pixiv.ts";
 import type { Scene, State } from "./scene.ts";
 
 const tool = "danbooru-nhanced";

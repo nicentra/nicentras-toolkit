@@ -5,10 +5,9 @@
 // pixiv goes to another work without a load, and the button follows it.
 import { By, until, type WebDriver } from "selenium-webdriver";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { PIXIV_OTHER_WORK, PIXIV_SESSION, PIXIV_WORK } from "../../src/test/pixiv.ts";
+import { PIXIV_OTHER_WORK, PIXIV_WORK } from "../../src/test/pixiv.ts";
 import { startFirefox, type Toolkit } from "./firefox.ts";
-import { inExtension } from "./pages.ts";
-import { PIXIV, type PixivServer, standInPixivServer } from "./pixiv.ts";
+import { PIXIV, type PixivServer, signInToPixiv, standInPixivServer } from "./pixiv.ts";
 
 let toolkit: Toolkit;
 let pixiv: PixivServer;
@@ -17,17 +16,7 @@ beforeAll(async () => {
   pixiv = standInPixivServer();
   toolkit = await startFirefox({ sites: { [PIXIV]: pixiv.listener } });
   // The owner is signed in to pixiv, outside containers.
-  const { driver } = toolkit;
-  await driver.get(toolkit.page("options.html"));
-  await inExtension(
-    driver,
-    `await browser.cookies.set({
-       url: "https://www.pixiv.net/", name: args[0], value: args[1],
-       secure: true, storeId: "firefox-default",
-     });`,
-    PIXIV_SESSION.name,
-    PIXIV_SESSION.value,
-  );
+  await signInToPixiv(toolkit);
 });
 
 afterAll(async () => {

@@ -1,8 +1,8 @@
 // pixiv's page in the document of a unit test: the stand-in's page of a
-// work (`src/test/pixiv.ts`), at its address, with pixiv's own script, and
-// the stand-in's answers in place of `fetch`, with the session's cookie
-// where the browser is signed in, as the browser sends it. What was asked
-// is the stand-in's `asked`.
+// work, or the followed feed (`src/test/pixiv.ts`), at its address, with
+// pixiv's own script, and the stand-in's answers in place of `fetch`, with
+// the session's cookie where the browser is signed in, as the browser sends
+// it. What was asked is the stand-in's `asked`.
 import { vi } from "vitest";
 import {
   PIXIV_SESSION,
@@ -12,6 +12,7 @@ import {
   type PixivWork,
   pixivScript,
 } from "./pixiv";
+import { type PixivListBehaviour, pixivListScript } from "./pixiv-list";
 import { showPage } from "./show-page";
 
 declare global {
@@ -22,9 +23,10 @@ declare global {
 }
 
 /**
- * Show `work`'s page of `standIn`, at `path` (`/artworks/<id>` by default),
- * signed in or not, with pixiv's script behaving as `behaviour` says. Gives
- * back what stops pixiv's script, as the page is left.
+ * Show `work`'s page of `standIn`, at `path` (`/artworks/<id>` by default,
+ * `PIXIV_FEED_PATH` for the feed), signed in or not, with pixiv's script
+ * behaving as `behaviour` says. Gives back what stops pixiv's script, as the
+ * page is left.
  */
 export function showPixiv(
   standIn: PixivStandIn,
@@ -32,12 +34,12 @@ export function showPixiv(
     work = PIXIV_WORK,
     signedIn = true,
     path = `/artworks/${work.id}`,
-    behaviour = {} as PixivBehaviour,
+    behaviour = {} as PixivBehaviour & PixivListBehaviour,
   }: {
     work?: PixivWork;
     signedIn?: boolean;
     path?: string;
-    behaviour?: PixivBehaviour;
+    behaviour?: PixivBehaviour & PixivListBehaviour;
   } = {},
 ): () => void {
   const cookie = signedIn ? `${PIXIV_SESSION.name}=${PIXIV_SESSION.value}` : "";
@@ -73,5 +75,11 @@ export function showPixiv(
       });
     },
   );
-  return pixivScript(document, behaviour);
+  const stops = [
+    pixivScript(document, behaviour),
+    pixivListScript(document, behaviour),
+  ];
+  return () => {
+    for (const stop of stops) stop();
+  };
 }

@@ -8,7 +8,7 @@ import {
   standInPixiv,
 } from "../../../test/pixiv";
 import { showPixiv } from "../../../test/pixiv-page";
-import type { Settings } from "../settings";
+import { DEFAULTS, type Settings } from "../settings";
 import { installShareButton } from "./share-button";
 
 const stops: (() => void)[] = [];
@@ -20,7 +20,7 @@ afterEach(() => {
 function onPixiv(
   pixiv: PixivStandIn = standInPixiv(),
   {
-    kept = { linkHost: "www.pixiv.net", follow: true },
+    kept = DEFAULTS,
     signedIn = true,
     path,
     behaviour = {},
@@ -117,7 +117,7 @@ describe("the share button", () => {
 
   it("copies the work's link in the click itself, then bookmarks and follows", async () => {
     const { pixiv, copy } = onPixiv(standInPixiv(), {
-      kept: { linkHost: "www.phixiv.net", follow: true },
+      kept: { ...DEFAULTS, linkHost: "www.phixiv.net" },
     });
     const button = theButton();
 
