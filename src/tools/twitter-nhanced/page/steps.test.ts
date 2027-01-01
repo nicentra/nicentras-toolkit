@@ -109,6 +109,49 @@ describe("sharing a post", () => {
     expect(done.map(({ action }) => action)).toEqual(["repost", "follow"]);
   });
 
+  it("does not wait for X to show a like before it retweets, nor for the retweet before it follows, and says each as it is done", async () => {
+    // X says that a step is done 60 ms after it was clicked.
+    const { article } = onX(X_POSTS.fresh, { after: 60 });
+    const said: string[] = [];
+
+    const shared = await share(
+      article,
+      {
+        follows: true,
+        begins: (step) => said.push(`begins ${step}`),
+        done: (step) => said.push(`${step} done`),
+      },
+      TIMES,
+    );
+
+    expect(shared).toMatchObject({ like: "done", repost: "done", follow: "done" });
+    expect(said).toEqual([
+      "begins like",
+      "begins repost",
+      "begins follow",
+      "like done",
+      "repost done",
+      "follow done",
+    ]);
+  });
+
+  it("opens one menu at a time: the poster's once the retweet's is gone", async () => {
+    // Each menu opens and closes a timer after the click.
+    const { article, done } = onX(X_POSTS.fresh, { waits: ["timer"] });
+    let most = 0;
+    const observer = new MutationObserver(() => {
+      most = Math.max(most, menus());
+    });
+    observer.observe(document, { subtree: true, childList: true });
+
+    const shared = await share(article, { follows: true }, TIMES);
+    observer.disconnect();
+
+    expect(shared).toMatchObject({ like: "done", repost: "done", follow: "done" });
+    expect(most).toBe(1);
+    expect(done.map(({ action }) => action)).toEqual(["like", "repost", "follow"]);
+  });
+
   it("says a follow X did not answer was not done", async () => {
     const { article } = onX(X_POSTS.fresh, { never: ["follow"] });
 
