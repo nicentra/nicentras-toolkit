@@ -133,7 +133,7 @@ export function installShareButton({
         });
         return;
       }
-      sayStep(UNDER_WAY.share);
+      sayStep(UNDER_WAY.share());
       const shared = await share(
         document,
         id,

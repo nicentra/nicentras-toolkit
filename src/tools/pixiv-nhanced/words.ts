@@ -40,9 +40,13 @@ export type SharedEnd =
   | NotBegun
   | { bookmark: Outcome; follow: Followed; artist: string | null };
 
+/** What a share says it copied: the work's link, or that of its image `image` from the second on. */
+const copiedWords = (image = 1) =>
+  image > 1 ? `Copied the link to image ${image}` : "Copied the link";
+
 /** What is under way: a share, whose link is copied by then, then its follow; or its undo. */
 export const UNDER_WAY = {
-  share: "Copied the link. Bookmarking…",
+  share: (image?: number) => `${copiedWords(image)}. Bookmarking…`,
   follow: (artist: string | null) => `Following ${artist ?? "the artist"}…`,
   undo: "Taking back the bookmark…",
 } as const;
@@ -57,20 +61,28 @@ export function fellShort(end: Shared | SharedEnd | Undone): boolean {
   return end.bookmark in WHY || ("follow" in end && end.follow in WHY);
 }
 
-/** Clauses as one, without a comma before the last "and" unless a clause has one of its own. */
+/**
+ * Clauses as one, without a comma before the last "and" unless a clause has
+ * one of its own, or names an image, which the next would else be read with.
+ */
 function joined(clauses: readonly string[]): string {
   if (clauses.length < 2) return clauses.join("");
   const last = clauses.at(-1);
   const rest = clauses.slice(0, -1);
-  const comma = clauses.some((clause) => clause.includes(" and ")) ? "," : "";
+  const comma = clauses.some((clause) => / and | to image /.test(clause)) ? "," : "";
   return `${rest.join(", ")}${comma} and ${last}`;
 }
 
 const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
 /** What stood in the way before any step, where the page could not begin. */
-function notBegun(end: NotBegun, undo: boolean, onPixiv: boolean): string {
-  const copied = undo ? "" : "Copied the link. ";
+function notBegun(
+  end: NotBegun,
+  undo: boolean,
+  onPixiv: boolean,
+  image?: number,
+): string {
+  const copied = undo ? "" : `${copiedWords(image)}. `;
   const nothing = undo ? "nothing was taken back" : "nothing else was done";
   const there = onPixiv ? "nothing was done on pixiv" : nothing;
   if ("signedOut" in end)
@@ -84,27 +96,30 @@ function notBegun(end: NotBegun, undo: boolean, onPixiv: boolean): string {
 /**
  * What came of a share: "Copied the link, bookmarked and followed <artist>.",
  * or on pixiv (`onPixiv`) "Copied the link, bookmarked on pixiv, and followed
- * <artist>."; then what was so already, and what was not done and why.
+ * <artist>."; then what was so already, and what was not done and why. Where
+ * the link copied is that of an image of the work (`image`), it says which:
+ * "Copied the link to image 4, and bookmarked.".
  */
 export function sharedWords(
   shared: Shared | SharedEnd,
-  { onPixiv = false } = {},
+  { onPixiv = false, image }: { onPixiv?: boolean; image?: number } = {},
 ): string {
-  if (!("bookmark" in shared)) return notBegun(shared, false, onPixiv);
+  if (!("bookmark" in shared)) return notBegun(shared, false, onPixiv, image);
   const { bookmark, follow, artist } = shared;
   const who = artist ?? "the artist";
+  const copied = copiedWords(image);
 
   const followed = follow === "done" ? `followed ${who}` : null;
   let first: string;
   if (onPixiv && bookmark === "done")
     // "Copied the link, bookmarked on pixiv, and followed <artist>."
     first = followed
-      ? `Copied the link, bookmarked on pixiv, and ${followed}`
-      : "Copied the link and bookmarked on pixiv";
-  else if (onPixiv && followed) first = `Copied the link and ${followed} on pixiv`;
+      ? `${copied}, bookmarked on pixiv, and ${followed}`
+      : joined([copied, "bookmarked on pixiv"]);
+  else if (onPixiv && followed) first = joined([copied, `${followed} on pixiv`]);
   else
     first = joined([
-      "Copied the link",
+      copied,
       ...(bookmark === "done" ? ["bookmarked"] : []),
       ...(followed ? [followed] : []),
     ]);

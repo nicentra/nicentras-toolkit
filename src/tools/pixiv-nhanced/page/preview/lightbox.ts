@@ -206,7 +206,7 @@ export function createLightbox({
       onPlay: () => stage.animation?.toggle(),
       copyLink: async () => {
         try {
-          await copy(workLink(kept.linkHost, shown.id));
+          await copy(workLink(kept.linkHost, shown.id, at + 1));
           return true;
         } catch {
           stepToast().end("The link could not be copied.", { failed: true });
@@ -582,7 +582,7 @@ export function createLightbox({
       playing: stage.animation ? stage.animation.playing : null,
       translations: kept.tagTranslations,
     });
-    share.render(id, pressHeart(link, id));
+    share.render(id, at + 1, pressHeart(link, id));
   }
 
   // ---- What can be done -----------------------------------------------------
