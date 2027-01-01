@@ -138,8 +138,9 @@ export function torrentLine(
  * Why a torrent is not asked for, where the background script's listener
  * would refuse the message: it takes only an address of the tracker's form
  * (`isTorrentAddress`), and would close the port without a word. Whether the
- * torrent is the gallery's, the background script finds out and says. The link a signed-in account is given has not been seen (#48): where it
- * has another form, the line says where it goes, so that it can be told.
+ * torrent is the gallery's, the background script finds out and says. The
+ * link a signed-in account is given has not been seen (#48): where it has
+ * another form, the line says where it goes, so that it can be told.
  */
 export function refusalOf(url: string, gid: string, token: string): string | null {
   if (!isGid(gid) || !isToken(token))
