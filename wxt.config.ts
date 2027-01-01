@@ -34,8 +34,8 @@ export default defineConfig({
     // `contextualIdentities` only as a required permission; it adds no line to
     // the note at install, and it turns container tabs on.
     //
-    // Danbooru nHanced, EH nHanced, Twitter nHanced and Pixiv nHanced ask
-    // for nothing here: each content script names its sites in its own
+    // Danbooru nHanced, EH nHanced, Twitter nHanced, Pixiv nHanced and Shoko
+    // nHanced ask for nothing here: each content script names its sites in its own
     // `matches` (`entrypoints/<tool>.content.ts`), which Firefox asks the
     // owner for when the extension is installed or updated to a version that
     // first has them.
@@ -72,7 +72,7 @@ export default defineConfig({
       // nHanced reaches Transmission at its default address under
       // `http://localhost/*` too; any other address of Transmission is an
       // optional host permission, asked from a click on the options page, and
-      // so is LANraragi's.
+      // so are LANraragi's and Shoko nHanced's Shoko's.
       "http://127.0.0.1/*",
       "http://localhost/*",
       "http://[::1]/*",
@@ -83,6 +83,10 @@ export default defineConfig({
       // it to Transmission (`eh-nhanced/torrent.ts`).
       "https://api.e-hentai.org/*",
       "https://ehtracker.org/*",
+      // Shoko nHanced: AniList's public API, which the background script asks
+      // for a series' number on MyAnimeList (`shoko-nhanced/anilist.ts`), so
+      // that its answer is handed over whatever it says of CORS.
+      "https://graphql.anilist.co/*",
       // Pixiv nHanced needs none to ask pixiv whether a work is bookmarked
       // from the background script (`pixiv-nhanced/on-pixiv.ts`): its content
       // script's `matches` is that leave, as Danbooru nHanced's is for the
@@ -92,7 +96,7 @@ export default defineConfig({
     // on the options page, never for every site at install; and so is leave to
     // reach the app at an address that is not on this machine. EH nHanced:
     // leave to reach Transmission and LANraragi at the addresses the owner
-    // gives, likewise.
+    // gives, likewise, and so is Shoko nHanced's to reach Shoko.
     optional_host_permissions: ["*://*/*"],
     browser_specific_settings: {
       gecko: {
@@ -119,7 +123,8 @@ export default defineConfig({
         //   but a session is authentication information.
         //   So are Transmission's user name and password, which EH nHanced
         //   sends to the owner's Transmission with each request to it, and
-        //   the API key of their LANraragi, which it sends there.
+        //   the API key of their LANraragi, which it sends there, and that
+        //   of their Shoko, which Shoko nHanced sends there.
         // - EH nHanced sends what is typed into the query builder's artist
         //   field to the site's API, for the tags it suggests: a search term,
         //   entered to search the site's tags, sent to the site that is
@@ -142,6 +147,11 @@ export default defineConfig({
         // - Twitter nHanced has a post's id sent to Danbooru, as the address
         //   of the search it opens there, when the owner chooses "Search on
         //   Danbooru" on the post's picture: Twitter's content likewise.
+        // - Shoko nHanced sends AniList's API the number of the series whose
+        //   page of AniList the owner opened, and the owner's Shoko AniDB's
+        //   number of the episode whose page they opened there: what the page
+        //   they are on is, its content. What it looks up by a title is
+        //   looked up in the browser.
         // Nothing else is collected.
         data_collection_permissions: {
           required: ["authenticationInfo", "searchTerms", "websiteContent"],

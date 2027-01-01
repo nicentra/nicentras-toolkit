@@ -9,6 +9,7 @@ import { listen as listenForSessionChanges } from "../tools/media-toolkit/auto-s
 import { listen as listenMediaToolkit } from "../tools/media-toolkit/messages";
 import { listen as listenPixivNhanced } from "../tools/pixiv-nhanced/follow";
 import { listen as listenForPixivOptions } from "../tools/pixiv-nhanced/open-options";
+import { listen as listenShokoNhanced } from "../tools/shoko-nhanced/messages";
 import { listen as listenTwitterNhanced } from "../tools/twitter-nhanced/search";
 
 export default defineBackground(() => {
@@ -19,4 +20,5 @@ export default defineBackground(() => {
   listenPixivNhanced();
   listenForPixivOptions();
   listenTwitterNhanced();
+  listenShokoNhanced();
 });
