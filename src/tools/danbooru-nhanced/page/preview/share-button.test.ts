@@ -115,12 +115,19 @@ async function openAt(id: number, { source }: { source?: string } = {}) {
 
 const button = (name: string) => screen.getByRole("button", { name });
 
+/** What the button says of a share on Twitter and on pixiv, which follows unless turned off. */
+const SHARE_ON_TWITTER =
+  "Copy the link, like, retweet and follow the poster on Twitter";
+const SHARE_ON_PIXIV = "Copy the link, bookmark and follow the artist on pixiv";
+
 /** What Twitter nHanced writes down of a post it sees on Twitter, `ago` ms before now. */
 const seeOnTwitter = (id: string, sight: Sight, ago = 0) =>
   writeSeen(new Map([[id, sight]]), Date.now() - ago);
 
 /** The badge of the source's site, by what it says. */
 const badge = () => screen.getByRole("img", { name: /^On / });
+/** The same where there is to be none: null. */
+const noBadge = () => screen.queryByRole("img", { name: /^On / });
 /** The badge's heart, which says whether the work is bookmarked on pixiv. */
 const heart = () => badge().querySelector(".dbx-lb-site-bookmarked");
 
@@ -138,9 +145,7 @@ describe("the preview's share button", () => {
 
     const copy = button("Copy source link");
     expect(copy.nextElementSibling).toBe(badge());
-    expect(badge().nextElementSibling).toBe(
-      button("Copy the link, like and retweet on Twitter"),
-    );
+    expect(badge().nextElementSibling).toBe(button(SHARE_ON_TWITTER));
   });
 
   it("copies a post on Twitter in the click, at Twitter nHanced's address, then likes and retweets it", async () => {
@@ -148,7 +153,7 @@ describe("the preview's share button", () => {
     const { asked } = await openAt(1002);
     asked.length = 0;
 
-    fireEvent.click(button("Copy the link, like and retweet on Twitter"));
+    fireEvent.click(button(SHARE_ON_TWITTER));
 
     // In the click itself, before anything is awaited.
     expect(writeText).toHaveBeenCalledExactlyOnceWith(
@@ -172,27 +177,53 @@ describe("the preview's share button", () => {
 
   it("takes the share back on a second click, and copies nothing", async () => {
     await openAt(1002);
-    fireEvent.click(button("Copy the link, like and retweet on Twitter"));
+    fireEvent.click(button(SHARE_ON_TWITTER));
     await said("Copied the link, liked");
     writeText.mockClear();
 
     fireEvent.click(button("Take back the like and the retweet on Twitter"));
 
     await vi.waitFor(() =>
-      expect(button("Copy the link, like and retweet on Twitter")).toHaveAttribute(
-        "aria-pressed",
-        "false",
-      ),
+      expect(button(SHARE_ON_TWITTER)).toHaveAttribute("aria-pressed", "false"),
     );
     expect(shareOnX).toHaveBeenLastCalledWith(X_POST, true, expect.anything());
     expect(writeText).not.toHaveBeenCalled();
+  });
+
+  it("says a follow where Twitter nHanced follows, as that changes", async () => {
+    await twitterSettings.setSome({ follow: false });
+    await openAt(1002);
+
+    const share = button("Copy the link, like and retweet on Twitter");
+    expect(share).toHaveAttribute(
+      "title",
+      "Copy the link, like and retweet on Twitter",
+    );
+
+    // Turned on, on the options page or in another tab, while the post is shown.
+    await twitterSettings.setSome({ follow: true });
+
+    await vi.waitFor(() => expect(share).toHaveAccessibleName(SHARE_ON_TWITTER));
+    expect(share).toHaveAttribute("title", SHARE_ON_TWITTER);
+  });
+
+  it("says a follow where Pixiv nHanced follows, as that changes", async () => {
+    await openAt(1001);
+    const share = button(SHARE_ON_PIXIV);
+
+    await pixivSettings.setSome({ follow: false });
+
+    await vi.waitFor(() =>
+      expect(share).toHaveAccessibleName("Copy the link and bookmark on pixiv"),
+    );
+    expect(share).toHaveAttribute("title", "Copy the link and bookmark on pixiv");
   });
 
   it("follows a change of Twitter nHanced's address made elsewhere", async () => {
     await openAt(1002);
 
     await twitterSettings.setSome({ linkHost: "fixvx.com" });
-    fireEvent.click(button("Copy the link, like and retweet on Twitter"));
+    fireEvent.click(button(SHARE_ON_TWITTER));
 
     expect(writeText).toHaveBeenCalledExactlyOnceWith(
       `https://fixvx.com/made_up_artist/status/${X_POST}`,
@@ -202,7 +233,7 @@ describe("the preview's share button", () => {
   it("copies a work on pixiv, then bookmarks it and follows its artist", async () => {
     await openAt(1001);
 
-    fireEvent.click(button("Copy the link and bookmark on pixiv"));
+    fireEvent.click(button(SHARE_ON_PIXIV));
 
     expect(writeText).toHaveBeenCalledExactlyOnceWith(
       "https://www.pixiv.net/artworks/9001",
@@ -223,7 +254,7 @@ describe("the preview's share button", () => {
     await pixivSettings.setSome({ linkHost: "www.phixiv.net" });
     await openAt(1001);
 
-    fireEvent.click(button("Copy the link and bookmark on pixiv"));
+    fireEvent.click(button(SHARE_ON_PIXIV));
     expect(writeText).toHaveBeenLastCalledWith("https://www.phixiv.net/artworks/9001");
     await said("Copied the link, bookmarked on pixiv");
     fireEvent.click(button("Take back the bookmark on pixiv"));
@@ -233,7 +264,7 @@ describe("the preview's share button", () => {
     await vi.waitFor(async () =>
       expect(await pixivSettings.get("linkHost")).toBe("www.pixiv.net"),
     );
-    fireEvent.click(button("Copy the link and bookmark on pixiv"));
+    fireEvent.click(button(SHARE_ON_PIXIV));
     expect(writeText).toHaveBeenLastCalledWith("https://www.pixiv.net/artworks/9001");
     // The share ends before the test does.
     await vi.waitFor(() =>
@@ -253,7 +284,7 @@ describe("the preview's share button", () => {
       });
       return { shared: { signedOut: true } };
     });
-    fireEvent.click(button("Copy the link, like and retweet on Twitter"));
+    fireEvent.click(button(SHARE_ON_TWITTER));
     fireEvent.keyDown(window, { key: "ArrowLeft" });
     await vi.waitFor(() =>
       expect(document.querySelector(".dbx-lb-media")).toHaveAttribute(
@@ -262,7 +293,7 @@ describe("the preview's share button", () => {
       ),
     );
 
-    fireEvent.click(button("Copy the link and bookmark on pixiv"));
+    fireEvent.click(button(SHARE_ON_PIXIV));
     await said("Copied the link, bookmarked on pixiv");
     xDone();
     await said("Twitter is signed out");
@@ -303,7 +334,7 @@ describe("the preview's share button", () => {
     await openAt(1002);
     writeText.mockRejectedValue(new Error("Document is not focused."));
 
-    fireEvent.click(button("Copy the link, like and retweet on Twitter"));
+    fireEvent.click(button(SHARE_ON_TWITTER));
 
     await said("The link could not be copied, so nothing else was done.");
     expect(shareOnX).not.toHaveBeenCalled();
@@ -313,15 +344,12 @@ describe("the preview's share button", () => {
     await openAt(1002);
     vi.mocked(shareOnX).mockResolvedValue({ slow: true });
 
-    fireEvent.click(button("Copy the link, like and retweet on Twitter"));
+    fireEvent.click(button(SHARE_ON_TWITTER));
 
     await said(
       "Copied the link. Twitter did not show the post in time, so nothing was done there.",
     );
-    expect(button("Copy the link, like and retweet on Twitter")).toHaveAttribute(
-      "aria-pressed",
-      "false",
-    );
+    expect(button(SHARE_ON_TWITTER)).toHaveAttribute("aria-pressed", "false");
   });
 });
 
@@ -336,15 +364,13 @@ describe("the badge of the source's site, and the button's state", () => {
         "On Twitter: not seen liked or retweeted in this browser",
       ),
     );
-    expect(badge()).toHaveTextContent("Twitter");
+    // Marks alone: the link beside it names the site.
+    expect(badge()).toHaveTextContent("");
     expect(badge()).toHaveAttribute(
       "title",
       "On Twitter: not seen liked or retweeted in this browser",
     );
-    expect(button("Copy the link, like and retweet on Twitter")).toHaveAttribute(
-      "aria-pressed",
-      "false",
-    );
+    expect(button(SHARE_ON_TWITTER)).toHaveAttribute("aria-pressed", "false");
   });
 
   it("says a post seen liked and retweeted, and when, and the button is pressed: a click takes it back", async () => {
@@ -367,10 +393,7 @@ describe("the badge of the source's site, and the button's state", () => {
     expect(badge()).toHaveAccessibleName(
       "On Twitter: not seen liked or retweeted in this browser",
     );
-    expect(button("Copy the link, like and retweet on Twitter")).toHaveAttribute(
-      "aria-pressed",
-      "false",
-    );
+    expect(button(SHARE_ON_TWITTER)).toHaveAttribute("aria-pressed", "false");
   });
 
   it("says a post seen liked alone, and the button is not pressed: a click shares it", async () => {
@@ -380,7 +403,7 @@ describe("the badge of the source's site, and the button's state", () => {
     await vi.waitFor(() =>
       expect(badge()).toHaveAccessibleName("On Twitter: seen liked, 5 minutes ago"),
     );
-    fireEvent.click(button("Copy the link, like and retweet on Twitter"));
+    fireEvent.click(button(SHARE_ON_TWITTER));
 
     await said("Copied the link, liked and retweeted on Twitter");
     expect(shareOnX).toHaveBeenCalledExactlyOnceWith(X_POST, false, expect.anything());
@@ -418,10 +441,7 @@ describe("the badge of the source's site, and the button's state", () => {
     await vi.waitFor(() =>
       expect(badge()).toHaveAccessibleName("On Twitter: seen retweeted, just now"),
     );
-    expect(button("Copy the link, like and retweet on Twitter")).toHaveAttribute(
-      "aria-pressed",
-      "false",
-    );
+    expect(button(SHARE_ON_TWITTER)).toHaveAttribute("aria-pressed", "false");
   });
 
   it.each([
@@ -444,7 +464,7 @@ describe("the badge of the source's site, and the button's state", () => {
     );
   });
 
-  it("names pixiv for a source there, until pixiv says whether the work is bookmarked", async () => {
+  it("shows nothing of a source on pixiv until pixiv says whether the work is bookmarked", async () => {
     let answer: (bookmarked: boolean) => void = () => undefined;
     vi.mocked(isBookmarked).mockReturnValue(
       new Promise((resolve) => {
@@ -453,9 +473,7 @@ describe("the badge of the source's site, and the button's state", () => {
     );
     await openAt(1001);
 
-    expect(badge()).toHaveAccessibleName("On pixiv");
-    expect(badge()).toHaveTextContent("pixiv");
-    expect(heart()).not.toBeVisible();
+    expect(noBadge()).toBeNull();
     await vi.waitFor(() =>
       expect(isBookmarked).toHaveBeenCalledExactlyOnceWith("9001"),
     );
@@ -468,10 +486,7 @@ describe("the badge of the source's site, and the button's state", () => {
     expect(badge()).toHaveAttribute("title", "On pixiv: not bookmarked");
     expect(heart()).toBeVisible();
     expect(heart()).not.toHaveClass("dbx-lit");
-    expect(button("Copy the link and bookmark on pixiv")).toHaveAttribute(
-      "aria-pressed",
-      "false",
-    );
+    expect(button(SHARE_ON_PIXIV)).toHaveAttribute("aria-pressed", "false");
   });
 
   it("says a work pixiv says is bookmarked, and the button is pressed: a click takes it back", async () => {
@@ -495,10 +510,7 @@ describe("the badge of the source's site, and the button's state", () => {
     );
     expect(writeText).not.toHaveBeenCalled();
     expect(badge()).toHaveAccessibleName("On pixiv: not bookmarked");
-    expect(button("Copy the link and bookmark on pixiv")).toHaveAttribute(
-      "aria-pressed",
-      "false",
-    );
+    expect(button(SHARE_ON_PIXIV)).toHaveAttribute("aria-pressed", "false");
   });
 
   it("says what a share from here left, without asking pixiv again", async () => {
@@ -507,25 +519,21 @@ describe("the badge of the source's site, and the button's state", () => {
       expect(badge()).toHaveAccessibleName("On pixiv: not bookmarked"),
     );
 
-    fireEvent.click(button("Copy the link and bookmark on pixiv"));
+    fireEvent.click(button(SHARE_ON_PIXIV));
 
     await said("Copied the link, bookmarked on pixiv");
     expect(badge()).toHaveAccessibleName("On pixiv: bookmarked");
     expect(isBookmarked).toHaveBeenCalledOnce();
   });
 
-  it("names pixiv alone where pixiv could not tell, and a click shares", async () => {
+  it("shows nothing where pixiv could not tell, and a click shares", async () => {
     vi.mocked(isBookmarked).mockResolvedValue(null);
     await openAt(1001);
     await vi.waitFor(() => expect(isBookmarked).toHaveBeenCalled());
     await new Promise((resolve) => setTimeout(resolve, 0));
 
-    expect(badge()).toHaveAccessibleName("On pixiv");
-    expect(heart()).not.toBeVisible();
-    expect(button("Copy the link and bookmark on pixiv")).toHaveAttribute(
-      "aria-pressed",
-      "false",
-    );
+    expect(noBadge()).toBeNull();
+    expect(button(SHARE_ON_PIXIV)).toHaveAttribute("aria-pressed", "false");
   });
 
   it("asks pixiv nothing of a post gone past at once, and asks once of a post shown a moment", async () => {
@@ -562,6 +570,6 @@ describe("the badge of the source's site, and the button's state", () => {
     await openAt(2001, { source: "https://example.org/made-up-work" });
 
     expect(button("Copy the link")).toBeVisible();
-    expect(screen.queryByRole("img", { name: /^On / })).toBeNull();
+    expect(noBadge()).toBeNull();
   });
 });

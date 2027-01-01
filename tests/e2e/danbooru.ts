@@ -21,6 +21,7 @@ import {
 } from "../../src/test/danbooru-api.ts";
 import {
   DANBOORU_USER,
+  type DanbooruTheme,
   type DanbooruUser,
   POSTS,
   postPage,
@@ -62,6 +63,8 @@ export type DanbooruStandIn = {
   visited: Visit[];
   /** Every request of the API, in the order it came. */
   requests: Carried[];
+  /** The theme its pages are in, which a test may change. */
+  theme: DanbooruTheme;
   /** The account's posts, favourites and votes, as the API changed them. */
   api: DanbooruApi;
   /** What a request carried, judged by the sessions the stand-in gave. */
@@ -181,6 +184,7 @@ export function standInDanbooru({
         user,
         page: Number(page ?? 1),
         csrfToken: sessionOf(request, response),
+        theme: standIn.theme,
       });
     } else if (post) {
       html = postPage({
@@ -188,6 +192,7 @@ export function standInDanbooru({
         tags: asked.searchParams.get("q") ?? "",
         user,
         csrfToken: sessionOf(request, response),
+        theme: standIn.theme,
       });
     }
     // Only its pages are written down: not the icon Firefox asks for.
@@ -200,7 +205,15 @@ export function standInDanbooru({
     response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
     response.end(html);
   };
-  return { answer, visited, requests, api, carried };
+  const standIn: DanbooruStandIn = {
+    answer,
+    visited,
+    requests,
+    theme: "dark",
+    api,
+    carried,
+  };
+  return standIn;
 }
 
 /** Open Danbooru's `path` and wait for the tool's bar, which the content script draws. */

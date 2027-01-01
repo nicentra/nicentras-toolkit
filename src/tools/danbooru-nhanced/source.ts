@@ -55,6 +55,9 @@ export function sourceKind({
 /** Where a share's link goes: Twitter nHanced's `linkHost` and Pixiv nHanced's. */
 export type LinkHosts = { x: XLinkHost; pixiv: PixivLinkHost };
 
+/** Whether a share follows: the poster, by Twitter nHanced's `follow`, and the artist, by Pixiv nHanced's. */
+export type Follows = { x: boolean; pixiv: boolean };
+
 /**
  * The link a share copies: the post on X at Twitter nHanced's `linkHost`,
  * the work on pixiv at Pixiv nHanced's, or else the source as the copy

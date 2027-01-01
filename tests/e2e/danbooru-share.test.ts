@@ -190,7 +190,7 @@ it("shares a post's source on Twitter, and takes it back", async () => {
   await openAt(driver, 1002);
   const button = await shareButton(driver);
   expect(await button.getAttribute("aria-label")).toBe(
-    "Copy the link, like and retweet on Twitter",
+    "Copy the link, like, retweet and follow the poster on Twitter",
   );
   danbooru.requests.length = 0;
 
@@ -258,7 +258,7 @@ it("shares a post's source on pixiv, and takes it back", async () => {
   await openAt(driver, 1001);
   const button = await shareButton(driver);
   expect(await button.getAttribute("aria-label")).toBe(
-    "Copy the link and bookmark on pixiv",
+    "Copy the link, bookmark and follow the artist on pixiv",
   );
   // pixiv was asked whether the work is bookmarked, with the session of the
   // default store, by the background script.
@@ -438,7 +438,6 @@ it("shows on Danbooru a post liked and retweeted by hand on Twitter, with the sh
     5_000,
     "The badge does not say the post was seen liked and retweeted.",
   );
-  expect(await badge.getText()).toBe("Twitter");
   const button = await shareButton(driver);
   expect(await button.getAttribute("aria-pressed")).toBe("true");
   expect(await button.getAttribute("aria-label")).toBe(

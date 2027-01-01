@@ -2,15 +2,15 @@
 // the hand-over from the page before, as the user script starts them.
 import type { User } from "../../query";
 import type { Settings } from "../../settings";
-import type { LinkHosts } from "../../source";
+import type { Follows, LinkHosts } from "../../source";
 import { type Ask, api } from "./api";
 import { createLightbox, type Lightbox, visibleArticles } from "./lightbox";
 import { createPagination, takeHandOff } from "./pages";
 import { createPostStore } from "./post-store";
-import { createShareButton } from "./share-button";
+import { createShareButton, type ShareButton } from "./share-button";
 import { initTriggers, type Triggers } from "./triggers";
 
-export type Preview = { lightbox: Lightbox; triggers: Triggers };
+export type Preview = { lightbox: Lightbox; triggers: Triggers; share: ShareButton };
 
 export function startPreview({
   user,
@@ -19,6 +19,7 @@ export function startPreview({
   ask = api,
   navigate,
   linkHosts = () => ({ x: "x.com", pixiv: "www.pixiv.net" }),
+  follows = () => ({ x: true, pixiv: true }),
   askShare,
   signal,
 }: {
@@ -32,6 +33,8 @@ export function startPreview({
   navigate?: (url: string) => void;
   /** Twitter nHanced's and Pixiv nHanced's addresses of a link, as they are now, which a share copies. */
   linkHosts?: () => LinkHosts;
+  /** Whether each of them follows as it shares, as they are now, which the share button says. */
+  follows?: () => Follows;
   /** Ask the background script to share a source: its port, or a test's. */
   askShare?: Parameters<typeof createShareButton>[0]["ask"];
   /** Takes the preview's listeners on the page away once it is aborted: a test's. */
@@ -39,6 +42,7 @@ export function startPreview({
 }): Preview {
   const store = createPostStore({ user, ask });
   const pagination = createPagination({ ask });
+  const share = createShareButton({ linkHosts, follows, ask: askShare });
   let triggers: Triggers | null = null;
   const lightbox = createLightbox({
     user,
@@ -48,7 +52,7 @@ export function startPreview({
     keep,
     onClosed: () => triggers?.suppressUnderPointer(),
     navigate,
-    share: createShareButton({ linkHosts, ask: askShare }),
+    share,
     signal,
   });
   triggers = initTriggers({ kept, lightbox: () => lightbox, store, keep, signal });
@@ -63,5 +67,5 @@ export function startPreview({
       if (article) lightbox.open(article);
     }, 0);
   }
-  return { lightbox, triggers };
+  return { lightbox, triggers, share };
 }

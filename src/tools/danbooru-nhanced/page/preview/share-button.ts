@@ -24,22 +24,39 @@ import { SHARE_ICON } from "../../../twitter-nhanced/icon";
 import { getSeen, type Seen, watchSeen } from "../../../twitter-nhanced/seen";
 import { askBookmarked, askShare } from "../../messages";
 import type { ShareAsk, ShareEnd } from "../../share";
-import { type LinkHosts, shareLink, type SourceKind, sourceKind } from "../../source";
+import {
+  type Follows,
+  type LinkHosts,
+  shareLink,
+  type SourceKind,
+  sourceKind,
+} from "../../source";
 import { h, icon } from "../h";
 import { stepToast } from "../overlays";
 import { type Post, sourceUrl } from "./post";
 import { createSourceBadge } from "./source-badge";
 
-/** What a click on the button does, for the source it has, for its name and its tip. */
-export function shareLabel(kind: SourceKind, pressed: boolean): string {
-  if (kind.kind === "x")
-    return pressed
-      ? "Take back the like and the retweet on Twitter"
+/**
+ * What a click on the button does, for the source it has, for its name and
+ * its tip: the follow is among it where the tool that shares there follows.
+ */
+export function shareLabel(
+  kind: SourceKind,
+  pressed: boolean,
+  follows: Follows,
+): string {
+  if (kind.kind === "x") {
+    if (pressed) return "Take back the like and the retweet on Twitter";
+    return follows.x
+      ? "Copy the link, like, retweet and follow the poster on Twitter"
       : "Copy the link, like and retweet on Twitter";
-  if (kind.kind === "pixiv")
-    return pressed
-      ? "Take back the bookmark on pixiv"
+  }
+  if (kind.kind === "pixiv") {
+    if (pressed) return "Take back the bookmark on pixiv";
+    return follows.pixiv
+      ? "Copy the link, bookmark and follow the artist on pixiv"
       : "Copy the link and bookmark on pixiv";
+  }
   return "Copy the link";
 }
 
@@ -49,6 +66,8 @@ export type ShareButton = {
   badge: HTMLElement;
   /** Show the button and the badge for the post shown, as its source is. */
   render(post: Post | undefined): void;
+  /** Show them again for the same post: what a share does has changed. */
+  refresh(): void;
 };
 
 /** What the preview reads of Twitter nHanced's record: a post's entry, and its changes. */
@@ -68,6 +87,7 @@ export const BOOKMARK_DELAY = 300;
 
 export function createShareButton({
   linkHosts,
+  follows,
   ask = askShare,
   copy = (text) => navigator.clipboard.writeText(text),
   seen = { get: getSeen, watch: watchSeen },
@@ -76,6 +96,8 @@ export function createShareButton({
 }: {
   /** Twitter nHanced's and Pixiv nHanced's addresses of a link, as they are now. */
   linkHosts: () => LinkHosts;
+  /** Whether each of them follows as it shares, as they are now. */
+  follows: () => Follows;
   /** Ask the background script to share: its port, or a test's. */
   ask?: (share: ShareAsk, onStep: (words: string) => void) => Promise<ShareEnd>;
   /** Put the link on the clipboard: the browser's, or a test's. */
@@ -196,7 +218,7 @@ export function createShareButton({
     });
     if (button.hidden) badge.element.hidden = true;
     const pressed = isShared(kind);
-    const words = shareLabel(kind, pressed);
+    const words = shareLabel(kind, pressed, follows());
     button.setAttribute("aria-pressed", String(pressed));
     button.setAttribute("aria-label", words);
     button.title = words;
@@ -249,5 +271,5 @@ export function createShareButton({
     }
   }
 
-  return { button, badge: badge.element, render };
+  return { button, badge: badge.element, render, refresh: () => render(shown) };
 }

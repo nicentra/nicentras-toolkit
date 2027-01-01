@@ -46,12 +46,12 @@ describe("what the badge says", () => {
     ).toBe("On Twitter: seen retweeted, 3 days ago");
   });
 
-  it("says whether pixiv says the work is bookmarked, and names pixiv alone while it does not", () => {
+  it("says whether pixiv says the work is bookmarked, and nothing while it does not", () => {
     const WORK = { kind: "pixiv", id: 9001 } as const;
     expect(badgeWords(WORK, { bookmarked: true }, 0)).toBe("On pixiv: bookmarked");
     expect(badgeWords(WORK, { bookmarked: false }, 0)).toBe("On pixiv: not bookmarked");
-    expect(badgeWords(WORK, {}, 0)).toBe("On pixiv");
-    expect(badgeWords(WORK, { bookmarked: null }, 0)).toBe("On pixiv");
+    expect(badgeWords(WORK, {}, 0)).toBeNull();
+    expect(badgeWords(WORK, { bookmarked: null }, 0)).toBeNull();
   });
 
   it("says nothing for a source elsewhere", () => {

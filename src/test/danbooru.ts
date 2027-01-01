@@ -142,7 +142,11 @@ const escape = (text: string) =>
   text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** `<body>` with what the page says of the account, as Danbooru writes it. */
-function body(user: DanbooruUser, page: "index" | "show"): string {
+function body(
+  user: DanbooruUser,
+  page: "index" | "show",
+  theme: DanbooruTheme,
+): string {
   const attributes: Record<string, string> = {
     lang: "en",
     class: `c-posts a-${page} flex flex-col`,
@@ -151,7 +155,7 @@ function body(user: DanbooruUser, page: "index" | "show"): string {
     "data-layout": "sidebar",
     "data-current-user-id": user ? String(user.id) : "null",
     "data-current-user-name": user ? user.name : "Anonymous",
-    "data-current-user-theme": "dark",
+    "data-current-user-theme": theme,
     "data-current-user-per-page": String(PER_PAGE),
     "data-current-user-is-anonymous": user ? "false" : "true",
   };
@@ -263,11 +267,26 @@ function paginator(tags: string, at: number, pages: number): string {
 </div>`;
 }
 
+/** Danbooru's theme, which an account chooses. */
+export type DanbooruTheme = "light" | "dark";
+
 /**
- * The few colours and buttons of Danbooru's dark theme that the tool's own
+ * The colours of Danbooru's light theme, measured in pictures of the real
+ * site, but for an error's ground and edge, which were not seen.
+ */
+const LIGHT = `
+    --body-background-color: #fff; --text-color: #000; --muted-text-color: #9192a7;
+    --link-color: #0075f8; --form-input-border-color: #d1d1da; --form-input-background: #fff;
+    --default-border-color: #d1d1da; --subnav-menu-background-color: #f4f6ff;
+    --button-primary-background-color: #0075f8; --button-text-color: #fff;
+    --notice-info-background: #fdf6e6; --notice-info-border-color: #f7e7c3;
+    --notice-error-background: #ffe5e5; --notice-error-border-color: #ffb3b3;`;
+
+/**
+ * The few colours and buttons of Danbooru's theme that the tool's own
  * styles take, so that what is drawn in the stand-in can be looked at.
  */
-const STYLE = `<style>
+const styleOf = (theme: DanbooruTheme) => `<style>
   :root {
     --body-background-color: #222330; --text-color: #e8e8ec; --muted-text-color: #9192a7;
     --link-color: #009be6; --form-input-border-color: #777892; --form-input-background: #2c2d3f;
@@ -278,7 +297,7 @@ const STYLE = `<style>
     --notice-error-background: #4a2020; --notice-error-border-color: #c00004;
     --chip-yellow-background-color: #4a3f10; --chip-yellow-border-color: #ead084;
     --chip-red-border-color: #ff5a5b;
-    --post-upvote-color: #35c64a; --post-downvote-color: #ff5a5b;
+    --post-upvote-color: #35c64a; --post-downvote-color: #ff5a5b;${theme === "light" ? LIGHT : ""}
   }
   body { margin: 0; background: var(--body-background-color); color: var(--text-color); font: 14px sans-serif; }
   a { color: var(--link-color); }
@@ -300,6 +319,7 @@ function page(
   kind: "index" | "show",
   main: string,
   csrfToken: string,
+  theme: DanbooruTheme,
 ) {
   return `<!doctype html>
 <html lang="en">
@@ -308,9 +328,9 @@ function page(
   <title>${escape(title)} | Danbooru</title>
   <meta name="csrf-param" content="authenticity_token">
   <meta name="csrf-token" content="${escape(csrfToken)}">
-  ${STYLE}
+  ${styleOf(theme)}
 </head>
-${body(user, kind)}
+${body(user, kind, theme)}
 <header id="top"><nav id="nav"><a href="/posts">Posts</a></nav></header>
 <div id="page" class="relative flex-1 mx-8 mt-4 sm:mx-2 sm:mt-2">
 ${main}
@@ -329,11 +349,13 @@ export function postsPage({
   user = DANBOORU_USER,
   page: at = 1,
   csrfToken = PAGE_TOKEN,
+  theme = "dark",
 }: {
   tags?: string;
   user?: DanbooruUser;
   page?: number;
   csrfToken?: string;
+  theme?: DanbooruTheme;
 } = {}): string {
   const ids = PAGES[at - 1] ?? [];
   return page(
@@ -365,6 +387,7 @@ export function postsPage({
   </div>
 </div></div>`,
     csrfToken,
+    theme,
   );
 }
 
@@ -374,11 +397,13 @@ export function postPage({
   tags = "",
   user = DANBOORU_USER,
   csrfToken = PAGE_TOKEN,
+  theme = "dark",
 }: {
   id?: number;
   tags?: string;
   user?: DanbooruUser;
   csrfToken?: string;
+  theme?: DanbooruTheme;
 } = {}): string {
   const types = { artist: 1, copyright: 3, general: 0 } as const;
   const lists = Object.entries(POST_TAGS)
@@ -409,6 +434,7 @@ export function postPage({
   </div>
 </div></div>`,
     csrfToken,
+    theme,
   );
 }
 
