@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { postLink, statusOfPath } from "./link";
+import { picturedIdOf, postIdOf, postLink, statusOfPath } from "./link";
 
 describe("a post's link", () => {
   it("is the post's own address on the host chosen", () => {
@@ -43,4 +43,38 @@ describe("the post an address of X's is of", () => {
     ];
     expect(paths.map(statusOfPath)).toEqual(paths.map(() => null));
   });
+});
+
+describe("the post a link on Twitter leads to", () => {
+  it.each([
+    "https://x.com/made_up_artist/status/7",
+    "https://x.com/made_up_artist/status/7/photo/2",
+    "https://x.com/made_up_artist/status/7/analytics",
+    "https://x.com/made_up_artist/status/7?s=20",
+    "https://x.com/i/status/7",
+    "https://x.com/i/web/status/7",
+  ])("is the one %s names", (address) => {
+    expect(postIdOf(address)).toBe("7");
+  });
+
+  it.each([
+    "https://x.com/made_up_artist",
+    "https://x.com/made_up_artist/status/seven",
+    "https://x.com/made_up_artist/status/7x",
+    "https://x.com/search?q=/made_up_artist/status/7",
+    "https://x.com.example.org/made_up_artist/status/7",
+    "http://x.com/made_up_artist/status/7",
+    "/made_up_artist/status/7",
+    "",
+  ])("is none for %j", (address) => {
+    expect(postIdOf(address)).toBeNull();
+  });
+});
+
+it("knows the address of a post's picture or video from the post's own", () => {
+  const post = "https://x.com/made_up_artist/status/7";
+  expect(picturedIdOf(`${post}/photo/1`)).toBe("7");
+  expect(picturedIdOf(`${post}/video/1`)).toBe("7");
+  expect(picturedIdOf(post)).toBeNull();
+  expect(picturedIdOf(`${post}/analytics`)).toBeNull();
 });
