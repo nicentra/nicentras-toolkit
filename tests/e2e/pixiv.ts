@@ -52,14 +52,19 @@ async function bodyOf(request: IncomingMessage): Promise<string> {
   return Buffer.concat(chunks).toString("utf8");
 }
 
-export function standInPixivServer(
-  options: Omit<Parameters<typeof standInPixiv>[0], "script"> = {},
-): PixivServer {
+export function standInPixivServer({
+  waits = false,
+  ...options
+}: Omit<Parameters<typeof standInPixiv>[0], "script"> & {
+  /** Whether its page waits for a timer and a frame, as `pixivScript` says. */
+  waits?: boolean;
+} = {}): PixivServer {
   const standIn = standInPixiv({
     ...options,
-    script: [pixivScript, pixivListScript]
-      .map((script) => `<script>(${script.toString()})(document);</script>`)
-      .join("\n"),
+    script: [
+      `<script>(${pixivScript.toString()})(document, ${JSON.stringify({ waits })});</script>`,
+      `<script>(${pixivListScript.toString()})(document);</script>`,
+    ].join("\n"),
   });
   const visited: string[] = [];
   const listener: RequestListener = (request, response) => {

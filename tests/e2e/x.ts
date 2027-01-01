@@ -11,8 +11,11 @@ import type { IncomingMessage, RequestListener, ServerResponse } from "node:http
 import {
   X_POSTS,
   type XAction,
+  xArticle,
+  type XBehaviour,
   type XDone,
   type XPost,
+  type XWait,
   xListPage,
   xPostPage,
   xScript,
@@ -40,6 +43,29 @@ export type XStandIn = {
   accent?: string;
   /** What X's page never answers, as one whose request hangs. */
   never: XAction[];
+  /**
+   * What X's page waits for before it draws a post and opens or closes a menu,
+   * as a client's page does; none, and the post comes in the page itself.
+   */
+  waits: XWait[];
+  /** Whether X's page goes to another post without a load, as its client follows the browser's Back. */
+  goes: boolean;
+  /** How long the server takes over each thing done, in ms: one cut off meanwhile is not done. */
+  takes: number;
+};
+
+/**
+ * Where X's client sends each thing it does, as it has long been known to:
+ * the tool reads the end of these names alone.
+ */
+const REQUESTS: Record<XAction, string> = {
+  like: "/i/api/graphql/stand-in/FavoriteTweet",
+  unlike: "/i/api/graphql/stand-in/UnfavoriteTweet",
+  repost: "/i/api/graphql/stand-in/CreateRetweet",
+  unrepost: "/i/api/graphql/stand-in/DeleteRetweet",
+  follow: "/i/api/1.1/friendships/create.json",
+  unfollow: "/i/api/1.1/friendships/destroy.json",
+  quote: "/i/api/graphql/stand-in/CreateTweet",
 };
 
 function send(response: ServerResponse, status: number, type: string, body: string) {
@@ -54,25 +80,35 @@ async function bodyOf(request: IncomingMessage): Promise<string> {
 }
 
 /**
- * The stand-in's script in the page, with what the owner follows and what X
- * never answers: it tells
+ * The stand-in's script in the page, with what the owner follows, what X
+ * never answers and what its page waits for: it tells
  * the server what it did, one report after the other, so that the server
  * hears them in the order they were done (two requests at once may arrive
  * either way round).
  */
-function scriptOf({ following, never }: XStandIn): string {
-  const behaviour = JSON.stringify({ following: [...following], never });
+function scriptOf({ following, never, waits, goes }: XStandIn): string {
+  const behaviour = JSON.stringify({
+    following: [...following],
+    never,
+    waits,
+    goes,
+  } satisfies XBehaviour);
   return `<script>
 (() => {
+  const requests = ${JSON.stringify(REQUESTS)};
   let reported = Promise.resolve();
   const report = (done) => {
-    reported = reported.then(() => fetch("/stand-in/done", {
+    reported = reported.then(() => fetch(requests[done.action], {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(done),
     })).catch(() => undefined);
   };
-  (${xScript.toString()})(document, report, ${behaviour});
+  const read = async (path) => {
+    const response = await fetch("/stand-in/posts" + path);
+    return response.ok ? response.text() : null;
+  };
+  (${xScript.toString()})(document, report, ${behaviour}, read);
 })();
 </script>`;
 }
@@ -102,25 +138,47 @@ export function standInX({ following = [] }: { following?: string[] } = {}): XSt
     following: new Set(following),
     signedOut: false,
     never: [],
+    waits: [],
+    goes: false,
+    takes: 0,
+  };
+  const postAt = (path: string) => {
+    const status = /^\/(?:\w{1,15}|i)\/status\/(\d+)$/.exec(path);
+    return status?.[1] ? standIn.posts.get(status[1]) : undefined;
   };
   standIn.answer = (request, response) => {
     const asked = new URL(request.url ?? "/", `https://${X}`);
-    if (request.method === "POST" && asked.pathname === "/stand-in/done") {
+    if (request.method === "POST" && Object.values(REQUESTS).includes(asked.pathname)) {
       bodyOf(request).then(
-        (body) => {
-          keep(standIn, JSON.parse(body) as XDone);
-          send(response, 204, "text/plain", "");
-        },
+        (body) =>
+          setTimeout(() => {
+            // The page was left before X had answered: it is not done.
+            if (response.destroyed) return;
+            keep(standIn, JSON.parse(body) as XDone);
+            send(response, 200, "application/json", "{}");
+          }, standIn.takes),
         () => send(response, 400, "text/plain", "Bad Request"),
       );
       return;
     }
+    // A post as X's client reads it, which goes to it without a load.
+    if (asked.pathname.startsWith("/stand-in/posts/")) {
+      const read = postAt(asked.pathname.slice("/stand-in/posts".length));
+      if (read) send(response, 200, "text/html", xArticle(read, { current: true }));
+      else send(response, 404, "text/plain", "Not Found");
+      return;
+    }
     const script = scriptOf(standIn);
     let html: string | null = null;
-    const status = /^\/(?:\w{1,15}|i)\/status\/(\d+)$/.exec(asked.pathname);
-    const post = status?.[1] ? standIn.posts.get(status[1]) : undefined;
+    const post = postAt(asked.pathname);
     const { signedOut, accent } = standIn;
-    if (post) html = xPostPage(post, { signedOut, accent, script });
+    if (post)
+      html = xPostPage(post, {
+        signedOut,
+        accent,
+        script,
+        undrawn: standIn.waits.length > 0,
+      });
     else if (asked.pathname === "/home" && !signedOut)
       html = xListPage([...standIn.posts.values()], { accent, script });
     if (!html) {
