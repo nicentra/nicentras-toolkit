@@ -1,7 +1,7 @@
 // The stand-in X, which the tests' proxy answers `https://x.com/` with
 // (`startFirefox({ sites })`). Its pages are the unit tests'
 // (`src/test/x.ts`): a post's page, at its own address and at X's
-// `/i/status/<id>`, and a list of posts, built after the markup of X's
+// `/i/status/<id>`, the view of its picture, and a list of posts, built after the markup of X's
 // classic client, which X serves the owner signed in. Each page runs the
 // stand-in's script (`xScript`), which does what X's page does on a click
 // and tells the server what was done: the server keeps it, as X keeps a
@@ -9,11 +9,13 @@
 // (`signedOut`), it serves the new client's post instead, as X does.
 import type { IncomingMessage, RequestListener, ServerResponse } from "node:http";
 import {
+  X_PICTURE,
   X_POSTS,
   type XAction,
   type XDone,
   type XPost,
   xListPage,
+  xPicturePage,
   xPostPage,
   xScript,
 } from "../../src/test/x.ts";
@@ -98,7 +100,12 @@ export function standInX({ following = [] }: { following?: string[] } = {}): XSt
     answer: () => undefined,
     visited: [],
     done: [],
-    posts: new Map(Object.values(X_POSTS).map((post) => [post.id, { ...post }])),
+    posts: new Map(
+      [...Object.values(X_POSTS), X_PICTURE.post, ...X_PICTURE.replies].map((post) => [
+        post.id,
+        { ...post },
+      ]),
+    ),
     following: new Set(following),
     signedOut: false,
     never: [],
@@ -117,12 +124,19 @@ export function standInX({ following = [] }: { following?: string[] } = {}): XSt
     }
     const script = scriptOf(standIn);
     let html: string | null = null;
-    const status = /^\/(?:\w{1,15}|i)\/status\/(\d+)$/.exec(asked.pathname);
+    const status = /^\/(?:\w{1,15}|i)\/status\/(\d+)(\/photo\/1)?$/.exec(
+      asked.pathname,
+    );
     const post = status?.[1] ? standIn.posts.get(status[1]) : undefined;
     const { signedOut, accent } = standIn;
-    if (post) html = xPostPage(post, { signedOut, accent, script });
+    /** The posts as they stand now. */
+    const now = (posts: readonly XPost[]) =>
+      posts.map((one) => standIn.posts.get(one.id) ?? one);
+    if (post && status?.[2] && !signedOut)
+      html = xPicturePage(post, now(X_PICTURE.replies), { accent, script });
+    else if (post) html = xPostPage(post, { signedOut, accent, script });
     else if (asked.pathname === "/home" && !signedOut)
-      html = xListPage([...standIn.posts.values()], { accent, script });
+      html = xListPage(now(Object.values(X_POSTS)), { accent, script });
     if (!html) {
       send(response, 404, "text/plain", "Not Found");
       return;

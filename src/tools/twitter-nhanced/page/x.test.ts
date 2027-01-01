@@ -1,11 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { showPage } from "../../../test/show-page";
-import { X_POSTS, xListPage, xPostPage } from "../../../test/x";
+import {
+  X_PICTURE,
+  X_POSTS,
+  xListPage,
+  xPicturePage,
+  xPostPage,
+} from "../../../test/x";
 import {
   accentOf,
+  barOf,
   buttonOf,
   isPressed,
   isSignedOut,
+  lastColumnOf,
   lookOf,
   ownStatus,
   postsIn,
@@ -75,6 +83,38 @@ describe("the look of the bar", () => {
       face: "css-146c3p1 r-1awozwy r-6koalj",
       colour: "rgb(113, 118, 123)",
     });
+  });
+});
+
+describe("the last column of the bar", () => {
+  /** The button in the last column of each post's bar, by its testid. */
+  const last = () =>
+    postsIn(document).map((post) =>
+      lastColumnOf(barOf(post) as HTMLElement)
+        ?.querySelector("button")
+        ?.getAttribute("data-testid"),
+    );
+
+  it("is the bookmark's on a post's own page, and the like's in a list", () => {
+    showPage(xPostPage(X_POSTS.fresh));
+    expect(last()).toEqual(["bookmark"]);
+
+    showPage(xListPage([X_POSTS.fresh, X_POSTS.shared]));
+    expect(last()).toEqual(["like", "unlike"]);
+  });
+
+  it("is the bookmark's of the post beside its picture, and the like's of its replies", () => {
+    showPage(xPicturePage(X_PICTURE.post, X_PICTURE.replies));
+
+    expect(last()).toEqual(["bookmark", "like", "like", "like"]);
+  });
+
+  it("is the like's in a bar of which nothing grows", () => {
+    showPage(xPostPage(X_POSTS.fresh));
+    for (const block of barOf(article())?.children ?? [])
+      (block as HTMLElement).style.flexGrow = "0";
+
+    expect(last()).toEqual(["like"]);
   });
 });
 
