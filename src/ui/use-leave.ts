@@ -34,7 +34,10 @@ export function useLeave(origins: readonly string[]): Leave {
         (now) => {
           if (!gone) setKnown({ of: origins, missing: now });
         },
-        () => undefined,
+        // Nothing is said of it then, and nothing waits for it.
+        () => {
+          if (!gone) setKnown({ of: origins, missing: [] });
+        },
       );
     };
     look();
