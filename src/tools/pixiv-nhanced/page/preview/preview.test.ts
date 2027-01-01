@@ -852,7 +852,7 @@ describe("the share button", () => {
   it("copies the link in the click, bookmarks, and asks no follow of an artist followed", async () => {
     const { pixiv, copy, follow } = await preview();
     expect(share()).toHaveAccessibleName(
-      `Copy the link, bookmark and follow ${HILLS.userName}`,
+      `Copy the link, bookmark and follow ${HILLS.userName} (E)`,
     );
 
     fireEvent.click(share());
@@ -878,10 +878,31 @@ describe("the share button", () => {
     expect(toasts()).toHaveLength(1);
   });
 
+  it("shares with E as with a click, once for a key held down, and takes it back with the next", async () => {
+    const { pixiv, copy } = await preview();
+    const held = () => fireEvent.keyDown(document.body, { key: "e", repeat: true });
+
+    press("e");
+    // In the key press itself, before anything is awaited.
+    expect(copy).toHaveBeenCalledExactlyOnceWith("https://www.pixiv.net/artworks/9101");
+    held();
+    await vi.waitFor(() => expect(share()).not.toHaveAttribute("aria-busy"));
+    expect(share()).toHaveAttribute("aria-pressed", "true");
+    // Still down once the share is through: it is not taken back.
+    held();
+    expect(share()).not.toHaveAttribute("aria-busy");
+    expect(pixiv.done).toEqual([{ action: "bookmark", id: 9101 }]);
+
+    press("e");
+    await vi.waitFor(() => expect(share()).toHaveAttribute("aria-pressed", "false"));
+    await vi.waitFor(() => expect(share()).not.toHaveAttribute("aria-busy"));
+    expect(copy).toHaveBeenCalledOnce();
+  });
+
   it("takes the bookmark back where it is pressed, and copies nothing", async () => {
     const pixiv = standInPixiv({ bookmarked: [9101] });
     const { copy } = await preview({ pixiv });
-    expect(share()).toHaveAccessibleName("Take back the bookmark");
+    expect(share()).toHaveAccessibleName("Take back the bookmark (E)");
 
     fireEvent.click(share());
     expect(toasts()).toEqual(["Taking back the bookmark…"]);
@@ -965,7 +986,7 @@ describe("the share button", () => {
     kept.follow = false;
     press("ArrowRight");
     await vi.waitFor(() => expect(shown()).toBe(regular(9102)));
-    expect(share()).toHaveAccessibleName("Copy the link and bookmark");
+    expect(share()).toHaveAccessibleName("Copy the link and bookmark (E)");
     fireEvent.click(share());
     await vi.waitFor(() => expect(toasts()).toHaveLength(2));
     expect(follow).not.toHaveBeenCalled();

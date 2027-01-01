@@ -764,6 +764,10 @@ export function createLightbox({
       case "sound":
         toggleSound();
         break;
+      case "share":
+        // Held down, it would share, and then take the share back.
+        if (!event.repeat) share?.button.click();
+        break;
     }
   }
 

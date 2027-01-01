@@ -75,6 +75,11 @@ export type Toolkit = {
   /** The addresses of the tabs the tab strip shows, the hidden ones left out. */
   shownTabs(): Promise<string[]>;
   /**
+   * The text on Firefox's clipboard, which is emptied with it, so that what is
+   * there the next time was copied since.
+   */
+  takeClipboard(): Promise<string>;
+  /**
    * The items of Firefox's own right-click menu, as the menu that is open
    * shows them: their words, one in a submenu after those of the item it is
    * in ("Search on > Danbooru"). Waits for it to open.
@@ -165,6 +170,7 @@ export async function startFirefox({
     stopBackground: () => privileged(driver, STOP_BACKGROUND, id),
     tabChanges: () => privileged(driver, READ_TABS),
     shownTabs: () => privileged(driver, SHOWN_TABS),
+    takeClipboard: () => privileged(driver, TAKE_CLIPBOARD),
     menuItems: async () => {
       let items: string[] | null = null;
       await driver.wait(
@@ -263,6 +269,24 @@ const SHOWN_TABS = `
   return Services.wm
     .getMostRecentWindow("navigator:browser")
     .gBrowser.visibleTabs.map((tab) => tab.linkedBrowser.currentURI.spec);
+`;
+
+const TAKE_CLIPBOARD = `
+  const { classes, interfaces } = Components;
+  const { clipboard } = Services;
+  const held = classes["@mozilla.org/widget/transferable;1"]
+    .createInstance(interfaces.nsITransferable);
+  held.init(null);
+  held.addDataFlavor("text/plain");
+  clipboard.getData(held, clipboard.kGlobalClipboard);
+  const text = {};
+  try {
+    held.getTransferData("text/plain", text);
+  } catch {
+    return "";
+  }
+  clipboard.emptyClipboard(clipboard.kGlobalClipboard);
+  return text.value.QueryInterface(interfaces.nsISupportsString).data;
 `;
 
 // Firefox's own right-click menu of a page, which no WebDriver command

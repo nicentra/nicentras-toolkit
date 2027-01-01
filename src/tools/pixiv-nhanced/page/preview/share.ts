@@ -64,7 +64,9 @@ export function createShareButton({
     if (!shown) return;
     const { id } = shown;
     const pressed = !!store.bookmark(id)?.bookmarked;
-    const words = labelOf(pressed, kept.follow, store.get(id)?.userName || null);
+    const does = labelOf(pressed, kept.follow, store.get(id)?.userName || null);
+    // With its key at the end, as the bar's other buttons have theirs.
+    const words = `${does} (E)`;
     button.setAttribute("aria-pressed", String(pressed));
     button.setAttribute("aria-label", words);
     button.title = words;
