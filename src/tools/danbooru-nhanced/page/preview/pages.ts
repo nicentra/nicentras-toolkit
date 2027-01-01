@@ -102,6 +102,15 @@ export function createPagination({ ask = api }: { ask?: Ask } = {}): Pagination 
   return pagination;
 }
 
+/** How many posts Danbooru counts for `tags`; null where it gives no number. */
+export async function countPosts(ask: Ask, tags: string): Promise<number | null> {
+  const data = (await ask("/counts/posts.json", { params: { tags } })) as {
+    counts?: { posts?: unknown };
+  } | null;
+  const count = data?.counts?.posts;
+  return typeof count === "number" && Number.isFinite(count) ? count : null;
+}
+
 /** How many pages the page's search has; null where that cannot be told. */
 async function countPages(ask: Ask): Promise<number | null> {
   const current = currentPage();
@@ -115,11 +124,8 @@ async function countPages(ask: Ask): Promise<number | null> {
   if (kept !== null) return Math.max(current, kept);
 
   // Counting can take seconds for a broad search: it is kept for the search.
-  const data = (await ask("/counts/posts.json", { params: { tags } })) as {
-    counts?: { posts?: unknown };
-  } | null;
-  const count = data?.counts?.posts;
-  if (typeof count !== "number" || !Number.isFinite(count)) return null;
+  const count = await countPosts(ask, tags);
+  if (count === null) return null;
   const pages = Math.max(1, Math.ceil(count / per));
   keepCount(key, pages);
   return Math.max(current, pages);

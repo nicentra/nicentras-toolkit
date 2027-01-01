@@ -10,6 +10,7 @@ import {
   type WebDriver,
   type WebElement,
 } from "selenium-webdriver";
+import type { LanraragiOptions } from "../../src/test/lanraragi.ts";
 import type { TransmissionOptions } from "../../src/test/transmission.ts";
 import {
   CDN,
@@ -31,10 +32,12 @@ import {
 } from "../../tests/e2e/pixiv.ts";
 import {
   type AppStandIn,
+  type LanraragiServer,
+  standInLanraragi,
   standInTransmission,
   type TransmissionServer,
 } from "../../tests/e2e/stand-ins.ts";
-import { standInX, X, type XStandIn } from "../../tests/e2e/x.ts";
+import { standInX, X, X_FILES, xFiles, type XStandIn } from "../../tests/e2e/x.ts";
 import { madeUpSites, standInMediaToolkit } from "./media-world.ts";
 import type { Named, PageName } from "./pick.ts";
 
@@ -56,6 +59,8 @@ export type Scene = {
   pixivFiles: PixivFileServer;
   /** Start a stand-in Transmission on 127.0.0.1, closed with the scene. */
   transmission: (options?: TransmissionOptions) => Promise<TransmissionServer>;
+  /** Start a stand-in LANraragi on 127.0.0.1, closed with the scene. */
+  lanraragi: (options?: LanraragiOptions) => Promise<LanraragiServer>;
   /**
    * Keep `values` in the extension's storage, under their keys, from a page
    * of the extension, as its tools keep them: the one open in the current
@@ -106,6 +111,7 @@ export async function openScene(): Promise<Scene & { close(): Promise<void> }> {
         [CDN]: standInCdn().answer,
         ...ehentai.sites,
         [X]: x.answer,
+        [X_FILES]: xFiles,
         [PIXIV]: pixiv.listener,
         [PIXIV_FILES]: pixivFiles.answer,
         ...madeUpSites(),
@@ -144,6 +150,11 @@ export async function openScene(): Promise<Scene & { close(): Promise<void> }> {
       pixivFiles,
       transmission: async (options) => {
         const server = await standInTransmission(options);
+        closing.push(server.close);
+        return server;
+      },
+      lanraragi: async (options) => {
+        const server = await standInLanraragi(options);
         closing.push(server.close);
         return server;
       },

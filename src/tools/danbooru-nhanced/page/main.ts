@@ -5,6 +5,7 @@
 // another tab or here, counts at once: what is drawn is drawn again, and
 // what the preview reads as it goes is read at its next use.
 import { Settings as Gear } from "lucide";
+import { browser } from "wxt/browser";
 import * as pixivSettings from "../../pixiv-nhanced/settings";
 import * as twitterSettings from "../../twitter-nhanced/settings";
 import { ask } from "../messages";
@@ -16,8 +17,9 @@ import {
   type SettingName,
   type Settings,
 } from "../settings";
-import { initFilterBar } from "./filter-bar";
+import { type FilterBar, initFilterBar } from "./filter-bar";
 import { h, icon } from "./h";
+import { createNewInSearches } from "./new-posts";
 import { toast } from "./overlays";
 import { type Preview, startPreview } from "./preview/preview";
 import { createToggles } from "./preview/toggles";
@@ -25,10 +27,13 @@ import { initTagButtons, showTagButtons } from "./tag-buttons";
 
 export async function start({
   navigate,
+  privateWindow = browser.extension.inIncognitoContext,
   signal,
 }: {
   /** Go to another page of the site: a test's stand-in for the browser's. */
   navigate?: (url: string) => void;
+  /** Whether the page is in a private window, which the new posts leave no trace of. */
+  privateWindow?: boolean;
   /** Takes the preview's listeners on the page away once it is aborted: a test's. */
   signal?: AbortSignal;
 } = {}): Promise<Preview> {
@@ -64,11 +69,20 @@ export async function start({
       if (values.hoverPreview === false) preview.triggers.cancel();
     },
   });
-  const bar = initFilterBar({
+  let bar: FilterBar | null = null;
+  const news = await createNewInSearches({
+    user,
+    kept,
+    privateWindow,
+    changed: () => bar?.sync(),
+    signal,
+  });
+  bar = initFilterBar({
     user,
     kept,
     onManage: openOptions,
     toggles,
+    news,
   });
   if (bar) initTagButtons(bar, signal);
   showTagButtons(kept.tagButtons);
@@ -131,6 +145,7 @@ export async function start({
         break;
       case "savedSearches":
         bar?.sync();
+        void news.listChanged();
         break;
       case "tagButtons":
         showTagButtons(kept.tagButtons);

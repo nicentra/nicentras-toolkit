@@ -51,6 +51,10 @@ export default defineConfig({
     // app was not there: an alarm starts the background script for it
     // (`alarms`, `media-toolkit/to-send.ts`). Firefox asks the owner nothing for
     // it, neither at install nor at the update that brings it.
+    //
+    // Twitter nHanced: "Search on Danbooru" in Firefox's own right-click menu
+    // on Twitter (`menus`, `twitter-nhanced/search.ts`). Firefox asks the
+    // owner nothing for it either.
     permissions: [
       "storage",
       "cookies",
@@ -58,6 +62,7 @@ export default defineConfig({
       "contextualIdentities",
       "tabHide",
       "alarms",
+      "menus",
     ],
     host_permissions: [
       // Media Toolkit: the app on this machine, called over http:// here and
@@ -66,13 +71,14 @@ export default defineConfig({
       // optional host permission, asked from the click on "Connect". EH
       // nHanced reaches Transmission at its default address under
       // `http://localhost/*` too; any other address of Transmission is an
-      // optional host permission, asked from a click on the options page.
+      // optional host permission, asked from a click on the options page, and
+      // so is LANraragi's.
       "http://127.0.0.1/*",
       "http://localhost/*",
       "http://[::1]/*",
       // EH nHanced: the site's API, which the background script asks for the
       // artists it suggests as the owner types one, and for a gallery's title
-      // (`eh-nhanced/messages.ts`); and the site's tracker, which it
+      // and versions (`eh-nhanced/gdata.ts`); and the site's tracker, which it
       // downloads a gallery's torrent from with the browser's cookies, to send
       // it to Transmission (`eh-nhanced/torrent.ts`).
       "https://api.e-hentai.org/*",
@@ -85,7 +91,8 @@ export default defineConfig({
     // Media Toolkit: leave to read a site is asked for that site, from a click
     // on the options page, never for every site at install; and so is leave to
     // reach the app at an address that is not on this machine. EH nHanced:
-    // leave to reach Transmission at an address the owner gives, likewise.
+    // leave to reach Transmission and LANraragi at the addresses the owner
+    // gives, likewise.
     optional_host_permissions: ["*://*/*"],
     browser_specific_settings: {
       gecko: {
@@ -111,7 +118,8 @@ export default defineConfig({
         //   app is the owner's, on this machine or at the https:// address they gave,
         //   but a session is authentication information.
         //   So are Transmission's user name and password, which EH nHanced
-        //   sends to the owner's Transmission with each request to it.
+        //   sends to the owner's Transmission with each request to it, and
+        //   the API key of their LANraragi, which it sends there.
         // - EH nHanced sends what is typed into the query builder's artist
         //   field to the site's API, for the tags it suggests: a search term,
         //   entered to search the site's tags, sent to the site that is
@@ -120,6 +128,9 @@ export default defineConfig({
         //   tracker, and a name made of the gallery's title to the owner's
         //   Transmission, which may be on another machine, when the owner
         //   clicks the torrent's button: what the site serves, its content.
+        //   So are the numbers and tokens of galleries that it sends to the
+        //   site's API, to tell which are versions of one: those a page of the
+        //   site lists, and those the owner's library names as its sources.
         // - Danbooru nHanced has the post or the work a post's source names
         //   (its id, read from Danbooru's answer) sent to Twitter or to pixiv,
         //   as the address of the page Twitter nHanced or Pixiv nHanced opens
@@ -128,6 +139,9 @@ export default defineConfig({
         //   as the preview shows it: what Danbooru's page shows, its content.
         //   The like, the retweet, the bookmark and the follow are Twitter's and
         //   pixiv's own requests on their own pages, as the owner's are.
+        // - Twitter nHanced has a post's id sent to Danbooru, as the address
+        //   of the search it opens there, when the owner chooses "Search on
+        //   Danbooru" on the post's picture: Twitter's content likewise.
         // Nothing else is collected.
         data_collection_permissions: {
           required: ["authenticationInfo", "searchTerms", "websiteContent"],

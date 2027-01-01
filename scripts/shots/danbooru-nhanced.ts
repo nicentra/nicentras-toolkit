@@ -80,6 +80,44 @@ async function menu(scene: Scene): Promise<void> {
   );
 }
 
+/** Saved searches as the owner has them, with what each had new when it was last asked. */
+const NEWS = [
+  { name: "Lighthouses", query: "lighthouse", count: 0 },
+  { name: "Made-up Painter", query: "made_up_artist", count: 3 },
+  { name: "Cats at night", query: "order:score two_cats night", count: 11 },
+  { name: "Snow, general only", query: "rating:g snow", count: null },
+  { name: "", query: "harbor_(place)", count: 1234 },
+];
+
+/** The menu of saved searches on the first of `searches`, with what is new in each. */
+async function menuWithNews(
+  scene: Scene,
+  searches: readonly { name: string; query: string; count: number | null }[],
+): Promise<void> {
+  const [current] = searches;
+  if (!current) return;
+  await scene.keep({
+    "danbooruNhanced.savedSearches": searches.map(({ name, query }) => ({
+      name,
+      query,
+    })),
+    ...Object.fromEntries(
+      searches.map(({ query, count }) => [
+        `danbooruNhanced.new.${query}`,
+        { newest: 1003, opened: true, count, at: Date.now() },
+      ]),
+    ),
+  });
+  await openDanbooru(scene.driver, `/posts?tags=${encodeURIComponent(current.query)}`);
+  await scene.driver
+    .findElement(By.css('.dbx-pill[aria-haspopup="menu"]:has(.dbx-new)'))
+    .click();
+  await scene.waitFor(
+    By.css(".dbx-saved-list .dbx-menu-new .dbx-new"),
+    "What is new in the saved searches",
+  );
+}
+
 /** The preview open on a post, the first by default, its picture loaded. */
 async function preview(scene: Scene, id = 1001): Promise<void> {
   const { driver } = scene;
@@ -273,6 +311,39 @@ export const DANBOORU_NHANCED_STATES: State[] = [
     },
   },
   { tool, name: "saved-searches", page: "site", reach: menu },
+  {
+    tool,
+    name: "saved-searches-new",
+    page: "site",
+    reach: (scene) => menuWithNews(scene, NEWS),
+  },
+  {
+    tool,
+    name: "saved-searches-new-light",
+    page: "site",
+    reach: async (scene) => {
+      scene.danbooru.theme = "light";
+      await menuWithNews(scene, NEWS);
+    },
+  },
+  {
+    tool,
+    name: "saved-searches-new-long",
+    page: "site",
+    reach: async (scene) => {
+      await menuWithNews(
+        scene,
+        Array.from({ length: 40 }, (_, at) => ({
+          name: at % 4 ? `Made-up search ${at + 1}` : "",
+          query: `made_up_${at + 1}${at % 5 ? "" : " with_a_rather_long_name_of_a_tag_(stand_in) order:score"}`,
+          count: at % 7 === 3 ? null : at % 3 ? 0 : at * 9,
+        })),
+      );
+      await scene.driver.executeScript(
+        `document.querySelector(".dbx-saved-list").scrollTop = 700;`,
+      );
+    },
+  },
   {
     tool,
     name: "save-search",

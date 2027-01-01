@@ -1,5 +1,5 @@
 import { Plug } from "lucide-react";
-import { type KeyboardEvent, useEffect, useId, useState } from "react";
+import { type KeyboardEvent, useId, useState } from "react";
 import { browser } from "wxt/browser";
 import { Button } from "@/ui/button";
 import { FieldReason } from "@/ui/field-reason";
@@ -8,7 +8,9 @@ import { Input } from "@/ui/input";
 import { Problem, Standing, type Tone } from "@/ui/standing";
 import { ToolGroup } from "@/ui/tool-group";
 import { tw } from "@/ui/utils";
+import { leaveFor, takeAddress } from "./address";
 import { ask } from "./messages";
+import { SentGalleries } from "./SentGalleries";
 import {
   getTransmission,
   setTransmission,
@@ -17,14 +19,22 @@ import {
   watchTransmission,
 } from "./settings";
 import type { Say } from "./TagLists";
-import { leaveFor, takeAddress } from "./transmission";
+import { useDrafts } from "./use-drafts";
+import { useReach } from "./use-reach";
 
 /** The face of what is typed as an address or a folder: the app's `MONO`. */
 const MONO = tw`font-mono text-xs-plus`;
 
 type Field = keyof Transmission;
 
-const FIELDS: readonly Field[] = ["url", "username", "password", "downloadDir"];
+const KEPT = { get: getTransmission, watch: watchTransmission };
+
+/** What is said of an address that is not taken. */
+const WORDS = {
+  example: TRANSMISSION_DEFAULTS.url,
+  credentials:
+    "Give the user name and the password in their own fields, not in the address.",
+};
 
 /** What the extension's background script did not do, where it did not answer. */
 const NO_ANSWER = "The extension's background script did not answer.";
@@ -33,12 +43,12 @@ const NO_ANSWER = "The extension's background script did not answer.";
  * Transmission's settings, as the script's settings show them: where its RPC
  * is, who signs in to it and where it downloads, each kept on leaving its
  * field, as the script keeps them on `change`; the leave to reach its
- * address where Firefox has not given it; and the test of the connection.
- * The password is a password field, and is never written out.
+ * address where Firefox has not given it; the test of the connection; and
+ * how many galleries were sent there. The password is a password field, and is never written out.
  */
 export function TransmissionSettings({ say }: { say: Say }) {
   const ids = useId();
-  const { kept, drafts, setDrafts } = useTransmission();
+  const { kept, drafts, setDrafts } = useDrafts(KEPT);
   const [refusal, setRefusal] = useState("");
   const [reach, askReach] = useReach(kept?.url);
   const [tested, setTested] = useState<{ tone: Tone; words: string } | null>(null);
@@ -55,7 +65,7 @@ export function TransmissionSettings({ say }: { say: Say }) {
 
   /** What the fields hold, as they are kept; or why the address is refused. */
   function read(from: Transmission): { changes: Transmission } | { refusal: string } {
-    const taken = takeAddress(from.url, TRANSMISSION_DEFAULTS.url);
+    const taken = takeAddress(from.url, TRANSMISSION_DEFAULTS.url, WORDS);
     if (!taken.ok) return { refusal: taken.reason };
     return {
       changes: {
@@ -72,7 +82,7 @@ export function TransmissionSettings({ say }: { say: Say }) {
     if (!kept || !drafts) return;
     let value: string;
     if (field === "url") {
-      const taken = takeAddress(drafts.url, TRANSMISSION_DEFAULTS.url);
+      const taken = takeAddress(drafts.url, TRANSMISSION_DEFAULTS.url, WORDS);
       setRefusal(taken.ok ? "" : taken.reason);
       if (!taken.ok) return;
       value = taken.url;
@@ -138,7 +148,7 @@ export function TransmissionSettings({ say }: { say: Say }) {
     <ToolGroup
       id="transmission"
       title="Transmission"
-      blurb="Where the ⤓ button beside each torrent of a gallery's torrents page sends it: the torrent is added there, and renamed to the gallery's title."
+      blurb="Where the ⤓ buttons send a gallery's torrent, from the site's lists, from a gallery's pop-up and from its torrents page: it is added there, and renamed to the gallery's title."
       saying={tested?.tone === "danger"}
     >
       {reach.granted === false && (
@@ -225,94 +235,7 @@ export function TransmissionSettings({ say }: { say: Say }) {
           Test connection
         </Button>
       </div>
+      <SentGalleries say={say} />
     </ToolGroup>
   );
-}
-
-/**
- * Transmission's settings as they are kept, and as the fields show them: a
- * change made elsewhere (an import, another options page) is shown in the
- * field it changes, and a field being typed in keeps what was typed.
- */
-function useTransmission() {
-  const [kept, setKept] = useState<Transmission | null>(null);
-  const [drafts, setDrafts] = useState<Transmission | null>(null);
-  useEffect(() => {
-    let gone = false;
-    let shown: Transmission | null = null;
-    const show = (now: Transmission) => {
-      const before = shown;
-      shown = now;
-      setKept(now);
-      setDrafts((typed) => {
-        if (!typed || !before) return now;
-        const next = { ...typed };
-        for (const name of FIELDS)
-          if (now[name] !== before[name]) next[name] = now[name];
-        return next;
-      });
-    };
-    const stop = watchTransmission((now) => {
-      if (!gone) show(now);
-    });
-    getTransmission().then(
-      (now) => {
-        if (!gone && !shown) show(now);
-      },
-      () => undefined,
-    );
-    return () => {
-      gone = true;
-      stop();
-    };
-  }, []);
-  return { kept, drafts, setDrafts };
-}
-
-/**
- * Whether Firefox lets the extension reach Transmission at `url`, as it
- * stands now, which the owner can take away in `about:addons`; and what asks
- * for it, from a click, before anything is awaited.
- */
-function useReach(
-  url: string | undefined,
-): [{ url: string | undefined; granted: boolean | null }, () => void] {
-  const [known, setKnown] = useState<{ url: string; granted: boolean } | null>(null);
-  useEffect(() => {
-    const origins = url === undefined ? null : leaveFor(url);
-    if (url === undefined || !origins) return undefined;
-    let gone = false;
-    const look = () => {
-      browser.permissions.contains({ origins }).then(
-        (granted) => {
-          if (!gone) setKnown({ url, granted });
-        },
-        () => undefined,
-      );
-    };
-    look();
-    browser.permissions.onAdded.addListener(look);
-    browser.permissions.onRemoved.addListener(look);
-    return () => {
-      gone = true;
-      browser.permissions.onAdded.removeListener(look);
-      browser.permissions.onRemoved.removeListener(look);
-    };
-  }, [url]);
-  const askFor = () => {
-    const origins = url === undefined ? null : leaveFor(url);
-    if (!origins || url === undefined) return;
-    browser.permissions.request({ origins }).then(
-      (granted) => setKnown({ url, granted }),
-      () => undefined,
-    );
-  };
-  // An address no leave can be given for is never reached.
-  const granted =
-    url !== undefined && !leaveFor(url)
-      ? false
-      : known && known.url === url
-        ? known.granted
-        : null;
-  return [{ url, granted }, askFor];
 }

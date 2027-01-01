@@ -119,6 +119,32 @@ describe("the accounts of an artist", () => {
     ]);
   });
 
+  it("names an account after itself, not after a word of its address", () => {
+    expect(
+      lines(
+        open(
+          "https://seiga.nicovideo.jp/user/illust/3500",
+          "https://www.instagram.com/uid/6600",
+          "https://painter.newgrounds.com/",
+          "https://pawoo.net/web/accounts/5600",
+          "https://sketch.pixiv.net/@painter",
+          "https://www.tumblr.com/blog/view/painter",
+          "https://www.weibo.com/n/painter",
+          "https://xfolio.jp/portfolio/painter",
+        ),
+      ),
+    ).toEqual([
+      "Instagram: ID 6600",
+      "Newgrounds: painter",
+      "Niconico: ID 3500",
+      "Pawoo: ID 5600",
+      "pixiv Sketch: @painter",
+      "Tumblr: painter",
+      "Weibo: painter",
+      "Xfolio: painter",
+    ]);
+  });
+
   it("counts an account that is open at one address as open", () => {
     expect(
       lines([
@@ -184,7 +210,10 @@ describe("reading the artists of an answer", () => {
 
   it("says the other names as they are read, without the card's own", () => {
     const [artist] = readArtists([
-      { name: "painter_one", other_names: ["Painter_One", "one_p", "One_P"] },
+      {
+        name: "painter_one",
+        other_names: ["Painter_One", "painter_one_", "one_p", "One_P"],
+      },
     ]) as [Artist];
     expect(otherNamesOf(artist)).toEqual(["One P"]);
   });

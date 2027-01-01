@@ -52,14 +52,19 @@ async function bodyOf(request: IncomingMessage): Promise<string> {
   return Buffer.concat(chunks).toString("utf8");
 }
 
-export function standInPixivServer(
-  options: Omit<Parameters<typeof standInPixiv>[0], "script"> = {},
-): PixivServer {
+export function standInPixivServer({
+  waits = false,
+  ...options
+}: Omit<NonNullable<Parameters<typeof standInPixiv>[0]>, "script"> & {
+  /** Whether its page waits for a timer and a frame, as `pixivScript` says. */
+  waits?: boolean;
+} = {}): PixivServer {
   const standIn = standInPixiv({
     ...options,
-    script: [pixivScript, pixivListScript]
-      .map((script) => `<script>(${script.toString()})(document);</script>`)
-      .join("\n"),
+    script: [
+      `<script>(${pixivScript.toString()})(document, ${JSON.stringify({ waits })});</script>`,
+      `<script>(${pixivListScript.toString()})(document);</script>`,
+    ].join("\n"),
   });
   const visited: string[] = [];
   const listener: RequestListener = (request, response) => {
@@ -116,6 +121,8 @@ export async function signInToPixiv({
 }
 
 export type PixivFileServer = {
+  /** The works whose files it has, which a test may add to. */
+  works: PixivWork[];
   /** What answers the host, for the proxy. */
   answer: RequestListener;
   /** Every file asked for, by its path. */
@@ -185,7 +192,7 @@ export function standInPixivFiles(
       return;
     }
     if (server.unanswered(pathname)) return;
-    const file = made.get(pathname) ?? fileAt(pathname, works);
+    const file = made.get(pathname) ?? fileAt(pathname, server.works);
     if (!file) {
       response.writeHead(404, { "Content-Type": "text/html" });
       response.end("404 Not Found");
@@ -200,6 +207,12 @@ export function standInPixivFiles(
     });
     response.end(file.body);
   };
-  const server: PixivFileServer = { answer, asked, refused, unanswered: () => false };
+  const server: PixivFileServer = {
+    works: [...works],
+    answer,
+    asked,
+    refused,
+    unanswered: () => false,
+  };
   return server;
 }

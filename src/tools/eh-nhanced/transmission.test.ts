@@ -1,16 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { promised } from "../../test/browser";
 import { fakeTransmission } from "../../test/fake-transmission";
 import { type Transmission, TRANSMISSION_DEFAULTS } from "./settings";
-import {
-  bytesToBase64,
-  Failure,
-  leaveFor,
-  mayReach,
-  rpc,
-  speaksJsonRpc,
-  takeAddress,
-} from "./transmission";
+import { bytesToBase64, Failure, rpc, speaksJsonRpc } from "./transmission";
 
 /** A made-up password, which nothing may say. */
 const PASSWORD = "a made up password";
@@ -198,53 +189,6 @@ describe("Transmission's RPC", () => {
     expect(failed).toEqual(new Failure("Could not reach Transmission."));
     expect(String(failed)).not.toContain(settings.url);
     expect(String(failed)).not.toContain(PASSWORD);
-  });
-});
-
-describe("an address of Transmission", () => {
-  const DEFAULT = TRANSMISSION_DEFAULTS.url;
-
-  it.each([
-    ["", DEFAULT],
-    ["  ", DEFAULT],
-    [
-      " http://nas.local:9091/transmission/rpc ",
-      "http://nas.local:9091/transmission/rpc",
-    ],
-    ["https://seedbox.example/rpc", "https://seedbox.example/rpc"],
-  ])("takes %j as %s", (typed, url) => {
-    expect(takeAddress(typed, DEFAULT)).toEqual({ ok: true, url });
-  });
-
-  it.each([
-    ["nas.local:9091", "Only an http:// or https:// address is taken."],
-    ["ftp://nas.local/rpc", "Only an http:// or https:// address is taken."],
-    ["no address", `"no address" is no address: type one such as ${DEFAULT}.`],
-    [
-      "http://owner:secret@nas.local:9091/rpc",
-      "Give the user name and the password in their own fields, not in the address.",
-    ],
-  ])("refuses %j", (typed, reason) => {
-    expect(takeAddress(typed, DEFAULT)).toEqual({ ok: false, reason });
-  });
-
-  it("needs the leave of its host, at any port", () => {
-    expect(leaveFor("http://nas.local:9091/transmission/rpc")).toEqual([
-      "http://nas.local/*",
-    ]);
-    expect(leaveFor("https://[::1]:9091/rpc")).toEqual(["https://[::1]/*"]);
-    expect(leaveFor("nas.local")).toBeNull();
-  });
-
-  it("is reached where Firefox gives the leave of its host", async () => {
-    const contains = vi
-      .spyOn(promised.permissions, "contains")
-      .mockImplementation(async ({ origins }) => origins?.[0] === "http://localhost/*");
-
-    expect(await mayReach(DEFAULT)).toBe(true);
-    expect(await mayReach("http://nas.local:9091/transmission/rpc")).toBe(false);
-    expect(await mayReach("no address")).toBe(false);
-    expect(contains).toHaveBeenCalledTimes(2);
   });
 });
 

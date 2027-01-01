@@ -3,15 +3,24 @@ import { browser } from "wxt/browser";
 import { fakeBrowser } from "wxt/testing/fake-browser";
 import contentScript from "../../entrypoints/eh-nhanced.content";
 import { promised } from "../../test/browser";
-import { GALLERY, gdataAnswer, TORRENTS, torrentFile } from "../../test/e-hentai";
+import {
+  GALLERY,
+  gdataAnswer,
+  TORRENTS,
+  torrentFile,
+  UPDATED,
+} from "../../test/e-hentai";
+import { fakeLanraragi } from "../../test/fake-lanraragi";
 import { fakeTransmission } from "../../test/fake-transmission";
 import { fakePorts } from "../../test/ports";
+import { ASKED, keepLanraragi, LIBRARY, VERSIONS } from "./library";
 import {
   artistsIn,
   ask,
   askSendTorrent,
   type Heard,
   listen,
+  MOST_GALLERIES,
   MOST_TYPED,
 } from "./messages";
 import * as settings from "./settings";
@@ -178,10 +187,17 @@ async function standIns() {
   const url = "http://localhost:9091/transmission/rpc";
   await settings.setTransmission({ url, username: "owner", password: PASSWORD });
   vi.spyOn(promised.permissions, "contains").mockResolvedValue(true);
-  return fakeTransmission(url, { username: "owner", password: PASSWORD }, (address) => {
-    if (address === ADDRESS) return new Response(torrentFile(TORRENT.name));
-    return new Response(gdataAnswer(GALLERY.gid, GALLERY.token));
-  });
+  return fakeTransmission(
+    url,
+    { username: "owner", password: PASSWORD },
+    (address, init) => {
+      if (address === ADDRESS) return new Response(torrentFile(TORRENT.name));
+      const { gidlist } = JSON.parse(init.body as string) as {
+        gidlist: [[number, string]];
+      };
+      return new Response(gdataAnswer(...gidlist[0]));
+    },
+  );
 }
 
 /**
@@ -249,6 +265,24 @@ describe("a torrent sent over a port", () => {
     ]);
   });
 
+  it("is not sent where it is another gallery's, whatever gallery the page names", async () => {
+    const transmission = await standIns();
+
+    const { heard } = await overPort({
+      ...SEND,
+      gid: String(UPDATED.gid),
+      token: UPDATED.token,
+    });
+
+    expect(heard.at(-1)).toEqual({
+      failed:
+        "Not sent: this is a torrent of another gallery. The site's API does not list it for this one.",
+    });
+    expect(transmission.requests.map(({ address }) => address)).toEqual([
+      "https://api.e-hentai.org/api.php",
+    ]);
+  });
+
   it("is said to the page as the steps come, and ends with what came of it", async () => {
     await standIns();
     listen();
@@ -292,7 +326,6 @@ describe("a torrent sent over a port", () => {
       "an address that is no torrent",
       { ...SEND, url: ADDRESS.replace(".torrent", ".zip") },
     ],
-    ["a torrent of another gallery", { ...SEND, gid: "7654321" }],
     ["a gallery that is no number", { ...SEND, gid: "1234567x" }],
     ["a token of another form", { ...SEND, token: "0A1B2C3D4E" }],
     ["a token too long", { ...SEND, token: `${GALLERY.token}0` }],
@@ -378,5 +411,102 @@ describe("the test of the connection", () => {
       words: "Connected.",
     });
     expect(send).toHaveBeenCalledWith({ tool: "eh-nhanced", ask: "testTransmission" });
+  });
+});
+
+describe("the library asked about", () => {
+  const HOME = "http://library.example:3000";
+  const KEY = "a made up key";
+  const OURS = { gid: String(GALLERY.gid), token: GALLERY.token };
+  const NEWER = { gid: String(UPDATED.gid), token: UPDATED.token };
+  const KNOWN = { tool: "eh-nhanced", ask: "known", galleries: [OURS, NEWER] };
+  const OPEN_IT = { tool: "eh-nhanced", ask: "openArchive", gid: OURS.gid };
+  const ASK_IT = { tool: "eh-nhanced", ask: "askLibrary" };
+
+  const library = async () => {
+    vi.spyOn(promised.permissions, "contains").mockResolvedValue(true);
+    await keepLanraragi({ url: HOME, apiKey: KEY });
+    return fakeLanraragi(HOME, { apiKey: KEY });
+  };
+
+  it("is asked for anew behind the answer, which is what is known already", async () => {
+    await library();
+
+    expect(await asked(KNOWN, FROM_SITE)).toEqual([]);
+    await vi.waitFor(async () => expect(await VERSIONS.count()).toBe(1));
+
+    const answer = await asked(KNOWN, FROM_SITE);
+    expect(answer).toEqual([
+      { gid: OURS.gid, mark: "have" },
+      { gid: NEWER.gid, mark: "newer", posted: Date.UTC(2026, 7, 2, 9, 12) },
+    ]);
+    // Nothing of the settings goes to the page.
+    expect(JSON.stringify(answer)).not.toContain("library.example");
+  });
+
+  it("is not asked for, nor anything kept, for a private window", async () => {
+    const { requests } = await library();
+
+    expect(
+      await asked(KNOWN, { ...FROM_SITE, tab: { id: 7, incognito: true } }),
+    ).toEqual([]);
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(requests).toEqual([]);
+    expect(await ASKED.get()).toBeNull();
+  });
+
+  it("is asked for by the options page", async () => {
+    await library();
+
+    expect(await asked(ASK_IT, FROM_OPTIONS)).toMatchObject({ connected: true });
+    expect((await LIBRARY.get())?.total).toBe(4);
+  });
+
+  const many = (count: number) => Array.from({ length: count }, () => OURS);
+
+  it("is asked about 200 galleries at most", async () => {
+    expect(
+      await asked({ ...KNOWN, galleries: many(MOST_GALLERIES) }, FROM_SITE),
+    ).toEqual([]);
+    expect(
+      await asked({ ...KNOWN, galleries: many(MOST_GALLERIES + 1) }, FROM_SITE),
+    ).toBeUndefined();
+  });
+
+  it.each([
+    ["galleries that are no list", { ...KNOWN, galleries: OURS }],
+    ["a gallery without its token", { ...KNOWN, galleries: [{ gid: OURS.gid }] }],
+    ["a number that is none", { ...KNOWN, galleries: [{ ...OURS, gid: "1x" }] }],
+    ["a number that is no text", { ...KNOWN, galleries: [{ ...OURS, gid: 1 }] }],
+    [
+      "a token of another form",
+      { ...KNOWN, galleries: [{ ...OURS, token: "../api" }] },
+    ],
+    ["more of a gallery", { ...KNOWN, galleries: [{ ...OURS, title: "x" }] }],
+    ["a gallery that is none", { ...KNOWN, galleries: [null] }],
+    ["a field too many", { ...KNOWN, url: HOME }],
+    ["an address to open", { ...OPEN_IT, url: HOME }],
+    ["an archive's id to open", { ...OPEN_IT, gid: "0".repeat(40) }],
+    ["the asking, which is the options page's", ASK_IT],
+  ])("is not, by the page, with %s", async (_, message) => {
+    const { requests } = await library();
+    const create = vi.spyOn(promised.tabs, "create");
+
+    expect(await asked(message, FROM_SITE)).toBeUndefined();
+
+    expect(requests).toEqual([]);
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["the options page", FROM_OPTIONS],
+    ["a page of another site", { ...FROM_SITE, url: "https://example.org/" }],
+    ["another extension", { ...FROM_SITE, id: "someone-else@example.org" }],
+  ])("is told to no other sender, and opened for none: %s", async (_, sender) => {
+    await library();
+
+    expect(await asked(KNOWN, sender)).toBeUndefined();
+    expect(await asked(OPEN_IT, sender)).toBeUndefined();
   });
 });

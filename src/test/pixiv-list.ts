@@ -4,7 +4,9 @@
 // labelled `thumbnail_link`, the heart beside it, the title's own link, and
 // the older pager, a `nav` of links without words. Signed in, the heart is
 // derived from pixiv's code: a button labelled `bookmark_button`, whose
-// `svg` is red where the work is bookmarked.
+// `svg` is red where the work is bookmarked. So are the row of tabs over the
+// feed, the list's `<ul>` and its measures, and the colours of pixiv's two
+// themes (#108's brief).
 //
 // Its script (`pixivListScript`) does what pixiv's does: a click on a heart
 // bookmarks the work or takes the bookmark back, with the button disabled
@@ -16,6 +18,8 @@ import { pixivPicture, type PixivWork, pixivThumbnail } from "./pixiv-works.ts";
 
 /** The address of the feed, and how the pages of it are asked for (`?p=2`). */
 export const PIXIV_FEED_PATH = "/bookmark_new_illust.php";
+/** The address of its R-18 one. */
+export const PIXIV_R18_FEED_PATH = "/bookmark_new_illust_r18.php";
 
 // pixiv's `#ff4060` and `#1f1f1f`, as a browser computes them: happy-dom
 // gives a colour as it is written.
@@ -53,16 +57,23 @@ export function rankingItem(work: PixivWork, rank: number, full = false): string
 }
 
 /** The feed's pager, as pixiv's older one: the previous page first, the next last, and each by its number. */
-function pager(page: number, pages: number): string {
+function pager(path: string, page: number, pages: number): string {
   const link = (to: number, words: string) =>
     to < 1 || to > pages
-      ? `<a href="${PIXIV_FEED_PATH}?p=${page}" hidden aria-disabled="true">${words}</a>`
-      : `<a href="${PIXIV_FEED_PATH}?p=${to}">${words}</a>`;
+      ? `<a href="${path}?p=${page}" hidden aria-disabled="true">${words}</a>`
+      : `<a href="${path}?p=${to}">${words}</a>`;
   return `<nav class="sc-pager">${link(page - 1, "‹")}${Array.from({ length: pages }, (_, at) => link(at + 1, String(at + 1))).join("")}${link(page + 1, "›")}</nav>`;
 }
 
+/** The row of tabs over the feed, as pixiv's code draws it: links in one box. */
+const tabs = (lang: string) => {
+  const under = lang === "en" ? "/en" : "";
+  return `<div class="sc-tabs"><a class="sc-tab" aria-current="true" href="${under}${PIXIV_FEED_PATH}">Users you are following</a><a class="sc-tab" href="${under}/watchlist/manga">Works on Watchlist</a><a class="sc-tab" href="${under}/mypixiv_new_illust.php">My pixiv</a></div>`;
+};
+
 /** The feed's page: its works, the pager, and what a page of pixiv's holds (`data`, `script`). */
 export function feedPage({
+  path = PIXIV_FEED_PATH,
   items,
   page,
   pages,
@@ -70,6 +81,8 @@ export function feedPage({
   data,
   script,
 }: {
+  /** The feed's address, without its page. */
+  path?: string;
   items: string;
   page: number;
   pages: number;
@@ -80,24 +93,31 @@ export function feedPage({
 }): string {
   return `<!DOCTYPE html>
 <html lang="${lang}"><head><meta charset="utf-8">
-<title>Newest by followed - pixiv</title>
+<title>Works by users you're following - pixiv</title>
 <style>
-  body { margin: 0; background: #ffffff; color: #1f1f1f; font: 14px/22px sans-serif; }
-  main { max-width: 1224px; margin: 0 auto; padding: 24px; }
-  ul { display: grid; grid-template-columns: repeat(6, 184px); gap: 24px; margin: 0; padding: 0; list-style: none; }
+  :root { --charcoal-background1: #ffffff; --charcoal-text1: #1f1f1f; --charcoal-text2: #474747; --charcoal-text3: #858585; --charcoal-surface3: rgba(0,0,0,0.04); }
+  :root[data-theme='dark'] { --charcoal-background1: #1f1f1f; --charcoal-text1: #f5f5f5; --charcoal-text2: #d6d6d6; --charcoal-surface3: rgba(255,255,255,0.12); }
+  body { margin: 0; background: var(--charcoal-background1); color: var(--charcoal-text1); font: 14px/22px sans-serif; }
+  main { width: 1224px; margin: 0 auto; padding-top: 36px; }
+  .sc-tabs { display: flex; margin-bottom: 24px; }
+  .sc-tab { display: flex; align-items: center; height: 46px; padding: 0 24px; box-sizing: border-box; border-top: 4px solid transparent; color: var(--charcoal-text3); font-size: 16px; font-weight: bold; text-decoration: none; }
+  .sc-tab[aria-current] { border-top-color: #0096fa; color: var(--charcoal-text1); }
+  .sc-list { padding: 40px 0; }
+  ul { display: flex; flex-wrap: wrap; margin: -12px; padding: 0; list-style: none; }
+  .sc-item { width: 184px; margin: 12px; }
   .sc-thumb { position: relative; width: 184px; height: 184px; }
   .sc-thumb a { display: block; }
   .sc-thumb img { display: block; width: 184px; height: 184px; border-radius: 4px; object-fit: cover; }
   .sc-count { position: absolute; top: 4px; right: 4px; padding: 0 6px; border-radius: 10px; background: rgba(0, 0, 0, 0.32); color: #ffffff; font-size: 10px; font-weight: bold; }
   .sc-heart { position: absolute; right: 0; bottom: 0; }
   .sc-heart button { display: block; height: 32px; padding: 0; border: 0; background: none; cursor: pointer; }
-  .sc-title a { color: #1f1f1f; font-weight: bold; text-decoration: none; display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  .sc-item a { color: #5c5c5c; text-decoration: none; }
+  .sc-title a { color: var(--charcoal-text1); font-weight: bold; text-decoration: none; display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .sc-item a { color: var(--charcoal-text2); text-decoration: none; }
   .sc-pager { display: flex; justify-content: center; gap: 8px; margin-top: 48px; }
   .sc-pager a[hidden] { display: inline; visibility: hidden; }
 </style>
 </head><body>
-<main><h2>Newest by followed</h2><div class="sc-list"><ul>${items}</ul></div>${pager(page, pages)}</main>
+<main>${tabs(lang)}<div class="sc-list"><ul>${items}</ul></div>${pager(path, page, pages)}</main>
 ${data}
 ${script}
 </body></html>`;
@@ -112,7 +132,8 @@ export type PixivListBehaviour = {
 /**
  * What pixiv's code does on a list's page: the hearts, and the pager, which
  * goes from page to page without a load, as the browser's Back does then.
- * Gives back what stops it.
+ * Gives back what stops it, a page it is drawing among it: a test that ends
+ * takes the page, and what it is drawn with, away.
  */
 export function pixivListScript(
   document: Document,
@@ -128,6 +149,7 @@ export function pixivListScript(
     return api.token;
   };
   const list = () => document.querySelector(".sc-list");
+  let stopped = false;
 
   /** The list of the address, drawn in place of the one there. */
   const draw = async (href: string) => {
@@ -137,9 +159,13 @@ export function pixivListScript(
       answer.text(),
     );
     await wait(pageAfter / 2);
+    if (stopped) return;
     list()?.replaceChildren();
-    const page = new DOMParser().parseFromString(await loaded, "text/html");
+    const html = await loaded;
+    if (stopped) return;
+    const page = new DOMParser().parseFromString(html, "text/html");
     await wait(pageAfter / 2);
+    if (stopped) return;
     const next = page.querySelector(".sc-list ul");
     const pager = page.querySelector(".sc-pager");
     if (next) list()?.replaceChildren(document.importNode(next, true));
@@ -202,6 +228,7 @@ export function pixivListScript(
   document.addEventListener("click", onClick);
   document.defaultView?.addEventListener("popstate", onBack);
   return () => {
+    stopped = true;
     document.removeEventListener("click", onClick);
     document.defaultView?.removeEventListener("popstate", onBack);
   };

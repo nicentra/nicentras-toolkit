@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeBrowser } from "wxt/testing/fake-browser";
 import { promised } from "../../test/browser";
@@ -94,7 +94,11 @@ describe("the preview's settings", () => {
     const headings = screen
       .getAllByRole("heading")
       .map((heading) => heading.textContent);
-    expect(headings.slice(-2)).toEqual(["Preview", "Share button"]);
+    expect(headings.slice(-3)).toEqual([
+      "Preview",
+      "Where you left off",
+      "Share button",
+    ]);
     expect(flag("Open when hovering over a thumbnail")).not.toBeChecked();
     expect(field("Hover delay")).toHaveValue(250);
     expect(flag("Continue to the next or previous page")).not.toBeChecked();
@@ -125,6 +129,54 @@ describe("the preview's settings", () => {
         tagTranslations: false,
       }),
     );
+  });
+});
+
+describe("where the owner left off", () => {
+  const SEEN = {
+    "pixivNhanced.feed.visit": { began: 2_000, last: 3_000, before: null },
+    "pixivNhanced.feed.seen.9101": 2_000,
+    "pixivNhanced.feed.seen.9102": 2_000,
+  };
+
+  it("is shown until it is turned off", async () => {
+    await shown();
+    const flag = screen.getByRole("switch", { name: "Show where I left off" });
+    expect(flag).toBeChecked();
+
+    fireEvent.click(flag);
+
+    await vi.waitFor(async () => expect((await kept()).leftOff).toBe(false));
+  });
+
+  it("is forgotten after a question, with the visits, and nothing else is", async () => {
+    await fakeBrowser.storage.local.set({ ...SEEN, "twitterNhanced.seen.1": "kept" });
+    await shown();
+    expect(await screen.findByText("2 works")).toBeVisible();
+
+    fireEvent.click(screen.getByRole("button", { name: "Forget what I have seen" }));
+    const question = await screen.findByRole("dialog", {
+      name: "Forget the 2 works you have seen?",
+    });
+    expect(await fakeBrowser.storage.local.get(null)).toMatchObject(SEEN);
+    fireEvent.click(within(question).getByRole("button", { name: "Forget them" }));
+
+    expect(await screen.findByText("0 works")).toBeVisible();
+    expect(await fakeBrowser.storage.local.get(null)).toEqual({
+      "twitterNhanced.seen.1": "kept",
+    });
+    expect(
+      screen.getByRole("button", { name: "Forget what I have seen" }),
+    ).toBeDisabled();
+  });
+
+  it("counts on as a tab of pixiv writes more down", async () => {
+    await shown();
+    expect(await screen.findByText("0 works")).toBeVisible();
+
+    await fakeBrowser.storage.local.set(SEEN);
+
+    expect(await screen.findByText("2 works")).toBeVisible();
   });
 });
 

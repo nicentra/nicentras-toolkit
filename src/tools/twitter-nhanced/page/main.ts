@@ -8,6 +8,7 @@ import { createRecorder } from "../seen";
 import * as settings from "../settings";
 import { SETTING_NAMES } from "../settings";
 import { listenToBackground } from "./asked";
+import { listenForSearch } from "./post-at";
 import { installShareButtons, type ShareButtons } from "./share-button";
 
 export async function start({
@@ -23,6 +24,8 @@ export async function start({
   const buttons = installShareButtons({ kept, recorder });
   // Another tool's share of a post on X, in a tab the extension opened (#76).
   listenToBackground({ kept, recorder });
+  // The right-click menu's search of a picture's post on Danbooru (#100).
+  listenForSearch();
   // What is noted and not written yet, before the page is left or put away.
   if (recorder) {
     const flush = () => void recorder.flush();

@@ -89,6 +89,7 @@ it("lists EH nHanced's lists by their names, not by their counts", async () => {
     "Formats",
     "Languages",
     "Transmission",
+    "LANraragi",
     "From the user script",
   ]);
 });
@@ -98,7 +99,11 @@ it("lists Pixiv nHanced last, and opens it at its address", async () => {
 
   await screen.findByRole("combobox", { name: "Link's address" });
   expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Pixiv nHanced");
-  expect(groupsOf("Pixiv nHanced")).toEqual(["Preview", "Share button"]);
+  expect(groupsOf("Pixiv nHanced")).toEqual([
+    "Preview",
+    "Where you left off",
+    "Share button",
+  ]);
   const tools = ["Media Toolkit", "Danbooru nHanced", "EH nHanced", "Twitter nHanced"];
   const links = screen.getAllByRole("link").map((link) => link.textContent);
   expect(
