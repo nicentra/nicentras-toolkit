@@ -67,6 +67,17 @@ describe("what is loaded around the work shown", () => {
     });
   });
 
+  it("is its next image before the next work, and the one before it before the work behind", () => {
+    const { around } = list([work("10", 9)], ["10"]);
+    expect(around(10, { at: 2, range: 1 }).files.slice(0, 5)).toEqual([
+      "10-4",
+      "11-guess",
+      "10-2",
+      "9-guess",
+      "10-5",
+    ]);
+  });
+
   it("is the address pixiv names, and no guess, once the work is known", () => {
     const { around } = list([work("10"), work("11"), work("9")]);
     expect(around(10, { range: 1 })).toEqual({ questions: [], files: ["11-1", "9-1"] });

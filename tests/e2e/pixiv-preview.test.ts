@@ -1,7 +1,8 @@
 // Pixiv nHanced's preview (#95) in a real Firefox, on the stand-in pixiv's
 // followed feed and its picture server, which refuses what does not come from
 // a page of pixiv's: opened by hovering, through a work of several images and
-// on, from page to page without a load, a ugoira played from its zip, and a
+// on, each picture asked for once though it was loaded ahead, from page to
+// page without a load, a ugoira played from its zip, and a
 // work bookmarked by pixiv's own heart and shared, with its artist followed
 // through the work's page in the background script's hidden tab.
 import { By, Key, until, type WebDriver } from "selenium-webdriver";
@@ -60,18 +61,23 @@ async function hover(driver: WebDriver, id: number) {
 const press = (driver: WebDriver, key: string) =>
   driver.actions().sendKeys(key).perform();
 
-/** What the preview shows, once it is there: the picture's file, its frame's width to its height, and the bar. */
-type Seen = { file: string; ratio: number; bar: string };
+/**
+ * What the preview shows, once it is there: the picture's file, its frame's
+ * width to its height and how far right of the window's middle it stands,
+ * and the bar.
+ */
+type Seen = { file: string; ratio: number; off: number; bar: string };
 
 const seen = (driver: WebDriver) =>
   driver.executeScript<Seen | null>(
     `const open = document.querySelector(".pnx-lb.pnx-open");
      const media = [...(open?.querySelectorAll("img.pnx-lb-media.pnx-loaded") ?? [])].at(-1);
      if (!media) return null;
-     const { width, height } = media.parentElement.getBoundingClientRect();
+     const { left, width, height } = media.parentElement.getBoundingClientRect();
      return {
        file: media.src.split("/").at(-1),
        ratio: width / height,
+       off: left + width / 2 - document.documentElement.clientWidth / 2,
        bar: open.querySelector(".pnx-lb-bar").innerText.replace(/\\s+/g, " "),
      };`,
   );
@@ -100,6 +106,7 @@ const regular = (id: number, page = 0) =>
 it("opens on hovering, and goes through a work's images and on with ↓ and the wheel", async () => {
   const { driver } = toolkit;
   await openFeed(driver);
+  files.asked.length = 0;
   const hovered = Date.now();
   await hover(driver, 9101);
   const first = await shows(driver, regular(9101));
@@ -109,10 +116,14 @@ it("opens on hovering, and goes through a work's images and on with ↓ and the 
   // In the image's own proportions, within the window.
   expect(first.ratio).toBeCloseTo(1.6, 1);
 
-  // → is the next work, ↓ its next image; a notch of the wheel is one more.
+  // → is the next work, ↓ its next image, as is the strip's arrow; a notch of
+  // the wheel is one more.
   await press(driver, Key.ARROW_RIGHT);
-  await shows(driver, regular(9102));
-  await press(driver, Key.ARROW_DOWN);
+  const harbour = await shows(driver, regular(9102));
+  // The strip beside a picture does not move it: it stands in the middle as the one before.
+  expect(Math.abs(first.off)).toBeLessThanOrEqual(1);
+  expect(Math.abs(harbour.off)).toBeLessThanOrEqual(1);
+  await driver.findElement(By.css('[aria-label="Next image (↓)"]')).click();
   await shows(driver, regular(9102, 1));
   const strip = await driver.findElement(By.css(".pnx-lb-strip"));
   expect(await strip.findElements(By.css("button"))).toHaveLength(5);
@@ -128,8 +139,12 @@ it("opens on hovering, and goes through a work's images and on with ↓ and the 
   await press(driver, Key.ARROW_DOWN);
   await shows(driver, regular(9103));
 
-  // The picture server took every request for one of a page of pixiv's.
+  // The picture server took every request for one of a page of pixiv's, and
+  // none came twice, though each picture was loaded ahead and then shown.
   expect(files.refused).toEqual([]);
+  const pictures = files.asked.filter((path) => path.includes("master1200"));
+  expect(pictures).toContainEqual(expect.stringContaining(regular(9102, 4)));
+  expect(pictures).toEqual([...new Set(pictures)]);
   await press(driver, Key.ESCAPE);
   expect(await driver.findElements(By.css(".pnx-lb.pnx-open"))).toHaveLength(0);
 });

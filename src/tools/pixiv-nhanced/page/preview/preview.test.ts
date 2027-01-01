@@ -467,6 +467,7 @@ describe("going through works and their images", () => {
       at: 9102,
     });
     expect(screen.queryByRole("button", { name: /^Previous/ })).toBeNull();
+    expect(find(".pnx-lb-step")).not.toBeVisible();
     for (let page = 1; page < 5; page++) fireEvent.click(button("Next image (↓)"));
     fireEvent.click(button("Next page (↓)"));
     await vi.waitFor(() => expect(shown()).toBe(regular(9201)));
@@ -586,6 +587,16 @@ describe("what pixiv is asked", () => {
     expect(asked(pixiv)).toHaveLength(14);
   });
 
+  it("is the works the way the owner goes, once they turn back too", async () => {
+    const pixiv = long(14);
+    await preview({ pixiv, at: 9308 });
+    await rest();
+    expect(await costs(pixiv, "ArrowLeft")).toEqual([4]);
+    expect(asked(pixiv).slice(-4)).toEqual(
+      [9305, 9304, 9303, 9302].map((id) => `/ajax/illust/${id}`),
+    );
+  });
+
   it("is the images of a work, and the frames of a ugoira, once as well, as it is the next", async () => {
     const images = [
       [800, 600],
@@ -649,6 +660,20 @@ describe("what pixiv is asked", () => {
     waiting[0]?.();
     await vi.waitFor(() => expect(shown()).toBe(regular(9302)));
     expect(asked(pixiv).filter((path) => path.endsWith("/9302"))).toHaveLength(1);
+  });
+
+  it("is nothing further on while works that are there already are gone past at speed", async () => {
+    const pixiv = long(14);
+    await preview({ pixiv, at: 9301 });
+    // Longer than a key held down takes from one to the next.
+    await rest(150);
+    press("ArrowRight", "ArrowRight", "ArrowRight", "ArrowRight");
+    expect(shown()).toBe(regular(9305));
+    // The first one gone to was gone to at leisure: one question more.
+    await Promise.resolve();
+    expect(asked(pixiv)).toHaveLength(7);
+    await rest();
+    expect(asked(pixiv)).toHaveLength(10);
   });
 
   it("is nothing of a work gone past at speed", async () => {
