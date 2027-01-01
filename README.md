@@ -208,6 +208,51 @@ It is built and tested against a stand-in of pixiv, made after pixiv's page as i
 
 Danbooru nHanced's share button has Pixiv nHanced share a work on pixiv too, by its settings, in the extension's hidden tab, and its badge asks Pixiv nHanced whether a work is bookmarked: see "Danbooru nHanced".
 
+## Shoko nHanced
+
+A tool of the extension's own, for my [Shoko](https://shokoanime.com), the server that looks after my anime: on a page about a series, the toolbar's icon says whether Shoko has it, and the popup which episodes. It works on [AniDB](https://anidb.net), [AniList](https://anilist.co), [MyAnimeList](https://myanimelist.net), hanime.tv and hstream.moe, and draws nothing in their pages.
+
+**Setting it up**, on the tool's page of the extension's options page:
+
+1. In Shoko, under Settings, API Keys, make a key.
+2. Give Shoko's address (`http://localhost:8111`, or wherever it is, with `https://` too) and that key, and click "Test connection". Firefox asks for leave to reach an address that is not on this machine. The page then says Shoko's version and how many series it has.
+
+**What the icon says** of the tab that is open, in words where the pointer rests on it:
+
+| Badge      | What it means                                                                                                                                           |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ✓, green   | Shoko has the series with all that came out; on an episode's page, that episode                                                                         |
+| 2/3, amber | Shoko has two of its three episodes, or not the one the page is of. Where the numbers are longer, as 12 of 24, it says 12, as Firefox cuts the rest off |
+| ?, amber   | It may be a series that Shoko has: the popup asks                                                                                                       |
+| none       | Shoko does not have it, or the page is about no series                                                                                                  |
+
+An episode that has not come out yet is not missing.
+
+**What the popup says**, over Media Toolkit's block, on such a page alone:
+
+- The series' name, which opens it in Shoko, whether the page's episode is there, and which are: "You have episodes 1 and 2 of 3."
+- "Maybe this one?", where a title is close to one that Shoko has but not the same: up to three series, each with "Yes, this one", and "None of these". The answer counts for every episode of the series on that site, and can be taken back there. hanime.tv and hstream.moe name a series by its title alone; the other three by a number, where there is nothing to ask.
+- "Not in your Shoko.", but nothing at all where AniList or MyAnimeList say that it is a regular anime, as the tool is for the other kind alone. AniDB's pages can't tell, so it is said there.
+- "Look again" asks Shoko at once. By itself the extension asks it as a page about a series is opened, where the last answer is more than 15 minutes old. Where Shoko does not answer, the popup says so, goes by what was known before, and asks again after five minutes.
+
+The options page also says how many series are known and as of when, and forgets all of your answers on a click. Another address, or none, forgets the library.
+
+Shoko is only ever asked what it has: nothing is changed in it. The key goes to Shoko alone, and no site hears anything of it or of what it has. For a page of AniList, AniList's public API is asked once for the series' number on MyAnimeList, without your account. In a private window the icon goes by what is known already, and nothing is asked or kept.
+
+Firefox asks for leave to run on the five sites, and to reach AniList's API, at the update that brings this tool. Where one is taken back (in `about:addons`), the tool's page says which, and asks for it again from a button.
+
+It is built and tested against stand-ins of Shoko and of the five sites. With your own Shoko, signed in to the sites as you are, these are still to be tried:
+
+1. The address and the key, "Test connection", and then the icon on a page of each site, for a series you have with all its episodes, one you lack episodes of, and one you do not have.
+2. AniDB, whose pages were never seen here: a series' page and an episode's page, opened by a click within the site.
+3. AniList: from one series to another by its own links, and Back. The icon follows each time.
+4. hanime.tv and hstream.moe: episodes of one series after the other, by the sites' own links; a second season; a series whose page says another subtitle than Shoko does.
+5. "Yes, this one" on one episode, then the next episode of it: the icon knows. "Take it back": it asks again. "None of these": nothing is asked for that series any more.
+6. A new episode put into Shoko, then "Look again" on its page.
+7. Shoko stopped, then "Look again": the popup says so, with what was known before.
+8. A regular anime on AniList and on MyAnimeList: the popup is Media Toolkit's alone.
+9. Firefox left alone for a few minutes, then a tab that was open all along: its icon still says what it said.
+
 ## Set-up
 
 A machine needs [pnpm](https://pnpm.io) and Firefox. The install downloads the Node that `package.json` names.
@@ -245,7 +290,7 @@ Every command is a script in `package.json`, run as `pnpm run <script>`.
 
 ## Pictures of the pages
 
-`pnpm run shots` builds the extension and takes pictures of its pages in the states worth looking at before a change to how they look is merged: Media Toolkit's popup and page of the options page (not connected, connected, a sending under way and what came of one, the kept answers, a check under way, a sending that did not finish), Danbooru nHanced's page as it is, with some of its groups folded and searched (rows found, saved searches found in a folded group, nothing found), EH nHanced's page as it is, with its lists searched, and with LANraragi connected and not answering, its marks in every view of the site's list, Twitter nHanced's page, the options page's sidebar open over a narrow window and folded in a wide one, and the tools' parts on the sites' pages, Danbooru's menu of saved searches with what is new in them, its preview with a source shared, and with a source on Twitter seen there and not, and a share on Twitter and on pixiv that went through and one that fell short, among them, and Twitter nHanced's page with the posts it remembers and its question before it forgets them. It brings each state about in a Firefox of its own against the browser tests' stand-ins, and writes the pictures into `.output/shots`, one file for each state and width. `pnpm run shots -- preview` takes only the states a word names (a tool, a state, a page, or a pattern of their ids such as `'*.preview*'`); `pnpm run shots -- --list` lists them. It asserts nothing, and is no part of `pnpm run test:all`.
+`pnpm run shots` builds the extension and takes pictures of its pages in the states worth looking at before a change to how they look is merged: Media Toolkit's popup and page of the options page (not connected, connected, a sending under way and what came of one, the kept answers, a check under way, a sending that did not finish), Danbooru nHanced's page as it is, with some of its groups folded and searched (rows found, saved searches found in a folded group, nothing found), EH nHanced's page as it is, with its lists searched, and with LANraragi connected and not answering, its marks in every view of the site's list, Twitter nHanced's page, Shoko nHanced's block of the popup over a page of each kind and its page with Shoko connected and not answering, the options page's sidebar open over a narrow window and folded in a wide one, and the tools' parts on the sites' pages, Danbooru's menu of saved searches with what is new in them, its preview with a source shared, and with a source on Twitter seen there and not, and a share on Twitter and on pixiv that went through and one that fell short, among them, and Twitter nHanced's page with the posts it remembers and its question before it forgets them. It brings each state about in a Firefox of its own against the browser tests' stand-ins, and writes the pictures into `.output/shots`, one file for each state and width. `pnpm run shots -- preview` takes only the states a word names (a tool, a state, a page, or a pattern of their ids such as `'*.preview*'`); `pnpm run shots -- --list` lists them. It asserts nothing, and is no part of `pnpm run test:all`.
 
 ## web-ext's lint
 
