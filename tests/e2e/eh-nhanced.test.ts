@@ -1,6 +1,6 @@
 import { By, Key, until, type WebDriver } from "selenium-webdriver";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { GALLERY, UPDATED } from "../../src/test/e-hentai.ts";
+import { GALLERY, SINGLE } from "../../src/test/e-hentai.ts";
 import {
   EHENTAI,
   type EHentaiStandIn,
@@ -134,7 +134,7 @@ it.each([EHENTAI, EXHENTAI])(
     await openSearch(driver, host);
     await driver
       .findElement(
-        By.css(`.nexh-send[aria-label="Send ${UPDATED.title} to Transmission"]`),
+        By.css(`.nexh-send[aria-label="Send ${SINGLE.title} to Transmission"]`),
       )
       .click();
     const inRow = await driver.wait(

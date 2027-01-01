@@ -14,6 +14,7 @@ import {
   LIST_VIEWS,
   type ListView,
   LONG,
+  SINGLE,
   OUTDATED,
   type StandInGallery,
   UPDATED,
@@ -148,7 +149,7 @@ async function listSaying(scene: Scene, view: ListView, host = EHENTAI): Promise
   const gone = await scene.transmission();
   await gone.close();
   await scene.keep(transmissionAt(quick.rpc));
-  await clickSend(scene, UPDATED.title);
+  await clickSend(scene, SINGLE.title);
   await says(scene, ".nexh-row-status", /^Added as /);
   await scene.keep(transmissionAt(slow.rpc));
   await clickSend(scene, GALLERY.title);
