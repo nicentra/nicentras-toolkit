@@ -241,17 +241,13 @@ Shoko is only ever asked what it has: nothing is changed in it. The key goes to 
 
 Firefox asks for leave to run on the five sites, and to reach AniList's API, at the update that brings this tool. Where one is taken back (in `about:addons`), the tool's page says which, and asks for it again from a button.
 
-It is built and tested against stand-ins of Shoko and of the five sites. With your own Shoko, signed in to the sites as you are, these are still to be tried:
+It is built and tested against stand-ins of Shoko and of the five sites. It was also tried in Firefox with a real Shoko and a real collection, signed out of the sites: the address and the key, and series that are there, there in part and not there on AniList, MyAnimeList, hanime.tv and hstream.moe, from one series or episode to the next by the sites' own links, and Back. These are still to be tried:
 
-1. The address and the key, "Test connection", and then the icon on a page of each site, for a series you have with all its episodes, one you lack episodes of, and one you do not have.
-2. AniDB, whose pages were never seen here: a series' page and an episode's page, opened by a click within the site.
-3. AniList: from one series to another by its own links, and Back. The icon follows each time.
-4. hanime.tv and hstream.moe: episodes of one series after the other, by the sites' own links; a second season; a series whose page says another subtitle than Shoko does.
-5. "Yes, this one" on one episode, then the next episode of it: the icon knows. "Take it back": it asks again. "None of these": nothing is asked for that series any more.
-6. A new episode put into Shoko, then "Look again" on its page.
-7. Shoko stopped, then "Look again": the popup says so, with what was known before.
-8. A regular anime on AniList and on MyAnimeList: the popup is Media Toolkit's alone.
-9. Firefox left alone for a few minutes, then a tab that was open all along: its icon still says what it said.
+1. AniDB, whose pages were never seen here, as it turns automated browsers away: a series' page and an episode's page, opened by a click within the site.
+2. The other sites signed in, as you are.
+3. A new episode put into Shoko, then "Look again" on its page.
+4. Shoko stopped, then "Look again": the popup says so, with what was known before.
+5. Firefox left alone for a few minutes, then a tab that was open all along: its icon still says what it said.
 
 ## Set-up
 
