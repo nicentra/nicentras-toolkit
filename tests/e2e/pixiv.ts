@@ -55,7 +55,7 @@ async function bodyOf(request: IncomingMessage): Promise<string> {
 export function standInPixivServer({
   waits = false,
   ...options
-}: Omit<Parameters<typeof standInPixiv>[0], "script"> & {
+}: Omit<NonNullable<Parameters<typeof standInPixiv>[0]>, "script"> & {
   /** Whether its page waits for a timer and a frame, as `pixivScript` says. */
   waits?: boolean;
 } = {}): PixivServer {
