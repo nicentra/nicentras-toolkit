@@ -46,6 +46,12 @@ export type Undone =
   | { signedOut: true }
   | { signedOut: false; like: Outcome; repost: Outcome };
 
+/** A step that is begun, which the page says as it is. */
+export type Step = "like" | "repost" | "follow";
+
+/** What the steps work by: how long X may take, and who hears of each step as it begins. */
+type Going = { times: Times; begins: (step: Step) => void };
+
 /** How long X may take to say that a step is done, and how often it is looked at, in ms. */
 export type Times = { step: number; look: number };
 
@@ -82,10 +88,15 @@ async function closeMenu(trigger: HTMLElement, menu: HTMLElement, times: Times) 
 }
 
 /** Like the post, or take the like back: X's like button, pressed or not. */
-async function like(article: Element, want: boolean, times: Times): Promise<Outcome> {
+async function like(
+  article: Element,
+  want: boolean,
+  { times, begins }: Going,
+): Promise<Outcome> {
   const button = buttonOf(article, "like");
   if (!button) return "missing";
   if (isPressed(button) === want) return "already";
+  begins("like");
   button.click();
   const done = await until(
     () => isPressed(buttonOf(article, "like")) === want,
@@ -96,10 +107,15 @@ async function like(article: Element, want: boolean, times: Times): Promise<Outc
 }
 
 /** Repost the post, or take the repost back: X's repost button opens its menu, whose item does it. */
-async function repost(article: Element, want: boolean, times: Times): Promise<Outcome> {
+async function repost(
+  article: Element,
+  want: boolean,
+  { times, begins }: Going,
+): Promise<Outcome> {
   const button = buttonOf(article, "retweet");
   if (!button) return "missing";
   if (isPressed(button) === want) return "already";
+  begins("repost");
   button.click();
   const menu = await until(() => menuOf(button), times.step, times.look);
   if (!menu) return "slow";
@@ -125,10 +141,11 @@ async function repost(article: Element, want: boolean, times: Times): Promise<Ou
  */
 async function follow(
   article: Element,
-  times: Times,
+  { times, begins }: Going,
 ): Promise<{ outcome: Outcome; name: string | null }> {
   const more = moreButtonOf(article);
   if (!more) return { outcome: "missing", name: null };
+  begins("follow");
   more.click();
   const menu = await until(() => menuOf(more), times.step, times.look);
   if (!menu) return { outcome: "slow", name: null };
@@ -157,19 +174,23 @@ async function follow(
 
 /**
  * Share the post `article` is: like it, repost it, and follow the poster
- * where `follows` says so, each where it is not so already. Signed out,
- * nothing is clicked.
+ * where `follows` says so, each where it is not so already. `begins` hears
+ * of each step as it begins. Signed out, nothing is clicked.
  */
 export async function share(
   article: Element,
-  { follows }: { follows: boolean },
+  {
+    follows,
+    begins = () => undefined,
+  }: { follows: boolean; begins?: (step: Step) => void },
   times: Times = TIMES,
 ): Promise<Shared> {
   if (isSignedOut(article.ownerDocument)) return { signedOut: true };
-  const liked = await like(article, true, times);
-  const reposted = await repost(article, true, times);
+  const going = { times, begins };
+  const liked = await like(article, true, going);
+  const reposted = await repost(article, true, going);
   const followed = follows
-    ? await follow(article, times)
+    ? await follow(article, going)
     : { outcome: "off" as const, name: null };
   return {
     signedOut: false,
@@ -182,10 +203,16 @@ export async function share(
 
 /**
  * Take a share of the post back: the like and the repost, where they are
- * there. The follow stays. Signed out, nothing is clicked.
+ * there. The follow stays. `begins` hears of each step as it begins. Signed
+ * out, nothing is clicked.
  */
-export async function undo(article: Element, times: Times = TIMES): Promise<Undone> {
+export async function undo(
+  article: Element,
+  times: Times = TIMES,
+  begins: (step: Step) => void = () => undefined,
+): Promise<Undone> {
   if (isSignedOut(article.ownerDocument)) return { signedOut: true };
-  const liked = await like(article, false, times);
-  return { signedOut: false, like: liked, repost: await repost(article, false, times) };
+  const going = { times, begins };
+  const liked = await like(article, false, going);
+  return { signedOut: false, like: liked, repost: await repost(article, false, going) };
 }

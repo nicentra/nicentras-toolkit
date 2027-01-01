@@ -10,6 +10,7 @@
 import type { IncomingMessage, RequestListener, ServerResponse } from "node:http";
 import {
   X_POSTS,
+  type XAction,
   type XDone,
   type XPost,
   xListPage,
@@ -35,6 +36,10 @@ export type XStandIn = {
   following: Set<string>;
   /** Whether X is signed out: its pages are the new client's. */
   signedOut: boolean;
+  /** The colour the account chose for its X, where it is not X's blue. */
+  accent?: string;
+  /** What X's page never answers, as one whose request hangs. */
+  never: XAction[];
 };
 
 function send(response: ServerResponse, status: number, type: string, body: string) {
@@ -49,13 +54,14 @@ async function bodyOf(request: IncomingMessage): Promise<string> {
 }
 
 /**
- * The stand-in's script in the page, with what the owner follows: it tells
+ * The stand-in's script in the page, with what the owner follows and what X
+ * never answers: it tells
  * the server what it did, one report after the other, so that the server
  * hears them in the order they were done (two requests at once may arrive
  * either way round).
  */
-function scriptOf(following: Set<string>): string {
-  const behaviour = JSON.stringify({ following: [...following] });
+function scriptOf({ following, never }: XStandIn): string {
+  const behaviour = JSON.stringify({ following: [...following], never });
   return `<script>
 (() => {
   let reported = Promise.resolve();
@@ -95,6 +101,7 @@ export function standInX({ following = [] }: { following?: string[] } = {}): XSt
     posts: new Map(Object.values(X_POSTS).map((post) => [post.id, { ...post }])),
     following: new Set(following),
     signedOut: false,
+    never: [],
   };
   standIn.answer = (request, response) => {
     const asked = new URL(request.url ?? "/", `https://${X}`);
@@ -108,13 +115,14 @@ export function standInX({ following = [] }: { following?: string[] } = {}): XSt
       );
       return;
     }
-    const script = scriptOf(standIn.following);
+    const script = scriptOf(standIn);
     let html: string | null = null;
     const status = /^\/(?:\w{1,15}|i)\/status\/(\d+)$/.exec(asked.pathname);
     const post = status?.[1] ? standIn.posts.get(status[1]) : undefined;
-    if (post) html = xPostPage(post, { signedOut: standIn.signedOut, script });
-    else if (asked.pathname === "/home" && !standIn.signedOut)
-      html = xListPage([...standIn.posts.values()], { script });
+    const { signedOut, accent } = standIn;
+    if (post) html = xPostPage(post, { signedOut, accent, script });
+    else if (asked.pathname === "/home" && !signedOut)
+      html = xListPage([...standIn.posts.values()], { accent, script });
     if (!html) {
       send(response, 404, "text/plain", "Not Found");
       return;

@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { showPage } from "../../../test/show-page";
 import { X_POSTS, xListPage, xPostPage } from "../../../test/x";
-import { buttonOf, isPressed, isSignedOut, lookOf, ownStatus, postsIn } from "./x";
+import {
+  accentOf,
+  buttonOf,
+  isPressed,
+  isSignedOut,
+  lookOf,
+  ownStatus,
+  postsIn,
+} from "./x";
 
 const article = () => {
   const [first] = postsIn(document);
@@ -59,15 +67,53 @@ describe("a post's state", () => {
 });
 
 describe("the look of the bar", () => {
-  it("is the reply's: its wrapper, its button, what holds its icon and its grey", () => {
+  it("is the reply's: its button, what holds its icon and its grey", () => {
     showPage(xPostPage(X_POSTS.shared));
 
     expect(lookOf(article())).toMatchObject({
-      wrapper: "css-g5y9jx r-18u37iz r-1h0z5md r-13awgt0",
       button: "css-175oi2r r-1777fci r-bt1l66",
       face: "css-146c3p1 r-1awozwy r-6koalj",
       colour: "rgb(113, 118, 123)",
     });
+  });
+});
+
+describe("the accent", () => {
+  const PURPLE = "rgb(120, 86, 255)";
+  const YELLOW = "rgb(255, 212, 0)";
+
+  it("is the one of the line under the timeline's tab", () => {
+    showPage(xListPage([X_POSTS.shared], { accent: PURPLE }));
+    document.querySelector("aside")?.remove();
+
+    expect(accentOf(document)).toBe(PURPLE);
+  });
+
+  it("is the one of a link's words where there is no tab", () => {
+    showPage(xPostPage(X_POSTS.shared, { accent: YELLOW }));
+
+    expect(accentOf(document)).toBe(YELLOW);
+  });
+
+  it("is the one chosen since, where the page is drawn in another", () => {
+    showPage(xListPage([X_POSTS.fresh], { accent: PURPLE }));
+    expect(accentOf(document)).toBe(PURPLE);
+
+    for (const element of document.querySelectorAll<HTMLElement>("[style]")) {
+      element.style.cssText = element.style.cssText.replaceAll(PURPLE, YELLOW);
+    }
+
+    expect(accentOf(document)).toBe(YELLOW);
+  });
+
+  it("is none of a post's colours, as the pink of a like, nor any other", () => {
+    showPage(xListPage([X_POSTS.shared], { accent: "rgb(1, 2, 3)" }));
+    const link = document.createElement("a");
+    link.href = "/made_up_artist";
+    link.style.color = "rgb(249, 24, 128)";
+    document.querySelector("article")?.append(link);
+
+    expect(accentOf(document)).toBeNull();
   });
 });
 

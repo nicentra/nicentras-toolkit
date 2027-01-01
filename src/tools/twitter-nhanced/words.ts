@@ -5,7 +5,7 @@
 // begin with it. They call the site Twitter and a repost a retweet, as the
 // owner does; Twitter's own controls are named in `page/x.ts` as Twitter
 // names them.
-import type { Outcome, Shared, Undone } from "./page/steps";
+import type { Outcome, Shared, Step, Undone } from "./page/steps";
 
 /** Why a step was not done. */
 const WHY: Record<Exclude<Outcome, "done" | "already" | "off">, string> = {
@@ -23,6 +23,27 @@ function joined(clauses: readonly string[]): string {
 }
 
 const who = (name: string | null) => (name ? `@${name}` : "the poster");
+
+/** A step of a share that is under way: "Liking…", "Following @name…". */
+export function stepWords(step: Step, name: string | null): string {
+  if (step === "follow") return `Following ${who(name)}…`;
+  return step === "like" ? "Liking…" : "Retweeting…";
+}
+
+/** A step of taking a share back that is under way: "Taking back the like…". */
+export const undoStepWords = (step: Step): string =>
+  `Taking back the ${step === "like" ? "like" : "retweet"}…`;
+
+/**
+ * Whether something that was asked for was not done, which the words of a
+ * share, or of its undo, say: Twitter signed out, or a step that did not
+ * happen. What was so already is no failure.
+ */
+export function fellShort(end: Shared | Undone): boolean {
+  if (end.signedOut) return true;
+  const steps = [end.like, end.repost, "follow" in end ? end.follow : "off"];
+  return steps.some((outcome) => outcome === "missing" || outcome === "slow");
+}
 
 /**
  * What came of a share: "Copied the link, liked, retweeted and followed

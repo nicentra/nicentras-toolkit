@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Shared } from "./page/steps";
-import { sharedWords, undoneWords } from "./words";
+import { fellShort, sharedWords, stepWords, undoneWords, undoStepWords } from "./words";
 
 const shared = (values: Partial<Extract<Shared, { signedOut: false }>>): Shared => ({
   signedOut: false,
@@ -73,5 +73,37 @@ describe("what taking a share back says", () => {
     expect(undoneWords({ signedOut: false, like: "done", repost: "slow" })).toBe(
       "Took back the like. The retweet was not taken back: Twitter did not answer in time.",
     );
+  });
+});
+
+describe("a share that fell short", () => {
+  it("is one with a step not done, or with Twitter signed out", () => {
+    expect(fellShort(shared({ repost: "slow" }))).toBe(true);
+    expect(fellShort(shared({ follow: "missing" }))).toBe(true);
+    expect(fellShort({ signedOut: true })).toBe(true);
+    expect(fellShort({ signedOut: false, like: "done", repost: "slow" })).toBe(true);
+  });
+
+  it("is none where all was done, was so already, or was not asked for", () => {
+    expect(fellShort(shared({}))).toBe(false);
+    expect(
+      fellShort(shared({ like: "already", repost: "already", follow: "already" })),
+    ).toBe(false);
+    expect(fellShort(shared({ follow: "off" }))).toBe(false);
+    expect(fellShort({ signedOut: false, like: "already", repost: "done" })).toBe(
+      false,
+    );
+  });
+});
+
+describe("a step under way", () => {
+  it("is said as it is, with the poster who is followed", () => {
+    expect(
+      (["like", "repost", "follow"] as const).map((step) => stepWords(step, "someone")),
+    ).toEqual(["Liking…", "Retweeting…", "Following @someone…"]);
+    expect((["like", "repost"] as const).map(undoStepWords)).toEqual([
+      "Taking back the like…",
+      "Taking back the retweet…",
+    ]);
   });
 });

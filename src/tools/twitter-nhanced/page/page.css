@@ -1,15 +1,36 @@
 /*
  * Twitter nHanced in X's pages. The share button takes the classes of X's
  * own buttons of the bar (`lookOf` of `x.ts`), and this gives it what X does
- * with its own by script: the grey of its icon, the blue and the round light
- * under the pointer, as the reply's and the bookmark's have them, and the
- * blue where the post is shared. The toast is the tool's own, in X's look.
- * Every rule is under the class the content script sets on `<html>`, so that
+ * with its own by script: the grey of its icon, the accent and the round
+ * light under the pointer, as the reply's and the bookmark's have them, and
+ * the accent where the post is shared. The accent is the one the account
+ * chose, where the page shows it (`accent.ts`), else X's blue. The toast is
+ * the tool's own, in X's look. Every rule is under the class the content script sets on `<html>`, so that
  * it outranks X's without `!important`.
  */
 html.tnx-ui {
+  /*
+   * The rest of the like's column, after X's own button: it asks for no room,
+   * so that X's columns stay as wide as X has them, and has the share button
+   * at its end, before what comes next in the bar.
+   */
+  .tnx-share {
+    container-type: inline-size;
+    display: flex;
+    flex: 1 1 0;
+    justify-content: flex-end;
+    min-width: 0;
+  }
   .tnx-share-button {
+    flex: none;
+    margin-right: 8px;
     cursor: pointer;
+  }
+  /* No room for it beside the like and its count: X's buttons win. */
+  @container (width < 34px) {
+    .tnx-share-button {
+      display: none;
+    }
   }
   .tnx-share-face {
     color: var(--tnx-grey, rgb(113, 118, 123));
@@ -35,11 +56,18 @@ html.tnx-ui {
   .tnx-share-button:hover .tnx-share-face,
   .tnx-share-button:focus-visible .tnx-share-face,
   .tnx-share-button.tnx-pressed .tnx-share-face {
-    color: rgb(29, 155, 240);
+    color: var(--tnx-accent, rgb(29, 155, 240));
   }
   .tnx-share-button:hover .tnx-share-ring,
   .tnx-share-button:focus-visible .tnx-share-ring {
-    background-color: rgb(29 155 240 / 0.1);
+    background-color: color-mix(
+      in srgb,
+      var(--tnx-accent, rgb(29, 155, 240)) 10%,
+      transparent
+    );
+  }
+  .tnx-share-button:focus-visible .tnx-share-ring {
+    box-shadow: 0 0 0 2px var(--tnx-accent, rgb(29, 155, 240));
   }
   .tnx-share-button[aria-busy="true"] {
     cursor: progress;
@@ -55,10 +83,11 @@ html.tnx-ui {
     box-sizing: border-box;
     padding: 12px 16px;
     border-radius: 4px;
-    background: rgb(29, 155, 240);
-    color: #fff;
+    background: var(--tnx-accent, rgb(29, 155, 240));
+    color: var(--tnx-on-accent, #fff);
     font:
-      15px/20px -apple-system,
+      15px/20px TwitterChirp,
+      -apple-system,
       BlinkMacSystemFont,
       "Segoe UI",
       Roboto,
@@ -78,6 +107,12 @@ html.tnx-ui {
   .tnx-toast.tnx-show {
     opacity: 1;
     transform: translate(-50%, 0);
+  }
+  /* Something was not done: X's dark ground and its red. */
+  .tnx-toast.tnx-failed {
+    border-left: 4px solid rgb(244, 33, 46);
+    background: rgb(32, 35, 39);
+    color: #fff;
   }
 
   @media (prefers-reduced-motion: reduce) {

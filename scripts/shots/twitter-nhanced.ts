@@ -1,9 +1,11 @@
 // Twitter nHanced's states: its page of the options page, with the posts
 // it remembers (#81) and with the question before it forgets them, and on the
 // stand-in X a post with its share button as it is, the same post once the
-// button was clicked (pressed, with the toast saying what came of it), and
-// a list of posts, one shared already.
-import { By } from "selenium-webdriver";
+// button was clicked (pressed, with the toast saying what came of it), a
+// share that X answered in part, a list of posts, one shared already, and
+// such a list on an X of another colour, after a share, with the focus on the
+// button.
+import { By, Key } from "selenium-webdriver";
 import { X_POSTS } from "../../src/test/x.ts";
 import { X } from "../../tests/e2e/x.ts";
 import type { Scene, State } from "./scene.ts";
@@ -37,6 +39,29 @@ async function optionsPage(scene: Scene): Promise<void> {
     By.xpath("//*[normalize-space()='3 posts']"),
     "The posts it remembers",
   );
+}
+
+/** Three posts in a list, each with its share button. */
+async function timeline(scene: Scene): Promise<void> {
+  await scene.driver.get(`https://${X}/home`);
+  await scene.waitUntil(
+    async () => (await scene.driver.findElements(BUTTON)).length === 3,
+    "A share button on each post",
+  );
+}
+
+/** Wait until the toast says how a share ended, and move the pointer off the button, which it would show turned. */
+async function shared(scene: Scene, look = ""): Promise<void> {
+  await scene.waitUntil(async () => {
+    const [toast] = await scene.driver.findElements(
+      By.css(`.tnx-toast.tnx-show${look}`),
+    );
+    return !!toast && /^Copied the link[^…]*$/.test(await toast.getText());
+  }, "The share");
+  await scene.driver
+    .actions()
+    .move({ origin: scene.driver.findElement(By.css("main")), x: 0, y: 0 })
+    .perform();
 }
 
 /** The post's own page, with the share button drawn. */
@@ -77,28 +102,44 @@ export const TWITTER_NHANCED_STATES: State[] = [
     reach: async (scene) => {
       await post(scene);
       await scene.driver.findElement(BUTTON).click();
-      // The toast is there once the share is through: it is drawn when it says something.
-      await scene.waitUntil(async () => {
-        const [toast] = await scene.driver.findElements(By.css(".tnx-toast.tnx-show"));
-        return !!toast && (await toast.getText()).startsWith("Copied the link");
-      }, "The share");
-      // The pointer is moved off the button, which it would show turned.
-      await scene.driver
-        .actions()
-        .move({ origin: scene.driver.findElement(By.css("main")), x: 0, y: 0 })
-        .perform();
+      await shared(scene);
+    },
+  },
+  {
+    tool,
+    name: "post-failed",
+    page: "site",
+    reach: async (scene) => {
+      scene.x.never = ["repost"];
+      await post(scene);
+      await scene.driver.findElement(BUTTON).click();
+      await shared(scene, ".tnx-failed");
     },
   },
   {
     tool,
     name: "timeline",
     page: "site",
+    reach: timeline,
+  },
+  {
+    tool,
+    name: "timeline-accent",
+    page: "site",
     reach: async (scene) => {
-      await scene.driver.get(`https://${X}/home`);
-      await scene.waitUntil(
-        async () => (await scene.driver.findElements(BUTTON)).length === 3,
-        "A share button on each post",
-      );
+      // X's yellow, on which white words could not be read.
+      scene.x.accent = "rgb(255, 212, 0)";
+      await timeline(scene);
+      await scene.driver.findElement(BUTTON).click();
+      await shared(scene);
+      // The ring is there for a focus that came by a key.
+      await scene.driver.actions().sendKeys(Key.TAB).perform();
+      await scene.driver
+        .actions()
+        .keyDown(Key.SHIFT)
+        .sendKeys(Key.TAB)
+        .keyUp(Key.SHIFT)
+        .perform();
     },
   },
 ];
