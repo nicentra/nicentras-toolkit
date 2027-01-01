@@ -60,7 +60,7 @@ describe("how a search is asked for", () => {
     ["id:<=100 a", ""],
     ["id:50..200 a", "a id:101..200"],
     ["id:50...200 a", "a id:101..199"],
-    ["id:90,101,120 order:custom", "id:101,120"],
+    ["id:90,100,101,120 order:custom", "id:101,120"],
     ["id:90,91", ""],
   ])("narrows the id: of %j, as Danbooru takes one", (query, asked) => {
     expect(since(query)).toBe(asked);
