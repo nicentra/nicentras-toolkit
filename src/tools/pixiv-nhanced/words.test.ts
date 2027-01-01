@@ -1,12 +1,38 @@
 import { describe, expect, it } from "vitest";
 import type { Shared } from "./page/steps";
-import { heartWords, sharedWords, undoneWords } from "./words";
+import { fellShort, heartWords, sharedWords, undoneWords } from "./words";
 
 const shared = (values: Partial<Extract<Shared, { bookmark: unknown }>>): Shared => ({
   bookmark: "done",
   follow: "done",
   artist: "Made-up Painter",
   ...values,
+});
+
+describe("whether a share, or its undo, fell short", () => {
+  it.each([
+    ["everything was done", shared({}), false],
+    [
+      "everything was so already",
+      shared({ bookmark: "already", follow: "already" }),
+      false,
+    ],
+    ["the follow was not asked for", shared({ follow: "off" }), false],
+    ["the bookmark was not done", shared({ bookmark: "refused" }), true],
+    ["the follow was not done", shared({ follow: "missing" }), true],
+    [
+      "the preview could not have the artist followed",
+      { bookmark: "done", follow: "store", artist: null } as const,
+      true,
+    ],
+    ["pixiv is signed out", { signedOut: true } as const, true],
+    ["pixiv did not give the work", { gone: true } as const, true],
+    ["the bookmark was taken back", { bookmark: "done" } as const, false],
+    ["it was not bookmarked", { bookmark: "already" } as const, false],
+    ["the bookmark was not taken back", { bookmark: "slow" } as const, true],
+  ])("where %s", (_, end, fell) => {
+    expect(fellShort(end)).toBe(fell);
+  });
 });
 
 describe("what a share says", () => {

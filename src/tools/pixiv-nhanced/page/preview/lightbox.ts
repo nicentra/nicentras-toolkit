@@ -93,6 +93,7 @@ export function createLightbox({
   share,
   onClosed,
   copy = (text) => navigator.clipboard.writeText(text),
+  openSettings,
   navigate = (url) => location.assign(url),
   turnTimes,
   glance = GLANCE,
@@ -107,6 +108,8 @@ export function createLightbox({
   /** Told when the preview closed, with the pointer where it is. */
   onClosed: () => void;
   copy?: (text: string) => Promise<void>;
+  /** Have the background script open the preview's settings. */
+  openSettings: () => Promise<void>;
   /** Go to another page of the site. */
   navigate?: (url: string) => void;
   turnTimes?: TurnTimes;
@@ -206,9 +209,16 @@ export function createLightbox({
           await copy(workLink(kept.linkHost, shown.id));
           return true;
         } catch {
-          stepToast().end("The link could not be copied.");
+          stepToast().end("The link could not be copied.", { failed: true });
           return false;
         }
+      },
+      onSettings: () => {
+        openSettings().catch(() =>
+          stepToast().end("The extension's options could not be opened.", {
+            failed: true,
+          }),
+        );
       },
     });
     stage.element.append(
@@ -594,7 +604,7 @@ export function createLightbox({
     const want = !now.bookmarked;
     const end = await store.setBookmark(id, want, pressHeart(link, id));
     const words = heartWords(end, want);
-    if (words) stepToast().end(words);
+    if (words) stepToast().end(words, { failed: true });
   }
 
   function onWheel(event: WheelEvent) {

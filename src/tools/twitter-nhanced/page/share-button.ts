@@ -1,15 +1,21 @@
-// The share button in each post's bar on X, right after the like: drawn as
-// X draws the bar's buttons (`lookOf`), with lucide's icon at the size of
-// X's. X draws posts as one scrolls, so a `MutationObserver` gives the button
-// to each bar as it comes, once. Its state is X's: pressed where the post is
-// both liked and reposted, read again whenever X turns either button, so
-// that a like given by hand shows.
+// The share button in each post's bar on X, right before the group at the
+// bar's right end (Grok, the bookmark and "Share post" in a list, "Share post"
+// alone on a post's own page): drawn as X draws the bar's buttons (`lookOf`),
+// with lucide's icon at the size of X's. It is at the end of the last of the
+// bar's columns (`lastColumnOf`), in the room that is free there, so that X's
+// buttons stand where X puts them; where that is too little, as in the narrow
+// panel beside a picture, the column takes what the button needs and X's
+// others give way by as much (`page.css`). It is always shown. X draws posts
+// as one scrolls, so a `MutationObserver` gives the button to each bar as it
+// comes, once. Its state is X's: pressed where the post is both liked and
+// reposted, read again whenever X turns either button, so that a like given
+// by hand shows.
 //
 // A click on a button that is not pressed copies the post's link at once,
 // in the click, as the clipboard wants the click's activation, then likes,
 // reposts and follows (`share`); one on a pressed button takes the like and
-// the repost back (`undo`), and copies nothing. What came of it is said in
-// the tool's toast.
+// the repost back (`undo`), and copies nothing. Each step, and what came of
+// it, is said in the tool's toast.
 //
 // What it reads of each bar is also written down (#81, `record.ts`): the
 // post liked, retweeted, or neither, for Danbooru nHanced's preview. Once
@@ -19,11 +25,26 @@ import { SHARE_ICON } from "../icon";
 import { postLink } from "../link";
 import type { Recorder } from "../seen";
 import type { Settings } from "../settings";
-import { sharedWords, undoneWords } from "../words";
+import {
+  fellShort,
+  sharedWords,
+  stepWords,
+  undoneWords,
+  undoStepWords,
+} from "../words";
+import { takeAccent } from "./accent";
 import { noteBar } from "./record";
-import { share, TIMES, type Times, undo } from "./steps";
-import { say } from "./toast";
-import { barOf, buttonOf, isPressed, lookOf, ownStatus, postsIn, wrapperOf } from "./x";
+import { share, type Step, TIMES, type Times, undo } from "./steps";
+import { say, sayStep } from "./toast";
+import {
+  barOf,
+  buttonOf,
+  isPressed,
+  lastColumnOf,
+  lookOf,
+  ownStatus,
+  postsIn,
+} from "./x";
 
 const BUTTON = "tnx-share-button";
 
@@ -88,7 +109,7 @@ export function installShareButtons({
     if (busy.has(button)) return;
     const status = ownStatus(article);
     if (!status) {
-      say("The post's link was not found, so nothing was done.");
+      say("The post's link was not found, so nothing was done.", { failed: true });
       return;
     }
     const pressed = button.getAttribute("aria-pressed") === "true";
@@ -98,16 +119,28 @@ export function installShareButtons({
     button.setAttribute("aria-busy", "true");
     try {
       if (!copied) {
-        say(undoneWords(await undo(article, times)));
+        const undone = await undo(article, times, (step) =>
+          sayStep(undoStepWords(step)),
+        );
+        say(undoneWords(undone), { failed: fellShort(undone) });
         return;
       }
       try {
         await copied;
       } catch {
-        say("The link could not be copied, so nothing else was done.");
+        say("The link could not be copied, so nothing else was done.", {
+          failed: true,
+        });
         return;
       }
-      say(sharedWords(await share(article, { follows: kept.follow }, times)));
+      // The first step says that the link is copied as well.
+      let before = "Copied the link. ";
+      const begins = (step: Step) => {
+        sayStep(`${before}${stepWords(step, status.user)}`);
+        before = "";
+      };
+      const shared = await share(article, { follows: kept.follow, begins }, times);
+      say(sharedWords(shared), { failed: fellShort(shared) });
     } finally {
       busy.delete(button);
       button.removeAttribute("aria-busy");
@@ -119,24 +152,19 @@ export function installShareButtons({
     }
   };
 
-  /** The post's button, drawn right after its like where it has none yet. */
+  /** The post's button, drawn at the end of its bar's last column where it has none yet. */
   const buttonFor = (article: HTMLElement): HTMLButtonElement | null => {
     const bar = barOf(article);
-    const like = buttonOf(article, "like");
-    if (!bar || !like) return null;
+    if (!bar || !buttonOf(article, "like")) return null;
     const drawn = [...bar.querySelectorAll<HTMLButtonElement>(`.${BUTTON}`)].find(
       (button) => button.closest("article") === article,
     );
     if (drawn) return drawn;
-    const after = wrapperOf(like, bar);
-    if (!after) return null;
+    const column = lastColumnOf(bar);
+    if (!column) return null;
 
     const look = lookOf(article);
     const icon = iconElement(SHARE_ICON, "tnx-icon");
-    if (look?.size) {
-      icon.style.width = look.size;
-      icon.style.height = look.size;
-    }
     const face = h(
       "div",
       { class: `${look?.face ?? ""} tnx-share-face`.trim() },
@@ -160,7 +188,9 @@ export function installShareButtons({
       },
       face,
     );
-    after.after(h("div", { class: `${look?.wrapper ?? ""} tnx-share`.trim() }, button));
+    if (look?.size) button.style.setProperty("--tnx-size", look.size);
+    column.append(h("div", { class: "tnx-share" }, button));
+    takeAccent(document);
     return button;
   };
 

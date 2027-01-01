@@ -62,6 +62,7 @@ async function preview({
   const kept: Settings = { ...DEFAULTS, hoverDelay: 0, ...values };
   const copy = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined);
   const follow = vi.fn<typeof askFollow>().mockResolvedValue("done");
+  const openSettings = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
   const navigate = vi.fn<(url: string) => void>();
   const stop = new AbortController();
   stops.push(() => stop.abort());
@@ -69,6 +70,7 @@ async function preview({
     kept,
     copy,
     follow,
+    openSettings,
     navigate,
     times: TIMES,
     turnTimes: { wait: 300, look: 5 },
@@ -79,7 +81,7 @@ async function preview({
     hover(at);
     await vi.waitFor(() => expect(shown()).toContain(String(at)));
   }
-  return { pixiv, kept, copy, follow, navigate, lightbox, refresh };
+  return { pixiv, kept, copy, follow, openSettings, navigate, lightbox, refresh };
 }
 
 const link = (id: number) =>
@@ -115,6 +117,11 @@ const regular = (id: number, page = 0) =>
 const toasts = () =>
   [...document.querySelectorAll(".pnx-toasts .pnx-toast")].map(
     (toast) => toast.textContent,
+  );
+/** Which of the toasts say what was not done, in the look of that. */
+const fellShort = () =>
+  [...document.querySelectorAll(".pnx-toasts .pnx-toast")].map((toast) =>
+    toast.classList.contains("pnx-failed"),
   );
 const asked = (pixiv: PixivStandIn) =>
   pixiv.asked
@@ -347,6 +354,12 @@ describe("what the preview says of a work", () => {
     expect(copy).toHaveBeenCalledExactlyOnceWith(
       "https://www.phixiv.net/artworks/9101",
     );
+    expect(toasts()).toEqual([]);
+
+    copy.mockRejectedValue(new Error("no clipboard"));
+    fireEvent.click(button("Copy link"));
+    await vi.waitFor(() => expect(toasts()).toEqual(["The link could not be copied."]));
+    expect(fellShort()).toEqual([true]);
   });
 
   it("says where pixiv gives no work, or no file of it, and goes on all the same", async () => {
@@ -819,6 +832,7 @@ describe("the heart", () => {
     await vi.waitFor(() =>
       expect(toasts()).toEqual(["Not bookmarked: pixiv did not answer in time."]),
     );
+    expect(fellShort()).toEqual([true]);
     expect(button("Bookmark")).toHaveAttribute("aria-pressed", "false");
   });
 
@@ -848,6 +862,8 @@ describe("the share button", () => {
         `Copied the link and bookmarked. You follow ${HILLS.userName} already.`,
       ]),
     );
+    // What was so already is no failure.
+    expect(fellShort()).toEqual([false]);
     expect(follow).not.toHaveBeenCalled();
     expect(pixiv.done).toEqual([{ action: "bookmark", id: 9101 }]);
     expect(share()).toHaveAttribute("aria-pressed", "true");
@@ -868,9 +884,32 @@ describe("the share button", () => {
     expect(share()).toHaveAccessibleName("Take back the bookmark");
 
     fireEvent.click(share());
+    expect(toasts()).toEqual(["Taking back the bookmark…"]);
     await vi.waitFor(() => expect(toasts()).toEqual(["Took back the bookmark."]));
+    expect(fellShort()).toEqual([false]);
     expect(copy).not.toHaveBeenCalled();
     expect(share()).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("says that it bookmarks, and in a look of its own that pixiv did not take it", async () => {
+    await preview({ pixiv: standInPixiv({ ignore: ["bookmark"] }) });
+    fireEvent.click(share());
+    await vi.waitFor(() => expect(toasts()).toEqual(["Copied the link. Bookmarking…"]));
+    expect(fellShort()).toEqual([false]);
+    await vi.waitFor(() => expect(fellShort()).toEqual([true]));
+    expect(toasts()[0]).toContain("Not bookmarked: pixiv did not answer in time.");
+  });
+
+  it("says in that look too that the bookmark was not taken back", async () => {
+    await preview({
+      pixiv: standInPixiv({ bookmarked: [9101], ignore: ["bookmark"] }),
+    });
+    fireEvent.click(share());
+    await vi.waitFor(() => expect(fellShort()).toEqual([true]));
+    expect(toasts()).toEqual([
+      "The bookmark was not taken back: pixiv did not answer in time.",
+    ]);
+    expect(share()).toHaveAttribute("aria-pressed", "true");
   });
 
   it("has the background script follow an artist not followed, saying each step, while the owner goes on", async () => {
@@ -897,6 +936,20 @@ describe("the share button", () => {
         `Copied the link, bookmarked and followed ${HARBOUR.userName}.`,
       ]),
     );
+  });
+
+  it("says in a look of its own that the artist was not followed", async () => {
+    const { follow } = await preview({ at: 9102 });
+    follow.mockResolvedValue("slow");
+
+    fireEvent.click(share());
+
+    await vi.waitFor(() =>
+      expect(toasts()).toEqual([
+        `Copied the link and bookmarked. ${HARBOUR.userName} not followed: pixiv did not answer in time.`,
+      ]),
+    );
+    expect(fellShort()).toEqual([true]);
   });
 
   it("follows nobody where the settings say so, or where the work is the owner's", async () => {
@@ -947,6 +1000,7 @@ describe("the share button", () => {
         "The link could not be copied, so nothing else was done.",
       ]),
     );
+    expect(fellShort()).toEqual([true]);
     expect(pixiv.done).toEqual([]);
   });
 
@@ -958,7 +1012,56 @@ describe("the share button", () => {
         "Copied the link. pixiv is signed out, so nothing else was done: sign in to bookmark and follow.",
       ]),
     );
+    expect(fellShort()).toEqual([true]);
     expect(copy).toHaveBeenCalledOnce();
+  });
+});
+
+describe("the gear", () => {
+  /** A click as the browser makes one of the owner's, which a script's is not. */
+  const ownClick = (on: Element) => {
+    const click = new MouseEvent("click", { bubbles: true, cancelable: true });
+    Object.defineProperty(click, "isTrusted", { value: true });
+    on.dispatchEvent(click);
+  };
+
+  it("is the last of the bar, after the share, and opens the preview's settings", async () => {
+    const { openSettings, lightbox } = await preview();
+    const gear = button("Preview settings");
+    expect(gear).toHaveAttribute("title", "Preview settings");
+    expect(gear.previousElementSibling).toBe(find(".pnx-lb-share"));
+    expect(
+      within(dialog())
+        .getAllByRole("button")
+        .filter((each) => each.closest(".pnx-lb-bar"))
+        .at(-1),
+    ).toBe(gear);
+
+    ownClick(gear);
+
+    expect(openSettings).toHaveBeenCalledExactlyOnceWith();
+    // The preview stays: what is changed there counts here at once.
+    expect(lightbox.isOpen).toBe(true);
+  });
+
+  it("does nothing for a click that a script of the page makes", async () => {
+    const { openSettings } = await preview();
+
+    button("Preview settings").click();
+
+    expect(openSettings).not.toHaveBeenCalled();
+  });
+
+  it("says where the options could not be opened", async () => {
+    const { openSettings } = await preview();
+    openSettings.mockRejectedValue(new Error("Extension context invalidated."));
+
+    ownClick(button("Preview settings"));
+
+    await vi.waitFor(() =>
+      expect(toasts()).toEqual(["The extension's options could not be opened."]),
+    );
+    expect(fellShort()).toEqual([true]);
   });
 });
 

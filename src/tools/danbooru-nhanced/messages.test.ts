@@ -159,6 +159,7 @@ describe("a share over a port", () => {
       {
         done: "Copied the link, liked and retweeted on Twitter, and followed @made_up_artist.",
         shared: true,
+        fellShort: false,
       },
     ]);
     expect(shareOnX).toHaveBeenCalledExactlyOnceWith(
@@ -181,6 +182,7 @@ describe("a share over a port", () => {
       words:
         "Copied the link, liked and retweeted on Twitter, and followed @made_up_artist.",
       shared: true,
+      fellShort: false,
     });
     expect(steps).toEqual([
       "Asking Danbooru for the post's source…",

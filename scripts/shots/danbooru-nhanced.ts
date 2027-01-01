@@ -5,11 +5,12 @@
 // page of the tool with the most groups); and on the stand-in Danbooru the
 // filter bar, the menu of saved searches and its dialog, and the preview,
 // with and without its tags, and with its source shared on the stand-in
-// pixiv. The preview's post 1001 has its source on pixiv, whose badge names
-// the site alone where pixiv could not tell (signed out), and says whether
-// the work is bookmarked where it could, once not and once so (#81); 1002
-// has its source on the stand-in Twitter, shown once not seen there and once
-// seen liked and retweeted (#81).
+// pixiv. The preview's post 1001 has its source on pixiv, which has no badge
+// where pixiv could not tell (signed out), and says whether the work is
+// bookmarked where it could, once not and once so (#81); 1002 has its source
+// on the stand-in Twitter, shown once not seen there and once seen liked and
+// retweeted (#81). In Danbooru's light theme: the filter bar, and the preview
+// with what came of a share, once shared and once not (#97).
 import { By } from "selenium-webdriver";
 import { PIXIV_WORK } from "../../src/test/pixiv.ts";
 import { X_POSTS } from "../../src/test/x.ts";
@@ -108,6 +109,32 @@ async function previewSaying(scene: Scene, id: number, words: string): Promise<v
   );
 }
 
+/** Share the post the preview shows, and wait until a toast says words that begin so. */
+async function share(scene: Scene, what: string, words: string): Promise<void> {
+  const { driver } = scene;
+  await driver.findElement(By.css(".dbx-lb.dbx-open button.dbx-lb-share")).click();
+  await scene.waitUntil(
+    () =>
+      driver.executeScript<boolean>(
+        `return [...document.querySelectorAll(".dbx-toast.dbx-show")].some((toast) => toast.textContent.startsWith(arguments[0]))`,
+        words,
+      ),
+    what,
+    45_000,
+  );
+}
+
+/** The preview once its post's source was shared on pixiv. */
+async function shared(scene: Scene): Promise<void> {
+  await signInToPixiv(scene);
+  await preview(scene);
+  await share(
+    scene,
+    "The share on pixiv",
+    `Copied the link, bookmarked on pixiv, and followed ${PIXIV_WORK.userName}.`,
+  );
+}
+
 export const DANBOORU_NHANCED_STATES: State[] = [
   { tool, name: "page", page: "options", reach: optionsPage },
   {
@@ -193,6 +220,15 @@ export const DANBOORU_NHANCED_STATES: State[] = [
     },
   },
   { tool, name: "filter-bar", page: "site", reach: bar },
+  {
+    tool,
+    name: "filter-bar-light",
+    page: "site",
+    reach: async (scene) => {
+      scene.danbooru.theme = "light";
+      await bar(scene);
+    },
+  },
   { tool, name: "saved-searches", page: "site", reach: menu },
   {
     tool,
@@ -278,21 +314,27 @@ export const DANBOORU_NHANCED_STATES: State[] = [
     tool,
     name: "preview-shared",
     page: "site",
+    reach: shared,
+  },
+  {
+    tool,
+    name: "preview-shared-light",
+    page: "site",
     reach: async (scene) => {
-      const { driver } = scene;
-      await signInToPixiv(scene);
-      await preview(scene);
-      await driver.findElement(By.css(".dbx-lb.dbx-open button.dbx-lb-share")).click();
-      const words = `Copied the link, bookmarked on pixiv, and followed ${PIXIV_WORK.userName}.`;
-      await scene.waitUntil(
-        () =>
-          driver.executeScript<boolean>(
-            `return [...document.querySelectorAll(".dbx-toast.dbx-show")].some((toast) => toast.textContent === arguments[0])`,
-            words,
-          ),
-        "The share on pixiv",
-        45_000,
-      );
+      scene.danbooru.theme = "light";
+      await shared(scene);
+    },
+  },
+  {
+    tool,
+    name: "preview-share-failed-light",
+    page: "site",
+    reach: async (scene) => {
+      scene.danbooru.theme = "light";
+      await preview(scene, 1002);
+      // The post is gone from Danbooru meanwhile, so that its source cannot be asked for.
+      scene.danbooru.api.posts.delete(1002);
+      await share(scene, "The share that failed", "Copied the link. ");
     },
   },
 ];

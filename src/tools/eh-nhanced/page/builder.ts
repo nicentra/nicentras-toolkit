@@ -299,6 +299,9 @@ function tagSection(
   },
 ): Part {
   const filter = withFilter ? textField("Filter") : null;
+  // Where typing is the likeliest next thing. Without it the dialog opens with
+  // the focus on its first button, which takes the artist out of the query.
+  filter?.setAttribute("autofocus", "");
   const custom = textField(placeholder);
   const grid = h("div", { class: `nexh-tag-cols${columns ? "" : " flat"}` });
   // The entries typed here that the list does not have, while the dialog is open.

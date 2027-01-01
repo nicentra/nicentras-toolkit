@@ -14,11 +14,12 @@
 
 import { shareOnPixiv } from "../pixiv-nhanced/on-pixiv";
 import {
+  fellShort as pixivFellShort,
   sharedWords as pixivSharedWords,
   undoneWords as pixivUndoneWords,
 } from "../pixiv-nhanced/words";
 import { shareOnX } from "../twitter-nhanced/on-x";
-import { sharedWords, undoneWords } from "../twitter-nhanced/words";
+import { fellShort, sharedWords, undoneWords } from "../twitter-nhanced/words";
 import { SITE } from "./site";
 import { sourceKind } from "./source";
 
@@ -26,10 +27,11 @@ import { sourceKind } from "./source";
 export type ShareAsk = { post: number; undo: boolean };
 
 /**
- * What came of it, in words, and whether the post is shared now as far as
- * the button shows it: pressed once a share went through, until an undo did.
+ * What came of it, in words; whether the post is shared now as far as the
+ * button shows it: pressed once a share went through, until an undo did; and
+ * whether something that was asked for was not done, which the note shows.
  */
-export type ShareEnd = { words: string; shared: boolean };
+export type ShareEnd = { words: string; shared: boolean; fellShort: boolean };
 
 /** What stood in the way, in the words the page shows. */
 export class Failure extends Error {}
@@ -88,12 +90,14 @@ export async function sharePost(
       return {
         words: sharedWords(shared, { onX: true }),
         shared: !shared.signedOut && through(shared.like) && through(shared.repost),
+        fellShort: fellShort(shared),
       };
     }
     const { undone } = onX;
     return {
       words: undoneWords(undone, { onX: true }),
       shared: undone.signedOut || !through(undone.like) || !through(undone.repost),
+      fellShort: fellShort(undone),
     };
   }
   if (kind.kind === "pixiv") {
@@ -122,12 +126,14 @@ export async function sharePost(
       return {
         words: pixivSharedWords(shared, { onPixiv: true }),
         shared: "bookmark" in shared && through(shared.bookmark),
+        fellShort: pixivFellShort(shared),
       };
     }
     const { undone } = onPixiv;
     return {
       words: pixivUndoneWords(undone, { onPixiv: true }),
       shared: !("bookmark" in undone) || !through(undone.bookmark),
+      fellShort: pixivFellShort(undone),
     };
   }
   throw failed(

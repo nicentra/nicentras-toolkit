@@ -86,6 +86,7 @@ describe("a post's source shared from the preview", () => {
         words:
           "Copied the link, liked and retweeted on Twitter, and followed @made_up_artist.",
         shared: true,
+        fellShort: false,
       },
       steps: [
         "Asking Danbooru for the post's source…",
@@ -126,7 +127,7 @@ describe("a post's source shared from the preview", () => {
 
     const { end, steps } = await shared(ON_X, { undo: true });
 
-    expect(end.shared).toBe(false);
+    expect(end).toMatchObject({ shared: false, fellShort: false });
     expect(steps.at(-1)).toBe("Taking the share back on Twitter…");
     expect(shareOnX).toHaveBeenCalledExactlyOnceWith("1870000000000000001", true, TURN);
   });
@@ -147,11 +148,29 @@ describe("a post's source shared from the preview", () => {
     await expect(shared(ON_X)).rejects.toThrow(`Copied the link. ${words}`);
   });
 
-  it("is not pressed where Twitter is signed out", async () => {
+  it("is not pressed where Twitter is signed out, and fell short", async () => {
     stubDanbooru();
     vi.mocked(shareOnX).mockResolvedValue({ shared: { signedOut: true } });
 
-    expect((await shared(ON_X)).end.shared).toBe(false);
+    expect((await shared(ON_X)).end).toMatchObject({ shared: false, fellShort: true });
+  });
+
+  it("fell short where a step on Twitter, or of its undo, was not done", async () => {
+    stubDanbooru();
+    const liked = { signedOut: false, like: "done", repost: "done" } as const;
+    vi.mocked(shareOnX).mockResolvedValueOnce({
+      shared: { ...liked, follow: "slow", name: "made_up_artist" },
+    });
+    vi.mocked(shareOnX).mockResolvedValueOnce({
+      undone: { ...liked, repost: "missing" },
+    });
+
+    // Shared all the same: the follow is no part of what the button shows.
+    expect((await shared(ON_X)).end).toMatchObject({ shared: true, fellShort: true });
+    expect((await shared(ON_X, { undo: true })).end).toMatchObject({
+      shared: true,
+      fellShort: true,
+    });
   });
 
   it("bookmarks a work on pixiv through Pixiv nHanced, and says each step in its words", async () => {
@@ -163,22 +182,27 @@ describe("a post's source shared from the preview", () => {
     expect(end).toEqual({
       words: "Copied the link, bookmarked on pixiv, and followed Made-up Painter.",
       shared: true,
+      fellShort: false,
     });
     expect(steps.at(-1)).toBe("Bookmarking on pixiv…");
   });
 
   it.each([
-    [{ bookmark: "already", follow: "already", artist: "A" } as const, true],
-    [{ bookmark: "refused", follow: "done", artist: "A" } as const, false],
-    [{ signedOut: true } as const, false],
-    [{ gone: true } as const, false],
+    [{ bookmark: "already", follow: "already", artist: "A" } as const, true, false],
+    [{ bookmark: "done", follow: "slow", artist: "A" } as const, true, true],
+    [{ bookmark: "refused", follow: "done", artist: "A" } as const, false, true],
+    [{ signedOut: true } as const, false, true],
+    [{ gone: true } as const, false, true],
   ])(
-    "is pressed on pixiv where the work is bookmarked (%o)",
-    async (answer, isShared) => {
+    "is pressed on pixiv where the work is bookmarked, and fell short where a step was not done (%o)",
+    async (answer, isShared, fellShort) => {
       stubDanbooru();
       vi.mocked(shareOnPixiv).mockResolvedValue({ shared: answer });
 
-      expect((await shared(ON_PIXIV)).end.shared).toBe(isShared);
+      expect((await shared(ON_PIXIV)).end).toMatchObject({
+        shared: isShared,
+        fellShort,
+      });
     },
   );
 
@@ -199,7 +223,8 @@ describe("a post's source shared from the preview", () => {
 
     const { end, steps } = await shared(ON_PIXIV, { undo: true });
 
-    expect(end).toEqual({ words, shared: isShared });
+    // What was not bookmarked already is no failure; what still is, is one.
+    expect(end).toEqual({ words, shared: isShared, fellShort: isShared });
     expect(steps.at(-1)).toBe("Taking the bookmark back on pixiv…");
     expect(shareOnPixiv).toHaveBeenCalledExactlyOnceWith("9001", true, TURN);
   });

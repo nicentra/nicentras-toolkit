@@ -97,9 +97,6 @@ html.dbx-ui {
   .dbx-pill[aria-expanded="true"] {
     border-color: var(--link-color);
   }
-  .dbx-toggle[aria-pressed="false"] {
-    color: var(--muted-text-color);
-  }
   .dbx-pill-value {
     font-weight: 600;
     max-width: 16rem;
@@ -151,7 +148,7 @@ html.dbx-ui {
   .dbx-icon-btn:focus-visible,
   .dbx-menu-item:focus-visible,
   .dbx-tag-btn:focus-visible,
-  .dbx-lb button:focus-visible {
+  .dbx-lb :is(button, a):focus-visible {
     outline: 2px solid var(--focus-ring-color, var(--link-color));
     outline-offset: 1px;
   }
@@ -498,6 +495,16 @@ html.dbx-ui {
   &:has(.dbx-lb.dbx-open) :is(.dbx-toast, .dbx-toasts) {
     bottom: 4.5rem;
   }
+  /* And in its bar's colours, as the preview is dark in every theme (#97). */
+  &.dbx-lb-open .dbx-toast {
+    border-color: rgb(255 255 255 / 0.12);
+    background: rgb(22 22 26);
+    color: #e6e6e6;
+  }
+  &.dbx-lb-open .dbx-toast-error {
+    border-color: #ff5a5b;
+    background: rgb(68 24 26);
+  }
 
   /* ---- + and − beside the tags ------------------------------------------ */
   .dbx-tag-actions {
@@ -724,6 +731,10 @@ html.dbx-ui {
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  /* Within the link: the group cuts off what stands out of it. */
+  .dbx-lb-artists a:focus-visible {
+    outline-offset: -2px;
+  }
   .dbx-lb-artists a:hover {
     color: var(--dbx-artist-hover);
   }
@@ -872,29 +883,25 @@ html.dbx-ui {
     cursor: progress;
   }
   /*
-   * The badge of the source's site, before the share button (#81): the
-   * site's name in the bar's small type, as the rating's pill has it, and on
-   * Twitter the like and the retweet, lit in Twitter's own colours (a liked
-   * heart filled, as Twitter draws it) where they were seen so, dim where not;
-   * on pixiv the heart, filled in pixiv's red where the work is bookmarked, as
-   * pixiv draws its own, dim where not.
+   * The badge of the source's site, before the share button (#81): marks
+   * alone, smaller than the buttons' icons and with no edge, so that they
+   * look like what is known and not like a button (#97). On Twitter the like
+   * and the retweet, lit in Twitter's own colours (a liked heart filled, as
+   * Twitter draws it) where they were seen so, dim where not; on pixiv the
+   * heart, filled in pixiv's red where the work is bookmarked, as pixiv draws
+   * its own, dim where not.
    */
   .dbx-lb-site {
     display: inline-flex;
     align-items: center;
-    gap: 0.3rem;
-    margin: 0 0.35rem;
-    padding: 0.1rem 0.5rem;
-    border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.22);
-    font-size: 0.75rem;
-    color: rgba(255, 255, 255, 0.75);
-    white-space: nowrap;
+    gap: 0.25rem;
+    margin: 0 0.3rem 0 0.5rem;
     cursor: default;
   }
   .dbx-lb-site-mark {
     display: inline-flex;
-    color: rgba(255, 255, 255, 0.3);
+    /* 4.5 : 1 on the bar: dim, but to be seen, as it alone says "not". */
+    color: rgba(255, 255, 255, 0.45);
   }
   .dbx-lb-site-mark .dbx-icon {
     font-size: 0.85rem;

@@ -40,6 +40,23 @@ export type SharedEnd =
   | NotBegun
   | { bookmark: Outcome; follow: Followed; artist: string | null };
 
+/** What is under way: a share, whose link is copied by then, then its follow; or its undo. */
+export const UNDER_WAY = {
+  share: "Copied the link. Bookmarking…",
+  follow: (artist: string | null) => `Following ${artist ?? "the artist"}…`,
+  undo: "Taking back the bookmark…",
+} as const;
+
+/**
+ * Whether something that was asked for was not done, which the words of a
+ * share, or of its undo, say: the steps could not begin, or one did not
+ * happen. What was so already is no failure.
+ */
+export function fellShort(end: Shared | SharedEnd | Undone): boolean {
+  if (!("bookmark" in end)) return true;
+  return end.bookmark in WHY || ("follow" in end && end.follow in WHY);
+}
+
 /** Clauses as one, without a comma before the last "and" unless a clause has one of its own. */
 function joined(clauses: readonly string[]): string {
   if (clauses.length < 2) return clauses.join("");

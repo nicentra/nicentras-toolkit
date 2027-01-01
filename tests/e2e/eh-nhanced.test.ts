@@ -9,7 +9,7 @@ import {
   SUGGESTED,
 } from "./e-hentai.ts";
 import { startFirefox, type Toolkit } from "./firefox.ts";
-import { showsTool } from "./pages.ts";
+import { contrastOf, showsTool } from "./pages.ts";
 
 let toolkit: Toolkit;
 let ehentai: EHentaiStandIn;
@@ -102,6 +102,50 @@ it("builds a query from the lists, searches with it as the script writes it, and
     "The search was not counted on the options page.",
   );
 });
+
+it("opens the builder with the focus where a tag is looked for, and not on what clears the artist", async () => {
+  const { driver } = toolkit;
+  await openSearch(driver);
+  await driver.findElement(By.id("f_search")).sendKeys("a:someone");
+  await openBuilder(driver);
+
+  await driver.switchTo().activeElement().sendKeys(Key.ENTER, "stock");
+
+  expect(await driver.switchTo().activeElement().getAttribute("aria-label")).toBe(
+    "Filter",
+  );
+  const query = driver.findElement(By.css('[aria-label="The query"]'));
+  expect(await query.getText()).toBe('a:"someone"$');
+});
+
+it.each([EHENTAI, EXHENTAI])(
+  "says what went wrong in a red that can be read on %s",
+  async (host) => {
+    const { driver } = toolkit;
+    await openSearch(driver, host);
+    const many = ["a", "b", "c", "d", "e", "f"].map((tag) => `f:${tag}`).join(" ");
+    await driver.findElement(By.id("f_search")).sendKeys(many);
+    await openBuilder(driver);
+    const over = await driver.findElement(By.css(".nexh-counter.warn"));
+    expect(await over.getText()).toBe("inclusions 6/5");
+    expect(await contrastOf(driver, over)).toBeGreaterThan(4.5);
+
+    await driver.get(
+      `https://${host}/gallerytorrents.php?gid=${GALLERY.gid}&t=${GALLERY.token}`,
+    );
+    // Where no Transmission answers, which is so on the tests' machine.
+    const button = await driver.wait(
+      until.elementLocated(By.css("input.nexh-tr-btn")),
+      10_000,
+    );
+    await button.click();
+    const failed = await driver.wait(
+      until.elementLocated(By.css(".nexh-tr-status.error")),
+      20_000,
+    );
+    expect(await contrastOf(driver, failed)).toBeGreaterThan(4.5);
+  },
+);
 
 it("offers the artists the site's API suggests, in its order, asked by the background script", async () => {
   const { driver } = toolkit;

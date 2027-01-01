@@ -3,6 +3,7 @@
 // that lists works, and after it closes the thumbnail under the pointer does
 // not open it again until the pointer has left it.
 import { onRest } from "@/page/rest";
+import { askOptions } from "../../open-options";
 import type { Settings } from "../../settings";
 import type { Times } from "../steps";
 import { createAhead } from "./ahead";
@@ -33,6 +34,7 @@ export function startPreview({
   kept,
   copy,
   follow,
+  openSettings = askOptions,
   navigate,
   times,
   turnTimes,
@@ -44,6 +46,7 @@ export function startPreview({
   /** What a test puts in place of the browser's clipboard, the background script, and pixiv's time. */
   copy?: (text: string) => Promise<void>;
   follow?: Parameters<typeof createShareButton>[0]["follow"];
+  openSettings?: () => Promise<void>;
   navigate?: (url: string) => void;
   times?: Times;
   turnTimes?: TurnTimes;
@@ -60,6 +63,7 @@ export function startPreview({
     share: createShareButton({ kept, store, copy, follow }),
     onClosed: () => resting.suppressUnderPointer(),
     copy,
+    openSettings,
     navigate,
     turnTimes,
     glance,

@@ -20,16 +20,19 @@ afterEach(() => {
 function onPixiv(
   pixiv: PixivStandIn = standInPixiv(),
   {
-    kept = DEFAULTS,
+    kept = { ...DEFAULTS },
     signedIn = true,
     path,
     behaviour = {},
+    step = 1_000,
     copy = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined),
   }: {
     kept?: Settings;
     signedIn?: boolean;
     path?: string;
     behaviour?: PixivBehaviour;
+    /** How long pixiv may take for a step: shorter where it is not to say it is done. */
+    step?: number;
     copy?: (text: string) => Promise<void>;
   } = {},
 ) {
@@ -37,7 +40,7 @@ function onPixiv(
   const button = installShareButton({
     kept,
     copy,
-    times: { step: 1_000, look: 5, ask: 10, again: 100 },
+    times: { step, look: 5, ask: 10, again: 100 },
   });
   stops.push(() => button.stop());
   return { pixiv, copy, button, kept };
@@ -52,6 +55,11 @@ function theButton(): HTMLButtonElement {
   return button;
 }
 const toast = () => document.querySelector(".pnx-toast");
+/** pixiv's own heart: a button while the work is not bookmarked, a filled link once it is. */
+const heart = () =>
+  document.querySelector(
+    "main section .gtm-main-bookmark, main section a[href*='bookmark_add']",
+  );
 const says = (words: string) => waitFor(() => expect(toast()).toHaveTextContent(words));
 const pressed = (value: boolean) =>
   waitFor(() => expect(theButton()).toHaveAttribute("aria-pressed", String(value)));
@@ -136,6 +144,56 @@ describe("the share button", () => {
     expect(toast()).toHaveAttribute("role", "status");
   });
 
+  it("bookmarks by pixiv's own heart, which shows it", async () => {
+    const { pixiv } = onPixiv();
+    expect(heart()?.tagName).toBe("BUTTON");
+
+    fireEvent.click(theButton());
+    await says("Copied the link, bookmarked");
+
+    expect(heart()).toHaveAttribute(
+      "href",
+      `/bookmark_add.php?type=illust&illust_id=${PIXIV_WORK.id}`,
+    );
+    // Once, by the heart: the tool made no request of its own beside it.
+    expect(pixiv.done.filter(({ action }) => action === "bookmark")).toHaveLength(1);
+  });
+
+  it("says each step as it is under way, then what came of it, which is no failure", async () => {
+    onPixiv();
+    const words: (string | null | undefined)[] = [];
+    const watching = new MutationObserver(() => {
+      const now = toast()?.textContent;
+      if (now && now !== words.at(-1)) words.push(now);
+    });
+    watching.observe(document.body, { childList: true, subtree: true });
+
+    fireEvent.click(theButton());
+    await says("Copied the link, bookmarked");
+    await pressed(true);
+    expect(toast()).not.toHaveClass("pnx-failed");
+    fireEvent.click(theButton());
+    await says("Took back the bookmark.");
+
+    watching.disconnect();
+    expect(words).toEqual([
+      "Copied the link. Bookmarking…",
+      `Following ${PIXIV_WORK.userName}…`,
+      `Copied the link, bookmarked and followed ${PIXIV_WORK.userName}.`,
+      "Taking back the bookmark…",
+      "Took back the bookmark.",
+    ]);
+  });
+
+  it("looks otherwise where something was not done", async () => {
+    onPixiv(standInPixiv({ ignore: ["follow"] }), { step: 100 });
+
+    fireEvent.click(theButton());
+
+    await says(`${PIXIV_WORK.userName} not followed: pixiv did not answer in time.`);
+    expect(toast()).toHaveClass("pnx-failed");
+  });
+
   it("takes the bookmark back on a second click, copies nothing and unfollows nobody", async () => {
     const { pixiv, copy } = onPixiv();
     fireEvent.click(theButton());
@@ -173,6 +231,7 @@ describe("the share button", () => {
     fireEvent.click(theButton());
 
     await says("The link could not be copied, so nothing else was done.");
+    expect(toast()).toHaveClass("pnx-failed");
     expect(pixiv.done).toEqual([]);
   });
 
@@ -199,7 +258,7 @@ describe("the share button", () => {
     expect(pixiv.done).toEqual([]);
   });
 
-  it("does not reach pixiv's page, which would take the click as its own", () => {
+  it("does not reach pixiv's page, which would take the click as its own", async () => {
     onPixiv();
     const heard = vi.fn();
     document.addEventListener("click", heard);
@@ -208,5 +267,7 @@ describe("the share button", () => {
 
     document.removeEventListener("click", heard);
     expect(heard).not.toHaveBeenCalled();
+    // Until the share is through, which would go on in the next test.
+    await says("Copied the link, bookmarked");
   });
 });

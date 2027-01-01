@@ -9,7 +9,7 @@ import {
 import { PIXIV_FEED_PATH } from "../../../test/pixiv-list";
 import { showPixiv } from "../../../test/pixiv-page";
 import { heartOf, thumbnails } from "./preview/list";
-import { setBookmark, share, stateOf, type Times, undo } from "./steps";
+import { pressHeart, setBookmark, share, stateOf, type Times, undo } from "./steps";
 
 /** Quick, as the stand-in answers at once. */
 const TIMES: Times = { step: 1_000, look: 5, ask: 10, again: 100 };
@@ -63,6 +63,60 @@ describe("sharing a work", () => {
       comment: "",
       tags: [],
     });
+  });
+
+  it("bookmarks by pixiv's own heart where it is given one to click, which pixiv then fills", async () => {
+    const pixiv = standInPixiv();
+    const writes = writesOf(pixiv);
+    stop = showPixiv(pixiv);
+
+    expect(
+      await share(
+        document,
+        ID,
+        { follows: false, press: pressHeart(document, ID) },
+        TIMES,
+      ),
+    ).toMatchObject({ bookmark: "done" });
+
+    expect(pixiv.done).toEqual([{ action: "bookmark", id: PIXIV_WORK.id }]);
+    // The page's own request, which names no account as the tool's does.
+    expect(writes).toHaveLength(1);
+    expect(writes[0]?.headers).not.toHaveProperty("x-user-id");
+    expect(document.querySelector(".gtm-main-bookmark")).toBeNull();
+  });
+
+  it("asks pixiv itself where a click on the heart did nothing", async () => {
+    const pixiv = standInPixiv();
+    const writes = writesOf(pixiv);
+    // pixiv's code is not running yet, and takes no click.
+    stop = showPixiv(pixiv, { behaviour: { readyAfter: 60_000 } });
+
+    expect(
+      await share(
+        document,
+        ID,
+        { follows: false, press: pressHeart(document, ID) },
+        TIMES,
+      ),
+    ).toMatchObject({ bookmark: "done" });
+
+    expect(pixiv.done).toEqual([{ action: "bookmark", id: PIXIV_WORK.id }]);
+    expect(writes[0]?.headers).toHaveProperty("x-user-id", PIXIV_ACCOUNT);
+  });
+
+  it("clicks no heart of a work bookmarked, nor of another work than the one shared", () => {
+    stop = showPixiv(standInPixiv());
+    const clicked = vi.fn();
+    document.querySelector(".gtm-main-bookmark")?.addEventListener("click", clicked);
+
+    expect(pressHeart(document, ID)(true)).toBeNull();
+    // pixiv went on to another work meanwhile, without a load.
+    expect(pressHeart(document, "90000002")(false)).toBeNull();
+    expect(clicked).not.toHaveBeenCalled();
+
+    expect(pressHeart(document, ID)(false)).not.toBeNull();
+    expect(clicked).toHaveBeenCalledOnce();
   });
 
   it("does nothing that is so already, and never clicks Follow of an artist followed", async () => {

@@ -7,6 +7,7 @@ import { By, until, type WebDriver } from "selenium-webdriver";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { PIXIV_OTHER_WORK, PIXIV_WORK } from "../../src/test/pixiv.ts";
 import { startFirefox, type Toolkit } from "./firefox.ts";
+import { contrastOf } from "./pages.ts";
 import { PIXIV, type PixivServer, signInToPixiv, standInPixivServer } from "./pixiv.ts";
 
 let toolkit: Toolkit;
@@ -76,6 +77,15 @@ it("shares a work on pixiv in one click, and takes the bookmark back in a second
     { action: "follow", userId: PIXIV_WORK.userId },
   ]);
   expect(pixiv.refused).toEqual([]);
+  // By pixiv's own heart, which pixiv draws as a bookmarked work's: a link, in its red.
+  expect(
+    await driver.executeScript(
+      `const heart = document.querySelector("main section a[href*='bookmark_add.php']");
+       return [heart?.parentElement?.nextElementSibling?.contains(arguments[0]),
+         heart?.querySelector("path:last-child")?.getAttribute("fill")];`,
+      button,
+    ),
+  ).toEqual([true, "#ff4060"]);
   await driver.wait(
     async () => (await button.getAttribute("aria-pressed")) === "true",
     5_000,
@@ -116,4 +126,26 @@ it("follows the work pixiv shows as it goes to another without a load", async ()
   );
   expect(await driver.findElements(By.css("button.pnx-share-button"))).toHaveLength(1);
   expect(await button.getAttribute("data-work")).toBe(String(PIXIV_OTHER_WORK.id));
+});
+
+it("says what was not done in a look of its own, which can be read", async () => {
+  const { driver } = toolkit;
+  await driver.get(`https://${PIXIV}/en/artworks/${PIXIV_OTHER_WORK.id}`);
+  const button = await labelled(
+    driver,
+    `Copy the link, bookmark and follow ${PIXIV_OTHER_WORK.userName}`,
+  );
+  // pixiv is signed out meanwhile, and refuses what the page asks.
+  await driver.manage().deleteAllCookies();
+  try {
+    await button.click();
+    await toastSays(
+      driver,
+      `Copied the link. Not bookmarked: pixiv refused it. ${PIXIV_OTHER_WORK.userName} not followed: pixiv did not answer in time.`,
+    );
+    const toast = await driver.findElement(By.css(".pnx-toast.pnx-failed.pnx-show"));
+    expect(await contrastOf(driver, toast)).toBeGreaterThanOrEqual(4.5);
+  } finally {
+    await signInToPixiv(toolkit);
+  }
 });

@@ -45,9 +45,11 @@ export function installTorrentButtons(send: Send = askSendTorrent): void {
     const name = (link.textContent ?? "").trim();
 
     const status = h("div", { class: "nexh-tr-status", role: "status" });
-    const say = (words: string, failed = false) => {
+    /** Say a step under way, or how it ended: `done`, or an `error`. */
+    const say = (words: string, end?: "done" | "error") => {
       status.textContent = words;
-      status.classList.toggle("error", failed);
+      status.classList.toggle("done", end === "done");
+      status.classList.toggle("error", end === "error");
     };
     const button = h("input", {
       type: "button",
@@ -58,15 +60,15 @@ export function installTorrentButtons(send: Send = askSendTorrent): void {
         click: () => {
           const refused = refusalOf(url, gid, token);
           if (refused) {
-            say(refused, true);
+            say(refused, "error");
             return;
           }
           button.disabled = true;
           send({ url, gid, token, heading }, (step) => say(step))
             .then(
-              (done) => say(done),
+              (done) => say(done, "done"),
               (error: unknown) =>
-                say(error instanceof Error ? error.message : String(error), true),
+                say(error instanceof Error ? error.message : String(error), "error"),
             )
             .finally(() => {
               button.disabled = false;

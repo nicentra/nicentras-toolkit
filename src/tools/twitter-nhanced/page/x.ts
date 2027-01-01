@@ -9,6 +9,16 @@
 //   `div[role="group"]`, each action a `div` holding its button:
 //   `reply`, `retweet`, `like`, `bookmark` by `data-testid`, then "Share
 //   post" (seen).
+// - Where the bar's buttons stand was measured in the owner's pictures of a
+//   timeline, of a post's own page and of the picture view, whose post and
+//   replies are in a panel of about 350 pixels (#97). The actions with a
+//   count stand in columns of one width, the bookmark's among them on a
+//   post's own page; what comes after them, the group at the right end,
+//   stands close together: Grok, the bookmark and "Share post" in a list,
+//   "Share post" alone on a post's own page and in the panel's replies. That
+//   the columns grow (`flex-grow`) and the group does not is inferred: from
+//   that, and from the one class the actions' wrappers share on a post's page
+//   (seen), which in the classic client is `flex: 1 1 0%`.
 // - Its "More" menu opens from `button[data-testid="caret"]` (seen).
 // - Its own link is `a[href="/<user>/status/<id>"]` holding its `<time>`; a
 //   post it quotes is a `div[role="link"]` inside it (seen).
@@ -18,6 +28,11 @@
 //   "More" menu has `Follow @<name>` or `Unfollow @<name>`. That is the
 //   classic client as it has long been, and the owner's next captures are
 //   to confirm it.
+// - The accent, the colour the account chose for its X, is under the tab of
+//   the timeline that is shown and on "Show more" beside it: that was seen in
+//   a picture of the owner's timeline (#97). Which elements have the colour,
+//   and whether inline or by a class, was not: the tab's and the links' own
+//   are read as the browser shows them, which holds for both.
 //
 // Signed out, X serves its new client instead, which has none of this, and
 // says it is signed out: its signed-out script and its "Log in" link (seen
@@ -64,7 +79,7 @@ export function barOf(article: Element): HTMLElement | null {
   );
 }
 
-/** The actions of the bar the tool presses or draws after. */
+/** The actions of the bar the tool presses or draws like. */
 export type Action = "reply" | "like" | "retweet";
 
 /** The testids of an action's button: as it is, and pressed (liked, reposted). */
@@ -92,21 +107,30 @@ export function isPressed(button: Element | null): boolean {
   return !!id && Object.values(TESTIDS).some(([, pressed]) => pressed === id);
 }
 
-/** The wrapper of an action's button in the bar, which the bar lays out. */
-export function wrapperOf(button: Element, bar: Element): HTMLElement | null {
-  let wrapper: Element | null = button;
-  while (wrapper && wrapper.parentElement !== bar) wrapper = wrapper.parentElement;
-  return wrapper instanceof HTMLElement ? wrapper : null;
+/**
+ * The last of a bar's columns, which share the bar's width: what comes after
+ * it is the group at the bar's right end. Where none of them grows, as in a
+ * bar built otherwise than is known, it is the block of the like.
+ */
+export function lastColumnOf(bar: Element): HTMLElement | null {
+  const blocks = [...bar.children].filter(
+    (block): block is HTMLElement => block instanceof HTMLElement,
+  );
+  return (
+    blocks.findLast((block) => Number(getComputedStyle(block).flexGrow) > 0) ??
+    blocks.find((block) =>
+      block.querySelector('[data-testid="like"], [data-testid="unlike"]'),
+    ) ??
+    null
+  );
 }
 
 /**
  * How X draws a button of the bar, as its reply button is drawn, which is
- * never pressed: the classes of its wrapper, of the button, and of what
- * holds its icon, the grey of that, and the icon's size where the page
- * says it.
+ * never pressed: the classes of the button, and of what holds its icon, the
+ * grey of that, and the icon's size where the page says it.
  */
 export type Look = {
-  wrapper: string;
   button: string;
   face: string;
   colour: string;
@@ -114,15 +138,12 @@ export type Look = {
 };
 
 export function lookOf(article: Element): Look | null {
-  const bar = barOf(article);
   const reply = buttonOf(article, "reply");
-  const wrapper = reply && bar && wrapperOf(reply, bar);
-  if (!reply || !wrapper) return null;
+  if (!reply) return null;
   const face = reply.querySelector<HTMLElement>('div[dir="ltr"]');
   const svg = reply.querySelector("svg");
   const width = svg ? getComputedStyle(svg).width : "";
   return {
-    wrapper: wrapper.className,
     button: reply.className,
     face: face?.className ?? "",
     colour: face?.style.color ?? "",
@@ -198,4 +219,50 @@ export function ownStatus(article: Element): StatusRef | null {
   });
   const timed = links.find(({ link }) => link.querySelector("time"));
   return (timed ?? links[0])?.status ?? null;
+}
+
+/** The colours X has an account choose from: its blue, yellow, pink, purple, orange and green. */
+export const ACCENTS = [
+  "rgb(29, 155, 240)",
+  "rgb(255, 212, 0)",
+  "rgb(249, 24, 128)",
+  "rgb(120, 86, 255)",
+  "rgb(255, 122, 0)",
+  "rgb(0, 186, 124)",
+] as const;
+export type Accent = (typeof ACCENTS)[number];
+
+/** What showed the accent last, which is looked at first. */
+let accented: Element | null = null;
+
+/**
+ * An element's own accent, where it has one: the line under the tab that is
+ * shown is filled with it, and a link's words have it. Nothing in a post
+ * counts, whose like and retweet have two of the colours for themselves.
+ */
+function accentIn(element: Element): Accent | null {
+  if (!element.isConnected || element.closest("article")) return null;
+  const { color, backgroundColor } = getComputedStyle(element);
+  const shown = element.closest('[role="tab"]') ? backgroundColor : color;
+  return ACCENTS.find((accent) => accent === shown) ?? null;
+}
+
+/**
+ * The colour the account chose for its X, as the page shows it: under the tab
+ * that is shown, else on a link's words, as on "Show more". Null where the
+ * page shows none.
+ */
+export function accentOf(document: Document): Accent | null {
+  const last = accented?.ownerDocument === document ? accentIn(accented) : null;
+  if (last) return last;
+  // A badge beside a name is an svg, and blue on every X: only words and lines are looked at.
+  for (const element of document.querySelectorAll(
+    '[role="tab"][aria-selected="true"] div, a[href], a[href] :is(div, span)',
+  )) {
+    const accent = accentIn(element);
+    if (!accent) continue;
+    accented = element;
+    return accent;
+  }
+  return null;
 }

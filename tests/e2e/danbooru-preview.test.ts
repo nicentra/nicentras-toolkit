@@ -2,7 +2,7 @@
 // its CDN: opened by hovering, from page to page, voting and favouriting as
 // the site's own page does, and the sound kept wherever it is changed.
 import { By, Key, until, type WebDriver } from "selenium-webdriver";
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   CDN,
   type CdnStandIn,
@@ -13,7 +13,7 @@ import {
   standInDanbooru,
 } from "./danbooru.ts";
 import { startFirefox, type Toolkit } from "./firefox.ts";
-import { inExtension } from "./pages.ts";
+import { contrastOf, inExtension } from "./pages.ts";
 
 const ORIGIN = `https://${DANBOORU}`;
 
@@ -220,4 +220,81 @@ it("keeps the sound the bar's toggle and M set, which the options page shows", a
     10_000,
     "The open page did not hear of the options page's change.",
   );
+});
+
+describe("in Danbooru's light theme", () => {
+  beforeAll(() => {
+    danbooru.theme = "light";
+  });
+  afterAll(() => {
+    danbooru.theme = "dark";
+  });
+
+  it("writes a toggle that is off as readably as one that is on", async () => {
+    const { driver } = toolkit;
+    await openDanbooru(driver, "/posts?tags=red_scarf");
+
+    const off = await driver.findElements(By.css('.dbx-toggle[aria-pressed="false"]'));
+    expect(off).toHaveLength(1);
+    for (const toggle of off)
+      expect(await contrastOf(driver, toggle)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("shows the focus on each link of the preview's bar, as on its buttons", async () => {
+    const { driver } = toolkit;
+    await openDanbooru(driver, "/posts?tags=red_scarf");
+    await hover(driver, 1002);
+    await shows(driver, 1002);
+
+    // Through the whole bar by Tab, and what is focused at each step.
+    const focused: { what: string; ring: string }[] = [];
+    for (let at = 0; at < 20; at += 1) {
+      await press(driver, Key.TAB);
+      const now = await driver.executeScript<(typeof focused)[number] | null>(
+        `const at = document.activeElement;
+         if (!at?.closest(".dbx-lb-bar")) return null;
+         const { outlineStyle, outlineWidth } = getComputedStyle(at);
+         return {
+           what: at.tagName + " " + (at.title || at.textContent),
+           ring: outlineStyle + " " + outlineWidth,
+         };`,
+      );
+      if (now && !focused.some(({ what }) => what === now.what)) focused.push(now);
+    }
+
+    const links = focused.filter(({ what }) => what.startsWith("A "));
+    // The artist, the post's page and the source.
+    expect(links).toHaveLength(3);
+    expect(focused.length).toBeGreaterThan(links.length);
+    expect(focused.filter(({ ring }) => ring !== "solid 2px")).toEqual([]);
+  });
+
+  it("says what went wrong over the preview in the preview's colours, not the page's", async () => {
+    const { driver } = toolkit;
+    await openDanbooru(driver, "/posts?tags=red_scarf");
+    // Another thumbnail than the last test's, which the pointer rests on still.
+    await hover(driver, 1001);
+    await shows(driver, 1001);
+    // The session is gone, so Danbooru refuses the vote.
+    await driver.manage().deleteAllCookies();
+
+    await press(driver, "w");
+
+    const toast = await driver.wait(
+      until.elementLocated(By.css(".dbx-toast-error.dbx-show")),
+      10_000,
+    );
+    expect(await contrastOf(driver, toast)).toBeGreaterThanOrEqual(4.5);
+    // Dark, as the preview is, and with an edge that tells it from what went well.
+    expect(
+      await driver.executeScript(
+        `const { backgroundColor, borderTopColor } = getComputedStyle(arguments[0]);
+         return { backgroundColor, borderTopColor };`,
+        toast,
+      ),
+    ).toEqual({
+      backgroundColor: "rgb(68, 24, 26)",
+      borderTopColor: "rgb(255, 90, 91)",
+    });
+  });
 });

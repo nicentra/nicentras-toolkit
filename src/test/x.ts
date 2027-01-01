@@ -1,9 +1,12 @@
 // The stand-in X: a post's page and a list of posts, built after the markup
 // of X's classic client, which X serves the owner signed in (#75:
 // `x-real/SIGNED-IN.md` of the brief), with only what Twitter nHanced reads
-// and what draws it, and made-up posts and accounts. Signed out, X serves its
-// new client: the stand-in's signed-out page is a post of that, as it was
-// seen in an empty profile.
+// and what draws it, and made-up posts and accounts. The bar of a post in a
+// list, and the accent the account chose, were seen in a picture of the
+// owner's timeline alone (#97): where the buttons stand is measured there, and
+// their markup is made up. Signed out, X serves its new client: the
+// stand-in's signed-out page is a post of that, as it was seen in an empty
+// profile.
 //
 // Its own script (`xScript`) does what X's page does on a click: it turns
 // the like button into `unlike`, opens the repost menu and reposts from it,
@@ -26,6 +29,10 @@ export type XPost = {
   reposted?: boolean;
   /** A post it quotes. */
   quotes?: XPost;
+  /** A post whose bar has no Grok in a list. */
+  withoutGrok?: boolean;
+  /** The counts its bar shows, as X writes them ("1.3K"), where they are not the stand-in's own few. */
+  counts?: { reply: string; retweet: string; like: string; bookmark?: string };
 };
 
 /** The made-up posts of the stand-in. */
@@ -50,7 +57,7 @@ export const X_POSTS = {
       text: "The quoted drawing.",
     },
   },
-  /** A post the owner liked and reposted already. */
+  /** A post the owner liked and reposted already, whose bar has no Grok in a list. */
   shared: {
     id: "1870000000000000004",
     user: "made_up_artist",
@@ -58,8 +65,47 @@ export const X_POSTS = {
     text: "A harbour at night, made up as well.",
     liked: true,
     reposted: true,
+    withoutGrok: true,
   },
 } as const satisfies Record<string, XPost>;
+
+/**
+ * The made-up posts of the picture view: the post whose picture is shown, and
+ * the replies below it, with counts as long as in the owner's picture of it
+ * (#97), which decide the room in the narrow panel.
+ */
+export const X_PICTURE = {
+  post: {
+    id: "1870000000000000005",
+    user: "picture_artist",
+    name: "Picture Artist",
+    text: "A picture of a garden, made up for the tests.",
+    counts: { reply: "2", retweet: "262", like: "1.3K", bookmark: "151" },
+  },
+  replies: [
+    {
+      id: "1870000000000000006",
+      user: "reply_one",
+      name: "First Reply",
+      text: "What a garden.",
+      counts: { reply: "", retweet: "", like: "1" },
+    },
+    {
+      id: "1870000000000000007",
+      user: "reply_two",
+      name: "Second Reply",
+      text: "Made up, and liked a lot.",
+      counts: { reply: "9", retweet: "367", like: "7.7K" },
+    },
+    {
+      id: "1870000000000000008",
+      user: "reply_three",
+      name: "Third Reply",
+      text: "Made up, and liked more than that.",
+      counts: { reply: "489", retweet: "17.7K", like: "17.7K" },
+    },
+  ],
+} as const satisfies { post: XPost; replies: readonly XPost[] };
 
 /** What X's page did on a click: the action, and the post or the poster it was done to. */
 export type XDone =
@@ -84,12 +130,16 @@ const escape = (text: string) =>
 /** The grey of the bar's icons, as X writes it on each. */
 const GREY = "rgb(113, 118, 123)";
 
+/** X's own blue, the accent of an account that chose no other. */
+const BLUE = "rgb(29, 155, 240)";
+
 /** An icon of the bar, as the classic client draws one: its own path, made up here. */
 const SHAPES: Record<string, string> = {
   reply: "M4 5h16v11H9l-5 4z",
   retweet: "M7 7h10v4l4-5-4-5v4H5v6h2zm10 10H7v-4l-4 5 4 5v-4h12v-6h-2z",
   like: "M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z",
   bookmark: "M6 3h12v18l-6-4-6 4z",
+  grok: "M12 4a8 8 0 0 0-8 8c0 2 .8 4 2 5.3L17 6.2A8 8 0 0 0 12 4zm6.2 3L7 18.2A8 8 0 0 0 18.2 7z",
   share: "M12 3v12M7 8l5-5 5 5M5 13v7h14v-7",
   caret:
     "M5 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm7 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm7 0a2 2 0 1 0 0 4 2 2 0 0 0 0-4z",
@@ -110,7 +160,7 @@ function action({
   testid: string;
   label: string;
   shape: string;
-  count: number;
+  count: number | string;
   colour?: string;
   menu?: boolean;
 }): string {
@@ -118,17 +168,42 @@ function action({
   return `<div class="css-g5y9jx r-18u37iz r-1h0z5md r-13awgt0"><button data-testid="${testid}" aria-label="${label}"${opens} role="button" class="css-175oi2r r-1777fci r-bt1l66" type="button"><div dir="ltr" class="css-146c3p1 r-1awozwy r-6koalj" style="color: ${colour};"><div class="css-175oi2r r-xoduu5">${icon(shape)}</div><div class="css-175oi2r r-xoduu5 r-1udh08x"><span data-testid="app-text-transition-container"><span class="css-1jxf684">${count}</span></span></div></div></button></div>`;
 }
 
-/** The bar of a post's actions, as the classic client draws it. */
-function bar(post: XPost): string {
+/** A button of the bar without a count: Grok's, the bookmark's in a list, and "Share post". */
+function plain(shape: string, label: string, { testid = "", last = false } = {}) {
+  const id = testid ? ` data-testid="${testid}"` : "";
+  const menu = last ? ' aria-haspopup="menu" aria-expanded="false"' : "";
+  return `<div class="css-175oi2r r-18u37iz r-1h0z5md${last ? "" : " stand-in-apart"}"><button${id} aria-label="${label}"${menu} role="button" class="css-175oi2r r-1777fci r-bt1l66" type="button"><div dir="ltr" class="css-146c3p1 r-1awozwy r-6koalj" style="color: ${GREY};"><div class="css-175oi2r r-xoduu5">${icon(shape)}</div></div></button></div>`;
+}
+
+/** Where a post is drawn: on its own page, in a list, or in the picture view's panel as a reply. */
+type Place = "page" | "list" | "panel";
+
+/**
+ * The bar of a post's actions, as the classic client draws it. On the post's
+ * own page the bookmark has a column of its own, as the reply, the retweet
+ * and the like have (seen). In a list, Grok, the bookmark and "Share post"
+ * stand close together after the like's column, and a post may have no Grok
+ * there; a reply in the picture view's panel has "Share post" alone after it
+ * (seen in pictures).
+ */
+function bar(post: XPost, place: Place): string {
+  const current = place === "page";
   const liked = post.liked ?? false;
   const reposted = post.reposted ?? false;
-  const likes = liked ? 13 : 12;
-  const reposts = reposted ? 4 : 3;
-  return `<div role="group" aria-label="2 replies, ${reposts} reposts, ${likes} likes, 1 bookmark, 99 views" class="css-175oi2r r-1kbdv8c r-18u37iz r-1wtj0ep">${[
-    action({ testid: "reply", label: "2 Replies. Reply", shape: "reply", count: 2 }),
+  const likes = post.counts?.like ?? (liked ? 13 : 12);
+  const reposts = post.counts?.retweet ?? (reposted ? 4 : 3);
+  const replies = post.counts?.reply ?? 2;
+  const bookmarks = post.counts?.bookmark ?? 1;
+  return `<div role="group" aria-label="${replies || 0} replies, ${reposts || 0} reposts, ${likes} likes, ${bookmarks} bookmarks, 99 views" class="css-175oi2r${current ? " stand-in-current" : ""} r-1kbdv8c r-18u37iz r-1wtj0ep">${[
+    action({
+      testid: "reply",
+      label: `${replies || 0} Replies. Reply`,
+      shape: "reply",
+      count: replies,
+    }),
     action({
       testid: reposted ? "unretweet" : "retweet",
-      label: `${reposts} reposts. ${reposted ? "Reposted" : "Repost"}`,
+      label: `${reposts || 0} reposts. ${reposted ? "Reposted" : "Repost"}`,
       shape: "retweet",
       count: reposts,
       colour: reposted ? "rgb(0, 186, 124)" : GREY,
@@ -141,15 +216,25 @@ function bar(post: XPost): string {
       count: likes,
       colour: liked ? "rgb(249, 24, 128)" : GREY,
     }),
-    action({
-      testid: "bookmark",
-      label: "1 Bookmark. Bookmark",
-      shape: "bookmark",
-      count: 1,
-    }),
+    ...(current
+      ? [
+          action({
+            testid: "bookmark",
+            label: `${bookmarks} Bookmarks. Bookmark`,
+            shape: "bookmark",
+            count: bookmarks,
+          }),
+        ]
+      : []),
+    ...(place === "list"
+      ? [
+          post.withoutGrok ? "" : plain("grok", "Grok"),
+          plain("bookmark", "Bookmark", { testid: "bookmark" }),
+        ]
+      : []),
   ].join(
     "",
-  )}<div class="css-175oi2r" style="display: inline-grid;"><div class="css-175oi2r r-18u37iz r-1h0z5md"><button aria-label="Share post" aria-haspopup="menu" aria-expanded="false" role="button" class="css-175oi2r r-1777fci r-bt1l66" type="button"><div dir="ltr" class="css-146c3p1 r-1awozwy r-6koalj" style="color: ${GREY};"><div class="css-175oi2r r-xoduu5">${icon("share")}</div></div></button></div></div></div>`;
+  )}<div class="css-175oi2r" style="display: inline-grid;">${plain("share", "Share post", { last: true })}</div></div>`;
 }
 
 /** Who posted it: their name, their screen name, and where the post is in a list, its time. */
@@ -173,7 +258,10 @@ function quoted(post: XPost): string {
  * (`current`) its time comes after its text and what it quotes, with its
  * views; in a list it is in its head, beside who posted it.
  */
-export function xArticle(post: XPost, { current = false } = {}): string {
+export function xArticle(
+  post: XPost,
+  { current = false, panel = false }: { current?: boolean; panel?: boolean } = {},
+): string {
   const text = `<div data-testid="tweetText" lang="en" dir="auto" class="css-146c3p1"><span class="css-1jxf684">${escape(post.text)}</span></div>`;
   const quote = post.quotes ? quoted(post.quotes) : "";
   const more = `<div class="css-175oi2r r-18u37iz r-1h0z5md"><button aria-label="Grok actions" role="button" class="css-175oi2r r-1777fci" type="button"><div dir="ltr" class="css-146c3p1" style="color: ${GREY};"><div class="css-175oi2r r-xoduu5">${icon("caret")}</div></div></button><button data-testid="caret" aria-label="More" aria-haspopup="menu" aria-expanded="false" role="button" class="css-175oi2r r-1777fci" type="button"><div dir="ltr" class="css-146c3p1" style="color: ${GREY};"><div class="css-175oi2r r-xoduu5">${icon("caret")}</div></div></button></div>`;
@@ -181,7 +269,7 @@ export function xArticle(post: XPost, { current = false } = {}): string {
   const time = current
     ? `<div class="css-175oi2r r-18u37iz r-1q142lx">${timeLink(post, "7:22 AM · Dec 22, 2026")}<span class="css-1jxf684"> · </span><a href="/${escape(post.user)}/status/${post.id}/analytics" role="link" class="css-175oi2r"><span class="css-1jxf684">99 Views</span></a></div>`
     : "";
-  return `<article role="article" tabindex="0" data-testid="tweet" class="css-175oi2r r-18u37iz r-1udh08x" data-stand-in-id="${post.id}" data-stand-in-user="${escape(post.user)}"><div class="css-175oi2r r-eqz5dr r-16y2uox r-1wbh5a2">${head}${text}${quote}${time}${bar(post)}</div></article>`;
+  return `<article role="article" tabindex="0" data-testid="tweet" class="css-175oi2r r-18u37iz r-1udh08x" data-stand-in-id="${post.id}" data-stand-in-user="${escape(post.user)}">${current ? "" : '<div class="stand-in-avatar"></div>'}<div class="css-175oi2r r-eqz5dr r-16y2uox r-1wbh5a2">${head}${text}${quote}${time}${bar(post, current ? "page" : panel ? "panel" : "list")}</div></article>`;
 }
 
 /**
@@ -202,20 +290,34 @@ export function xSignedOutArticle(post: XPost): string {
  */
 const STYLE = `<style>
   body { margin: 0; background: #000; color: #e7e9ea; font: 15px/20px -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
-  main { max-width: 600px; margin: 0 auto; border-inline: 1px solid #2f3336; }
+  main { box-sizing: border-box; max-width: 600px; margin: 0 auto; border-inline: 1px solid #2f3336; }
+  aside { position: absolute; top: 12px; left: calc(50% + 330px); width: 280px; } @media (max-width: 1240px) { aside { display: none; } }
+  [role="tablist"] { display: flex; justify-content: space-around; border-bottom: 1px solid #2f3336; color: #71767b; }
+  [role="tab"] { position: relative; padding: 16px; } [role="tab"][aria-selected="true"] { color: #e7e9ea; font-weight: 700; }
+  .stand-in-line { position: absolute; inset: auto 16px 0; height: 4px; border-radius: 9999px; }
+  .stand-in-avatar { flex: none; width: 40px; height: 40px; margin-right: 8px; border-radius: 50%; background: #2f3336; }
   article { display: block; padding: 12px 16px; border-bottom: 1px solid #2f3336; }
   a { color: inherit; text-decoration: none; }
   .css-175oi2r, .css-g5y9jx { display: flex; flex-direction: column; box-sizing: border-box; min-width: 0; }
   .r-18u37iz { flex-direction: row; } .r-1h0z5md { justify-content: flex-start; } .r-13awgt0 { flex: 1 1 0%; }
+  .r-eqz5dr { flex-direction: column; } .r-16y2uox { flex-grow: 1; } .r-1wbh5a2 { flex-shrink: 1; }
   .r-1wtj0ep { justify-content: space-between; } .r-1awozwy { align-items: center; }
-  .r-1kbdv8c { margin-top: 12px; max-width: 425px; }
+  /* The timeline's columns and its group at the right, as measured: 146px apart, and about 31px. */
+  .r-1kbdv8c { margin-top: 12px; gap: 4px; } .stand-in-apart { margin-right: 8px; }
+  /* A post's own page: its icons are larger, and its bar has 4px at each end, as measured. */
+  .stand-in-current { padding-inline: 4px; } .stand-in-current .r-xoduu5 > svg { font-size: 18px; }
+  /* The picture view: the picture, and the panel beside it, as wide as measured. */
+  .stand-in-view { display: flex; height: 100vh; max-width: none; border: 0; }
+  .stand-in-picture { flex: 1; display: flex; flex-direction: column; min-width: 0; } .stand-in-picture > div:first-child { flex: 1; background: linear-gradient(#2f4858, #86bbd8); }
+  .stand-in-picture > [role="group"] { align-self: center; width: 600px; margin: 12px; }
+  .stand-in-panel { flex: none; box-sizing: border-box; width: 349px; border-left: 1px solid #2f3336; overflow-y: auto; scrollbar-width: none; }
   .r-b88u0q { font-weight: 700; } .r-1jxf684, .css-1jxf684 { color: inherit; }
   [data-testid="User-Name"] { gap: 4px; color: #71767b; } [data-testid="User-Name"] a:first-child { color: #e7e9ea; }
   [data-testid="tweetText"] { display: block; margin: 4px 0; }
   .r-adacv { margin-top: 12px; color: #71767b; }
   .r-g6ijar { margin-top: 4px; padding: 12px; border: 1px solid #2f3336; border-radius: 16px; color: #e7e9ea; }
   .r-1q142lx { margin-top: 12px; gap: 4px; color: #71767b; }
-  button.r-1777fci { all: unset; cursor: pointer; display: inline-flex; align-items: center; }
+  button.r-1777fci { all: unset; cursor: pointer; display: inline-flex; flex-shrink: 0; min-width: 0; align-items: center; }
   .css-146c3p1 { display: flex; flex-direction: row; align-items: center; font-size: 13px; }
   .r-xoduu5 { display: inline-flex; position: relative; }
   .r-xoduu5 > svg { width: 1.25em; height: 1.25em; font-size: 15px; fill: currentColor; padding: 8px; margin: -8px; border-radius: 9999px; }
@@ -223,23 +325,37 @@ const STYLE = `<style>
   [data-testid="retweet"]:hover .css-146c3p1 { color: rgb(0, 186, 124) !important; }
   [data-testid="like"]:hover .css-146c3p1 { color: rgb(249, 24, 128) !important; }
   [data-testid="reply"]:hover svg, [data-testid="bookmark"]:hover svg { background: rgb(29 155 240 / 0.1); }
-  .r-1udh08x span { padding-left: 4px; }
+  .r-xoduu5.r-1udh08x { overflow: hidden; } .r-xoduu5.r-1udh08x > span { padding-left: 4px; }
   #layers [role="menu"] { position: absolute; z-index: 10; min-width: 220px; padding: 4px 0; background: #000; border-radius: 12px; box-shadow: rgb(255 255 255 / 0.2) 0 0 15px, rgb(255 255 255 / 0.15) 0 0 3px 1px; }
   #layers [role="menuitem"] { display: flex; padding: 12px 16px; font-weight: 700; cursor: pointer; }
   #layers [role="menuitem"]:hover { background: rgb(22 24 28); }
   [role="dialog"] { position: fixed; inset: 30% auto auto 50%; transform: translateX(-50%); padding: 32px; background: #000; border: 1px solid #2f3336; border-radius: 16px; }
 </style>`;
 
+/** The tabs over a timeline: the one shown has a line under it in the accent (seen in a picture). */
+const tabs = (accent: string) =>
+  `<div role="tablist"><div role="tab" aria-selected="true">For you<div class="stand-in-line" style="background-color: ${accent};"></div></div><div role="tab" aria-selected="false">Following</div></div>`;
+
+/** The column beside the posts, whose "Show more" is in the accent (seen in a picture). */
+const sidebar = (accent: string) =>
+  `<aside data-testid="sidebarColumn"><h2 style="color: rgb(231, 233, 234);">What’s happening</h2><a href="/explore/tabs/for-you" role="link" class="css-175oi2r"><div dir="ltr" class="css-146c3p1" style="color: ${accent};"><span class="css-1jxf684">Show more</span></div></a></aside>`;
+
 /** A page of X's, as its server sends it, with the stand-in's script where the browser runs it. */
 export function xPage({
   title,
   articles,
   signedOut = false,
+  list = false,
+  accent = BLUE,
   script = "",
 }: {
   title: string;
   articles: string[];
   signedOut?: boolean;
+  /** A timeline, with its tabs over it. */
+  list?: boolean;
+  /** The colour the account chose for its X. */
+  accent?: string;
   /** The stand-in's script, for a browser: none in a unit test, which runs `xScript` itself. */
   script?: string;
 }): string {
@@ -255,7 +371,8 @@ ${STYLE}
 </head>
 <body>
 ${top}
-<main>${articles.join("")}</main>
+<main>${list ? tabs(accent) : ""}${articles.join("")}</main>
+${signedOut ? "" : sidebar(accent)}
 <div id="layers"></div>
 ${script}
 </body></html>`;
@@ -264,21 +381,56 @@ ${script}
 /** A post's own page, `/<user>/status/<id>`: the classic client's, or signed out the new client's. */
 export function xPostPage(
   post: XPost,
-  { signedOut = false, script = "" } = {},
+  {
+    signedOut = false,
+    accent,
+    script = "",
+  }: { signedOut?: boolean; accent?: string; script?: string } = {},
 ): string {
   return xPage({
     title: `${post.name} on X: "${post.text}"`,
     articles: [signedOut ? xSignedOutArticle(post) : xArticle(post, { current: true })],
     signedOut,
+    accent,
     script,
   });
 }
 
+/**
+ * The picture view, `/<user>/status/<id>/photo/1`, as a click on a picture
+ * opens it: the picture with a bar of its own under it, and at the right a
+ * panel with the post and its replies (seen in a picture). That the bar under
+ * the picture is in no `article` is inferred.
+ */
+export function xPicturePage(
+  post: XPost,
+  replies: readonly XPost[],
+  { accent, script = "" }: { accent?: string; script?: string } = {},
+): string {
+  const view = `<div class="stand-in-picture"><div></div>${bar(post, "panel")}</div><div class="stand-in-panel">${[
+    xArticle(post, { current: true }),
+    ...replies.map((reply) => xArticle(reply, { panel: true })),
+  ].join("")}</div>`;
+  return xPage({
+    title: `${post.name} on X: "${post.text}"`,
+    articles: [view],
+    accent,
+    script,
+  })
+    .replace("<main>", '<main class="stand-in-view">')
+    .replace(/<aside.*<\/aside>/, "");
+}
+
 /** A list of posts, as the owner's timeline shows them. */
-export function xListPage(posts: readonly XPost[], { script = "" } = {}): string {
+export function xListPage(
+  posts: readonly XPost[],
+  { accent, script = "" }: { accent?: string; script?: string } = {},
+): string {
   return xPage({
     title: "Home / X",
     articles: posts.map((post) => xArticle(post)),
+    list: true,
+    accent,
     script,
   });
 }
@@ -358,8 +510,10 @@ export function xScript(
     const shown = button.querySelector(
       '[data-testid="app-text-transition-container"] span',
     );
-    const n = Number(shown?.textContent ?? 0) + step;
-    if (shown) shown.textContent = String(n);
+    // "1.3K" stays "1.3K", as one more does not show in it.
+    const was = shown?.textContent ?? "";
+    const n = Number.isNaN(Number(was)) ? was : String(Number(was) + step);
+    if (shown) shown.textContent = n;
     button.setAttribute("aria-label", `${n} ${noun}. ${verb}`);
     const face = button.querySelector<HTMLElement>('div[dir="ltr"]');
     if (face) face.style.color = colour;

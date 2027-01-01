@@ -14,7 +14,13 @@ import { SHARE_ICON } from "../../../twitter-nhanced/icon";
 import { askFollow } from "../../follow";
 import { workLink } from "../../link";
 import type { Settings } from "../../settings";
-import { type Followed, sharedWords, undoneWords } from "../../words";
+import {
+  fellShort,
+  type Followed,
+  sharedWords,
+  UNDER_WAY,
+  undoneWords,
+} from "../../words";
 import { labelOf } from "../share-button";
 import type { Press } from "../steps";
 import { stepToast } from "../toast";
@@ -70,11 +76,11 @@ export function createShareButton({
   async function followArtist(
     id: string,
     userId: string,
-    artist: string,
+    artist: string | null,
     say: (words: string) => void,
   ): Promise<Followed> {
     if ((await store.followed(userId)) === true) return "already";
-    const following = `Following ${artist}…`;
+    const following = UNDER_WAY.follow(artist);
     say(following);
     return follow(id, (step) =>
       say(step === "waiting" ? "Waiting for the share before it…" : following),
@@ -86,14 +92,16 @@ export function createShareButton({
     try {
       await copying;
     } catch {
-      said.end("The link could not be copied, so nothing else was done.");
+      said.end("The link could not be copied, so nothing else was done.", {
+        failed: true,
+      });
       return;
     }
     const follows = kept.follow;
-    said.step("Copied the link. Bookmarking…");
+    said.step(UNDER_WAY.share);
     const marked = await store.setBookmark(id, true, press);
     if (!("bookmark" in marked)) {
-      said.end(sharedWords(marked));
+      said.end(sharedWords(marked), { failed: fellShort(marked) });
       return;
     }
     const work = await store.load(id);
@@ -102,8 +110,16 @@ export function createShareButton({
     if (follows && !work) followed = "unknown";
     // Nobody follows themselves.
     else if (follows && work && work.userId !== store.self)
-      followed = await followArtist(id, work.userId, artist ?? "the artist", said.step);
-    said.end(sharedWords({ bookmark: marked.bookmark, follow: followed, artist }));
+      followed = await followArtist(id, work.userId, artist, said.step);
+    const shared = { bookmark: marked.bookmark, follow: followed, artist };
+    said.end(sharedWords(shared), { failed: fellShort(shared) });
+  }
+
+  async function takeBack(id: string, press: Press) {
+    const said = stepToast();
+    said.step(UNDER_WAY.undo);
+    const undone = await store.setBookmark(id, false, press);
+    said.end(undoneWords(undone), { failed: fellShort(undone) });
   }
 
   async function clicked() {
@@ -116,7 +132,7 @@ export function createShareButton({
     draw();
     try {
       if (copying) await share(id, press, copying);
-      else stepToast().end(undoneWords(await store.setBookmark(id, false, press)));
+      else await takeBack(id, press);
     } finally {
       busy.delete(id);
       draw();

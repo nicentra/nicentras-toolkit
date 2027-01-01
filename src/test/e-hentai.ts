@@ -100,17 +100,19 @@ function popUp(URL,w,h) {
 function search_presubmit(){var a=document.getElementById("f_search");a.value||a.setAttribute("disabled",1);}
 </script>`;
 
-/** The few colours of each site that the tool takes from the page. */
+/** The few colours of each site that the tool takes from the page, and stands on. */
 function style(host: EHentaiHost): string {
-  const [background, text, field] =
+  // `ground` is the page's over the body's, as both sites' searches have it.
+  const [background, text, field, ground] =
     host === "exhentai.org"
-      ? ["#34353b", "#dddddd", "#43464e"]
-      : ["#e3e0d1", "#5c0d12", "#edebdf"];
+      ? ["#34353b", "#f1f1f1", "#43464e", "#4f535b"]
+      : ["#e3e0d1", "#5c0d12", "#edebdf", "#edebdf"];
   return `<style>
   body { margin: 0; background: ${background}; color: ${text}; font: 8pt Arial, Helvetica, sans-serif; text-align: center; }
   a { color: ${text}; }
   input[type="text"], input[type="button"], input[type="submit"], select { background: ${field}; color: ${text}; border: 1px solid ${text}; border-radius: 3px; margin: 3px 1px; padding: 1px 3px; font-size: 9pt; }
   .ido { width: 98%; margin: 0 auto; }
+  .ido, .stuffbox { background: ${ground}; }
 </style>`;
 }
 

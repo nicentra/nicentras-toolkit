@@ -12,6 +12,7 @@ import {
   Images,
   Pause,
   Play,
+  Settings as Gear,
   Tag,
 } from "lucide";
 import { h, iconElement } from "@/page/h";
@@ -72,9 +73,10 @@ export function createBar({
   onBookmark,
   onPlay,
   copyLink,
+  onSettings,
 }: {
   signedIn: boolean;
-  /** The share button, the last of the bar. */
+  /** The share button, after the link's copy. */
   share: HTMLElement;
   /** What covers the page: the tags close on a press elsewhere in it. */
   overlay: HTMLElement;
@@ -82,6 +84,8 @@ export function createBar({
   onPlay: () => void;
   /** Copy the work's link: whether that went through. */
   copyLink: () => Promise<boolean>;
+  /** Open the preview's settings. */
+  onSettings: () => void;
 }): Bar {
   let known: Known | null = null;
   /** What the panel of tags shows: the work, and whether with its tags' English. */
@@ -152,6 +156,23 @@ export function createBar({
     },
     icon(Copy),
   );
+  // The way to turn the preview off, or slow it down, from where it opens by
+  // itself (#97). A click of the owner's, never one a script of pixiv's makes.
+  const gear = h(
+    "button",
+    {
+      type: "button",
+      class: "pnx-lb-btn pnx-lb-settings",
+      title: "Preview settings",
+      "aria-label": "Preview settings",
+      on: {
+        click: (event) => {
+          if (event.isTrusted) onSettings();
+        },
+      },
+    },
+    icon(Gear),
+  );
   const element = h("div", { class: "pnx-lb-bar" }, [
     h("div", { class: "pnx-lb-known" }, [
       counter,
@@ -168,7 +189,7 @@ export function createBar({
       play,
       tagsButton,
       open,
-      h("div", { class: "pnx-lb-links" }, [copy, share]),
+      h("div", { class: "pnx-lb-links" }, [copy, share, gear]),
     ]),
   ]);
 

@@ -12,6 +12,13 @@
  * is no Tailwind: the site's page has its own styles.
  */
 html.nexh-ui {
+  /*
+   * The script's red, for words: mixed with the text it stands among, dark on
+   * the one site and light on the other, as the red itself is hard to read on
+   * both. In the dialog and the toasts it is on the body's ground.
+   */
+  --nexh-red: color-mix(in srgb, #e53935 55%, currentcolor);
+
   [class*="nexh-"][hidden],
   [id^="nexh_"][hidden] {
     display: none !important;
@@ -93,9 +100,13 @@ html.nexh-ui {
   .nexh-tr-status:empty {
     display: none;
   }
-  .nexh-tr-status.error {
-    color: #e53935;
+  /* What came of it, where a step under way is slanted. */
+  .nexh-tr-status:is(.done, .error) {
     font-style: normal;
+  }
+  /* More of the text than in the dialog: ExHentai's page is lighter than its body. */
+  .nexh-tr-status.error {
+    color: color-mix(in srgb, #ff5252 35%, currentcolor);
     font-weight: bold;
   }
 
@@ -252,7 +263,7 @@ html.nexh-ui {
     font-size: 11px;
   }
   #nexh_panel .nexh-counter.warn {
-    color: #e53935;
+    color: var(--nexh-red);
     font-weight: bold;
   }
   #nexh_panel .nexh-footer-btns {
@@ -315,7 +326,7 @@ html.nexh-ui {
     cursor: pointer;
   }
   #nexh_panel input.nexh-invalid {
-    outline: 2px solid #e53935;
+    outline: 2px solid var(--nexh-red);
   }
 
   /* ---- Toasts ------------------------------------------------------------- */
@@ -341,7 +352,7 @@ html.nexh-ui {
     transform: translate(-50%, 0);
   }
   .nexh-toast-error {
-    border-color: #e53935;
+    border-color: var(--nexh-red);
     font-weight: bold;
   }
 }

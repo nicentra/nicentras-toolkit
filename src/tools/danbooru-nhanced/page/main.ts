@@ -72,8 +72,9 @@ export async function start({
   });
   if (bar) initTagButtons(bar, signal);
   showTagButtons(kept.tagButtons);
-  // A share of a source on X copies a link at Twitter nHanced's address (#76),
-  // and one on pixiv at Pixiv nHanced's (#80).
+  // A share of a source on Twitter copies a link at Twitter nHanced's address
+  // (#76), and one on pixiv at Pixiv nHanced's (#80). Each follows where its
+  // tool does, which the button's words say (#97).
   const linkHosts = {
     x: await twitterSettings.get("linkHost"),
     pixiv: await pixivSettings.get("linkHost"),
@@ -84,12 +85,25 @@ export async function start({
   pixivSettings.watch("linkHost", (value) => {
     linkHosts.pixiv = value;
   });
+  const follows = {
+    x: await twitterSettings.get("follow"),
+    pixiv: await pixivSettings.get("follow"),
+  };
+  twitterSettings.watch("follow", (value) => {
+    follows.x = value;
+    preview.share.refresh();
+  });
+  pixivSettings.watch("follow", (value) => {
+    follows.pixiv = value;
+    preview.share.refresh();
+  });
   const preview = startPreview({
     user,
     kept,
     keep,
     navigate,
     linkHosts: () => linkHosts,
+    follows: () => follows,
     signal,
   });
   document.body.append(

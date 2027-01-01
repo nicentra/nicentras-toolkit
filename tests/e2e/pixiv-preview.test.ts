@@ -9,6 +9,7 @@ import { By, Key, until, type WebDriver } from "selenium-webdriver";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { PIXIV_FEED, PIXIV_FEED_PATH } from "../../src/test/pixiv.ts";
 import { startFirefox, type Toolkit } from "./firefox.ts";
+import { showsTool } from "./pages.ts";
 import {
   PIXIV,
   PIXIV_FILES,
@@ -264,4 +265,58 @@ it("bookmarks by pixiv's own heart, and shares, following the artist in the hidd
   // The preview stayed, and the tab strip shows the feed alone.
   await shows(driver, regular(9102));
   expect(await toolkit.shownTabs()).toEqual([`https://${PIXIV}${PIXIV_FEED_PATH}`]);
+});
+
+it("opens its settings from the gear in its bar, in one tab, which it brings back to them", async () => {
+  const { driver } = toolkit;
+  await openFeed(driver);
+  // Another thumbnail than the last test's, which the pointer rests on still.
+  await hover(driver, 9102);
+  await shows(driver, regular(9102));
+  const feed = await driver.getWindowHandle();
+  const tabs = await driver.getAllWindowHandles();
+  const gear = () =>
+    driver.findElement(By.css('.pnx-lb.pnx-open [aria-label="Preview settings"]'));
+  /** Wait for the tab the gear opened to show the preview's group, below the bar of the page's search. */
+  const showsGroup = async () => {
+    await showsTool(driver, "Pixiv nHanced");
+    await driver.wait(
+      async () =>
+        (await driver.executeScript<boolean>(
+          `const group = document.getElementById("pixiv-nhanced/preview");
+           const top = group?.getBoundingClientRect().top ?? -1;
+           return location.hash === "#pixiv-nhanced/preview" && top >= 0 && top < innerHeight / 2;`,
+        )) ?? false,
+      10_000,
+      "The options page does not show the preview's group.",
+    );
+  };
+
+  // A script of the page clicks it, which is no click of the owner's.
+  await driver.executeScript("arguments[0].click()", await gear());
+  await gear().click();
+  await driver.wait(
+    async () => (await driver.getAllWindowHandles()).length > tabs.length,
+    10_000,
+    "The options page was not opened.",
+  );
+  const opened = (await driver.getAllWindowHandles()).filter(
+    (handle) => !tabs.includes(handle),
+  );
+  expect(opened).toHaveLength(1);
+  await driver.switchTo().window(opened[0] as string);
+  await showsGroup();
+
+  // Another tool's page there, and the gear brings it back, without a load.
+  await driver.findElement(By.css('a[href="#media-toolkit"]')).click();
+  await showsTool(driver, "Media Toolkit");
+  await driver.executeScript("window.loadedOnce = true;");
+  await driver.switchTo().window(feed);
+  await gear().click();
+  await driver.switchTo().window(opened[0] as string);
+  await showsGroup();
+  expect(await driver.executeScript("return window.loadedOnce === true;")).toBe(true);
+  expect(await driver.getAllWindowHandles()).toHaveLength(tabs.length + 1);
+  await driver.close();
+  await driver.switchTo().window(feed);
 });

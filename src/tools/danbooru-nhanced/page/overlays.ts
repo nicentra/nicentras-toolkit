@@ -3,6 +3,7 @@
 // toast (`toast`).
 import { X } from "lucide";
 import { openModal } from "@/page/dialog";
+import { stayOf } from "@/page/toast";
 import { type Child, h, iconButton } from "./h";
 
 /** The one menu or panel that is open under a control of the bar. */
@@ -179,7 +180,7 @@ export function stepToast(): {
             if (stack && !stack.childElementCount) stack.remove();
           }, 250);
         },
-        type === "error" ? 8000 : 6000,
+        stayOf(message, type === "error"),
       );
     },
   };

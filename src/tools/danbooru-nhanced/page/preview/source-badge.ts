@@ -1,15 +1,14 @@
-// The badge of a source's site in the preview's bar (#81), right before the
-// share button and shown wherever it is, for a source on Twitter or on
-// pixiv; a source elsewhere has none. It names the site in the bar's small
-// type, as lucide has no icon of either. On Twitter it shows what Twitter
-// nHanced saw of the post in this browser (`seen.ts`): the like and the
-// retweet, each lit where it was seen so and dim where not, in Twitter's
-// own colours. On pixiv it shows whether pixiv says the work is bookmarked
-// (Pixiv nHanced's `isBookmarked`): the heart, lit in pixiv's red where it
-// is and dim where not, and none where that is being asked or could not be
-// told.
+// The badge of a source's site in the preview's bar (#81), for a source on
+// Twitter or on pixiv: marks alone, right before the share button, whose
+// state they explain (#97). The link beside it names the site. On Twitter
+// they are what Twitter nHanced saw of the post in this browser (`seen.ts`):
+// the like and the retweet, each lit where it was seen so and dim where not,
+// in Twitter's own colours. On pixiv it is whether pixiv says the work is
+// bookmarked (Pixiv nHanced's `isBookmarked`): the heart, lit in pixiv's red
+// where it is and dim where not. Where that is being asked or could not be
+// told, there is no mark, and so no badge, as for a source elsewhere.
 //
-// What it shows is said in words too, as its name and its tip: "On
+// What it shows is said in words, as its name and its tip: "On
 // Twitter: seen liked and retweeted, 2 hours ago", "On pixiv: bookmarked".
 // On Twitter it says "seen", never "not liked": a post liked on the phone
 // and never seen here is not seen.
@@ -48,15 +47,17 @@ export type Known = { seen?: Seen | null; bookmarked?: boolean | null };
 
 /**
  * What the badge says of a source: its site, and on Twitter what was seen
- * of the post and when, on pixiv whether the work is bookmarked. Null for a
- * source elsewhere, which has no badge.
+ * of the post and when, on pixiv whether the work is bookmarked. Null where
+ * there is no badge: for a source elsewhere, and on pixiv until it is known
+ * whether the work is bookmarked.
  */
 export function badgeWords(kind: SourceKind, known: Known, now: number): string | null {
   if (kind.kind === "other") return null;
   const site = `On ${SITE_NAMES[kind.kind]}`;
   if (kind.kind === "pixiv") {
     const { bookmarked } = known;
-    if (typeof bookmarked !== "boolean") return site;
+    // A dim heart would say "not bookmarked".
+    if (typeof bookmarked !== "boolean") return null;
     return `${site}: ${bookmarked ? "bookmarked" : "not bookmarked"}`;
   }
   const { seen } = known;
@@ -80,7 +81,6 @@ export type SourceBadge = {
 export function createSourceBadge({
   now = Date.now,
 }: { now?: () => number } = {}): SourceBadge {
-  const name = h("span", { class: "dbx-lb-site-name" });
   /** A mark of what was seen: lit where it was seen so. */
   const mark = (node: IconNode, what: string) =>
     h("span", { class: `dbx-lb-site-mark dbx-lb-site-${what}` }, icon(node));
@@ -88,7 +88,6 @@ export function createSourceBadge({
   const retweeted = mark(Repeat2, "retweeted");
   const bookmarked = mark(Heart, "bookmarked");
   const element = h("span", { class: "dbx-lb-site", role: "img", hidden: true }, [
-    name,
     liked,
     retweeted,
     bookmarked,
@@ -99,14 +98,12 @@ export function createSourceBadge({
     element.hidden = words === null;
     if (kind.kind === "other" || words === null) return;
     element.dataset.site = kind.kind === "x" ? "twitter" : kind.kind;
-    name.textContent = SITE_NAMES[kind.kind];
     element.setAttribute("aria-label", words);
     element.title = words;
     liked.hidden = retweeted.hidden = kind.kind !== "x";
     liked.classList.toggle("dbx-lit", !!known.seen?.liked);
     retweeted.classList.toggle("dbx-lit", !!known.seen?.retweeted);
-    // Where pixiv was not asked yet, or could not tell, a dim heart would say "not bookmarked".
-    bookmarked.hidden = kind.kind !== "pixiv" || typeof known.bookmarked !== "boolean";
+    bookmarked.hidden = kind.kind !== "pixiv";
     bookmarked.classList.toggle("dbx-lit", known.bookmarked === true);
   }
 
