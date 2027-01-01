@@ -9,6 +9,10 @@
 // Firefox takes that certificate because the tests' WebDriver session accepts
 // any (`acceptInsecureCerts`). Every other host is refused.
 //
+// A stand-in at a plain `http://` address that is not this machine's, as a
+// server of the owner's at home has one, is there by that address. Firefox
+// treats such a one otherwise than it does `127.0.0.1`.
+//
 // Firefox sends nothing for `localhost` and `127.0.0.1` through a proxy (unless
 // `network.proxy.allow_hijacking_localhost` is set, which it is not), so the
 // stand-ins there are reached as they always were.
@@ -24,7 +28,8 @@ import { promisify } from "node:util";
 /**
  * The stand-ins at real addresses, by host: what answers a request for
  * `https://<host>/…`. A test of a site adds its host here
- * (`startFirefox({ sites: { "danbooru.donmai.us": danbooru.answer } })`).
+ * (`startFirefox({ sites: { "danbooru.donmai.us": danbooru.answer } })`). One
+ * over plain HTTP is there by its origin (`"http://nas.example:9091"`).
  */
 export type Sites = Record<string, RequestListener>;
 
@@ -38,7 +43,7 @@ export type Proxy = {
 
 /** Start the proxy on 127.0.0.1, with the stand-ins of `sites`. */
 export async function startProxy(sites: Sites): Promise<Proxy> {
-  const hosts = Object.keys(sites);
+  const hosts = Object.keys(sites).filter((site) => !site.startsWith("http://"));
   const tls = hosts.length ? await certificateFor(hosts) : null;
   const refused: string[] = [];
   const tunnels = new Set<Socket>();
@@ -56,9 +61,17 @@ export async function startProxy(sites: Sites): Promise<Proxy> {
     site(request, response);
   });
 
-  // A request for a plain http:// address is no tunnel: nothing answers it.
+  // A request for a plain http:// address is no tunnel: it names it whole.
   const proxy = createServer((request, response) => {
-    refused.push(request.url ?? "");
+    const asked = request.url ?? "";
+    const { origin, pathname, search } = new URL(asked, "http://nowhere.example");
+    const site = Object.hasOwn(sites, origin) ? sites[origin] : undefined;
+    if (site) {
+      request.url = pathname + search;
+      site(request, response);
+      return;
+    }
+    refused.push(asked);
     response.writeHead(403, { "Content-Type": "text/plain" });
     response.end("The tests' proxy reaches only their stand-ins.");
   });

@@ -237,6 +237,8 @@ export type TransmissionServer = StandIn &
   Pick<TransmissionStandIn, "arrived" | "added" | "renamed"> & {
     /** Its RPC's address, as the options page is given it. */
     rpc: string;
+    /** What answers a request, for the proxy to have it at another address as well. */
+    answer: RequestListener;
   };
 
 /**
@@ -248,7 +250,7 @@ export async function standInTransmission(
   options: TransmissionOptions = {},
 ): Promise<TransmissionServer> {
   const transmission = transmissionAnswering(options);
-  const server = createServer(async (request, response) => {
+  const answer = async (request: IncomingMessage, response: ServerResponse) => {
     const chunks: Buffer[] = [];
     for await (const chunk of request) chunks.push(chunk as Buffer);
     if (request.method !== "POST" || request.url !== "/transmission/rpc") {
@@ -266,10 +268,11 @@ export async function standInTransmission(
     if (response.destroyed) return;
     response.writeHead(answered.status, answered.headers);
     response.end(answered.body);
-  });
-  const standIn = await listen(server, "127.0.0.1");
+  };
+  const standIn = await listen(createServer(answer), "127.0.0.1");
   return {
     ...standIn,
+    answer: (request, response) => void answer(request, response),
     rpc: `${standIn.url}/transmission/rpc`,
     arrived: transmission.arrived,
     added: transmission.added,
