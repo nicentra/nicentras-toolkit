@@ -94,6 +94,44 @@ export async function showsTool(driver: WebDriver, title: string): Promise<void>
 }
 
 /**
+ * How well the words of an element stand out from what is under them, as
+ * WCAG counts it (4.5 is enough for words): its colour, as see-through as it
+ * is, over the grounds of all it stands in.
+ */
+export function contrastOf(driver: WebDriver, element: WebElement): Promise<number> {
+  return driver.executeScript<number>(
+    `const stack = [];
+     for (let at = arguments[0]; at; at = at.parentElement) stack.unshift(at);
+     const canvas = Object.assign(document.createElement("canvas"), { width: 1, height: 1 });
+     const pen = canvas.getContext("2d", { willReadFrequently: true });
+     const luminance = () => {
+       const [r, g, b] = [...pen.getImageData(0, 0, 1, 1).data].map((value) => {
+         const v = value / 255;
+         return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+       });
+       return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+     };
+     const fill = (colour, alpha) => {
+       pen.globalAlpha = alpha;
+       pen.fillStyle = colour;
+       pen.fillRect(0, 0, 1, 1);
+     };
+     fill("#fff", 1);
+     let alpha = 1;
+     for (const each of stack) {
+       const style = getComputedStyle(each);
+       alpha *= Number(style.opacity);
+       fill(style.backgroundColor, alpha);
+     }
+     const under = luminance();
+     fill(getComputedStyle(arguments[0]).color, alpha);
+     const words = luminance();
+     return (Math.max(under, words) + 0.05) / (Math.min(under, words) + 0.05);`,
+    element,
+  );
+}
+
+/**
  * Run `body`, the body of an async function, on the extension's page open in
  * the current tab, where `browser` is the extension's API, and give back what
  * it returns. `args` are its `args`. What only a test does to the browser (a

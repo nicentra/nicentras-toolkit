@@ -4,7 +4,7 @@
 // a line of each kind: a step under way, an end, and what stood in the way.
 import { By } from "selenium-webdriver";
 import { GALLERY } from "../../src/test/e-hentai.ts";
-import { EHENTAI, TRACKER_COOKIE } from "../../tests/e2e/e-hentai.ts";
+import { EHENTAI, EXHENTAI, TRACKER_COOKIE } from "../../tests/e2e/e-hentai.ts";
 import { inExtension, type } from "../../tests/e2e/pages.ts";
 import type { Scene, State } from "./scene.ts";
 
@@ -49,17 +49,20 @@ function transmissionAt(url: string, password = PASSWORD) {
   };
 }
 
+/** A search with an artist, two tags and a word. */
+const QUERY = 'a:"stand-in artist"$ f:glasses l:english "lighthouse"';
+/** One with more tags than the sites take. */
+const TOO_MUCH = `${QUERY} f:ponytail f:twintails m:beard m:glasses`;
+
 /** The search, with a query typed, and the builder's button drawn. */
-async function search(scene: Scene): Promise<void> {
+async function search(scene: Scene, host = EHENTAI, query = QUERY): Promise<void> {
   await scene.keep(KEPT);
-  await scene.driver.get(
-    `https://${EHENTAI}/?f_search=${encodeURIComponent('f:glasses l:english "lighthouse"')}`,
-  );
+  await scene.driver.get(`https://${host}/?f_search=${encodeURIComponent(query)}`);
   await scene.waitFor(By.id("nexh_qb_btn"), "The query builder's button");
 }
 
-async function builder(scene: Scene): Promise<void> {
-  await search(scene);
+async function builder(scene: Scene, host = EHENTAI, query = QUERY): Promise<void> {
+  await search(scene, host, query);
   await scene.driver.findElement(By.id("nexh_qb_btn")).click();
   await scene.waitFor(By.css("dialog#nexh_panel[open]"), "The query builder");
 }
@@ -73,6 +76,7 @@ async function torrents(
   scene: Scene,
   [first, second]: [Record<string, unknown>, Record<string, unknown>],
   said: [RegExp, RegExp],
+  host = EHENTAI,
 ): Promise<void> {
   const { driver } = scene;
   // The owner is signed in to the tracker, outside containers.
@@ -87,7 +91,7 @@ async function torrents(
     TRACKER_COOKIE.value,
   );
   await driver.get(
-    `https://${EHENTAI}/gallerytorrents.php?gid=${GALLERY.gid}&t=${GALLERY.token}`,
+    `https://${host}/gallerytorrents.php?gid=${GALLERY.gid}&t=${GALLERY.token}`,
   );
   const buttons = By.css("input.nexh-tr-btn");
   const lines = By.css(".nexh-tr-status");
@@ -107,6 +111,25 @@ async function torrents(
       60_000,
     );
   }
+}
+
+/** The first torrent sent with a wrong password; the second where nothing answers. */
+async function torrentsFailed(scene: Scene, host: string): Promise<void> {
+  const guarded = await scene.transmission({
+    username: USERNAME,
+    password: PASSWORD,
+  });
+  const gone = await scene.transmission();
+  await gone.close();
+  await torrents(
+    scene,
+    [transmissionAt(guarded.rpc, "not the password"), transmissionAt(gone.rpc)],
+    [
+      /^Transmission rejected the username or password\.$/,
+      /^Could not reach Transmission\.$/,
+    ],
+    host,
+  );
 }
 
 /** The tool's page of the options page, with the lists and Transmission's settings kept. */
@@ -144,7 +167,20 @@ export const EH_NHANCED_STATES: State[] = [
       );
     },
   },
-  { tool, name: "builder", page: "site", reach: builder },
+  { tool, name: "builder", page: "site", reach: (scene) => builder(scene) },
+  {
+    // Past the site's limit, which the count under the query says.
+    tool,
+    name: "builder-over",
+    page: "site",
+    reach: (scene) => builder(scene, EHENTAI, TOO_MUCH),
+  },
+  {
+    tool,
+    name: "builder-over-exhentai",
+    page: "site",
+    reach: (scene) => builder(scene, EXHENTAI, TOO_MUCH),
+  },
   {
     tool,
     name: "artist-suggestions",
@@ -184,25 +220,15 @@ export const EH_NHANCED_STATES: State[] = [
     },
   },
   {
-    // The first torrent with a wrong password; the second where nothing answers.
     tool,
     name: "torrents-failed",
     page: "site",
-    reach: async (scene) => {
-      const guarded = await scene.transmission({
-        username: USERNAME,
-        password: PASSWORD,
-      });
-      const gone = await scene.transmission();
-      await gone.close();
-      await torrents(
-        scene,
-        [transmissionAt(guarded.rpc, "not the password"), transmissionAt(gone.rpc)],
-        [
-          /^Transmission rejected the username or password\.$/,
-          /^Could not reach Transmission\.$/,
-        ],
-      );
-    },
+    reach: (scene) => torrentsFailed(scene, EHENTAI),
+  },
+  {
+    tool,
+    name: "torrents-failed-exhentai",
+    page: "site",
+    reach: (scene) => torrentsFailed(scene, EXHENTAI),
   },
 ];

@@ -115,12 +115,14 @@ describe("the buttons of a gallery's torrents", () => {
 
     expect(buttonOf(torrent)).toBeDisabled();
     expect(lineOf(torrent)).toHaveTextContent("Downloading torrent…");
+    expect(lineOf(torrent)).not.toHaveClass("done");
     expect(lineOf(torrent)).toHaveAttribute("role", "status");
 
     end('Added as "the name".');
 
     await vi.waitFor(() => expect(buttonOf(torrent)).toBeEnabled());
     expect(lineOf(torrent)).toHaveTextContent('Added as "the name".');
+    expect(lineOf(torrent)).toHaveClass("done");
     expect(lineOf(torrent)).not.toHaveClass("error");
   });
 
