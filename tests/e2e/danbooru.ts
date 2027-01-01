@@ -153,6 +153,15 @@ export function standInDanbooru({
     return null;
   };
 
+  /** The posts of a search that a test has added to the stand-in's own, newest first. */
+  const addedTo = (tags: string): number[] => {
+    const url = new URL("/posts.json", ORIGIN);
+    url.searchParams.set("tags", tags);
+    url.searchParams.set("limit", "200");
+    const found = api.answer("GET", url)?.body as { id: number }[];
+    return found.map(({ id }) => id).filter((id) => !POSTS.has(id));
+  };
+
   const answer: RequestListener = (request, response) => {
     const method = request.method ?? "GET";
     const asked = new URL(request.url ?? "/", ORIGIN);
@@ -179,10 +188,12 @@ export function standInDanbooru({
     const post = asked.pathname.match(/^\/posts\/(\d+)$/);
     let html: string | null = null;
     if (asked.pathname === "/" || asked.pathname === "/posts") {
+      const at = Number(page ?? 1);
       html = postsPage({
         tags: tags ?? "",
         user,
-        page: Number(page ?? 1),
+        page: at,
+        added: at === 1 ? addedTo(tags ?? "") : [],
         csrfToken: sessionOf(request, response),
         theme: standIn.theme,
       });
