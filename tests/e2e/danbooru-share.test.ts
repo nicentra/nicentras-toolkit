@@ -356,10 +356,16 @@ it("shares two sources in a row in the one hidden tab, the second after the firs
   ]);
   await onlyDanbooruShown();
 
-  // Twitter's page, then pixiv's, in one tab.
+  // Twitter's page, which is not loaded again where the tab is on it still from
+  // a test before, then pixiv's, in one tab.
   const worked = await workedHidden();
-  expect(worked.map(({ url }) => new URL(url).host)).toEqual([X, PIXIV]);
-  expect(new Set(worked.map(({ tab }) => tab)).size).toBe(1);
+  expect([[X, PIXIV], [PIXIV]]).toContainEqual(
+    worked.map(({ url }) => new URL(url).host),
+  );
+  const opened = (await toolkit.tabChanges())
+    .slice(from)
+    .filter(({ change }) => change === "open");
+  expect(new Set([...opened, ...worked].map(({ tab }) => tab)).size).toBe(1);
 });
 
 /** Wait until Twitter nHanced remembers the post `id` liked and retweeted, as the extension's own page reads it. */
