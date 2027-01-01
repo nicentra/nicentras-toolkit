@@ -143,32 +143,47 @@ html.nexh-ui {
 
   /* ---- A list of galleries -------------------------------------------------- */
   /*
-   * The button is in the arrow's own box and takes no room there: as high as
-   * the arrow (16px), and its width taken back at its right. So the arrow stays
-   * where the site puts it, and the room is the cell's.
+   * The button is in the arrow's own box and takes no room there, so that the
+   * arrow stays where the site puts it. Another script may put something into
+   * that box too, or make it wider, as one that draws the language's flag
+   * right of the arrow (#130). So the button is out of the flow, and leaves the
+   * place right of the arrow free, but in Minimal, which has no other.
    */
   .itg .gldown {
     overflow: visible;
-    white-space: nowrap;
   }
   .itg .gldown .nexh-send {
-    margin: -2px -29px -2px 5px;
-    vertical-align: top;
+    position: absolute;
   }
-  /* The same in every row, so that the arrows stay one below the other. */
+  /* Under a picture: one line up, right of the stars. */
+  .itg .gl5t .gldown .nexh-send {
+    top: -25px;
+    left: 20px;
+  }
+  /* In Compact: one line up, right of the date, where the cell has the room. */
+  .itg .gl2c .gldown .nexh-send {
+    top: -26px;
+    left: 20px;
+  }
   .itg td.gl2c {
     padding-right: 32px;
   }
-  /* In Minimal the site's own padding of this cell is `!important`. */
+  /* In Extended, where the arrow has a line of its own: left of it. */
+  .itg .gl3e .gldown .nexh-send {
+    top: -2px;
+    left: -29px;
+  }
+  /*
+   * In Minimal a row is one line, and its cell as wide as the arrow: the room
+   * is the cell's, whose own padding is `!important`.
+   */
+  .itg .gl6m .gldown .nexh-send {
+    top: 50%;
+    right: 5px;
+    transform: translateY(-50%);
+  }
   .itg td.gl6m {
     padding-right: 32px !important;
-  }
-  /* Under a picture the arrow may be the last before the edge: the box grows. */
-  .itg .gl5t .gldown {
-    width: auto;
-  }
-  .itg .gl5t .gldown .nexh-send {
-    margin-right: 0;
   }
 
   /*
