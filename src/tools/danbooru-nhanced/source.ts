@@ -1,5 +1,5 @@
 // Where a post's source is, for sharing it from the preview (#76): a post on
-// X, a work on pixiv, or anything else, worked out from the post's `source`
+// X, a work on pixiv (and which of its images, #107), or anything else, worked out from the post's `source`
 // and `pixiv_id` alone, by every form Danbooru keeps them in (seen in the
 // 200 newest posts, 2026-12-22). The page works it out to copy the link at
 // once; the background script works it out again from Danbooru's own answer,
@@ -12,10 +12,14 @@ import {
 } from "../twitter-nhanced/link";
 import { SITE } from "./site";
 
-/** Where a source is: a post on X (its poster, where the source names one), a work on pixiv, or elsewhere. */
+/**
+ * Where a source is: a post on X (its poster, where the source names one), a
+ * work on pixiv (with which of its images the post is, counted from 1, where
+ * the source names one past the first), or elsewhere.
+ */
 export type SourceKind =
   | { kind: "x"; user: string | null; id: string }
-  | { kind: "pixiv"; id: number }
+  | { kind: "pixiv"; id: number; image?: number }
   | { kind: "other" };
 
 /** The hosts of X a source is on: X's, and Twitter's on older posts. */
@@ -28,6 +32,19 @@ const X_HOSTS = new Set(["x.com", "twitter.com"]);
  */
 const X_PATH =
   /^\/(?:(i)\/(?:web\/)?|(\w{1,15})\/)status\/(\d{1,25})(?:\/(?:photo|video)\/\d+)?\/?$/;
+
+/** A file of one of a work's images on pixiv's picture server: `…/<id>_p<n>.<ext>`, `n` from 0. */
+const PIXIV_FILE = /\/(\d+)_p(\d{1,4})\.\w+$/;
+
+/**
+ * Which image of the work `id` a source is, counted from 1, where it is a file
+ * of pixiv's of that work and not of its first image.
+ */
+function imageOf(url: URL | null, id: number): { image?: number } {
+  if (!url || !/(^|\.)pximg\.net$/.test(url.hostname)) return {};
+  const [, work, page] = PIXIV_FILE.exec(url.pathname) ?? [];
+  return work === String(id) && Number(page) > 0 ? { image: Number(page) + 1 } : {};
+}
 
 /** What a post's source is, from its `source` and its `pixiv_id`. */
 export function sourceKind({
@@ -49,7 +66,7 @@ export function sourceKind({
       return { kind: "x", user: user ?? null, id };
   }
   if (typeof pixiv_id === "number" && Number.isSafeInteger(pixiv_id) && pixiv_id > 0)
-    return { kind: "pixiv", id: pixiv_id };
+    return { kind: "pixiv", id: pixiv_id, ...imageOf(url, pixiv_id) };
   return { kind: "other" };
 }
 
@@ -61,12 +78,12 @@ export type Follows = { x: boolean; pixiv: boolean };
 
 /**
  * The link a share copies: the post on X at Twitter nHanced's `linkHost`,
- * the work on pixiv at Pixiv nHanced's, or else the source as the copy
- * button copies it (`copied`).
+ * the work on pixiv at Pixiv nHanced's, at the image of it the post is, or
+ * else the source as the copy button copies it (`copied`).
  */
 export function shareLink(kind: SourceKind, hosts: LinkHosts, copied: string): string {
   if (kind.kind === "x") return postLink(hosts.x, kind);
-  if (kind.kind === "pixiv") return workLink(hosts.pixiv, kind.id);
+  if (kind.kind === "pixiv") return workLink(hosts.pixiv, kind.id, kind.image);
   return copied;
 }
 

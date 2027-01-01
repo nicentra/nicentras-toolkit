@@ -362,6 +362,31 @@ describe("what the preview says of a work", () => {
     expect(fellShort()).toEqual([true]);
   });
 
+  it("copies the link of the image shown, from the second on, and says so of that alone", async () => {
+    const { copy, kept } = await preview({ at: 9102 });
+    press("ArrowDown", "ArrowDown", "ArrowDown");
+    await vi.waitFor(() => expect(shown()).toBe(regular(9102, 3)));
+    fireEvent.click(button("Copy link"));
+    expect(copy).toHaveBeenLastCalledWith("https://www.pixiv.net/artworks/9102#4");
+    await vi.waitFor(() =>
+      expect(button("Copy link")).toHaveAttribute("title", "Copied"),
+    );
+
+    press("ArrowDown");
+    expect(button("Copy link")).toHaveAttribute("title", "Copy link");
+    kept.linkHost = "www.phixiv.net";
+    fireEvent.click(button("Copy link"));
+    expect(copy).toHaveBeenLastCalledWith("https://www.phixiv.net/artworks/9102/5");
+
+    // A ugoira, and a work of one image, have no image's link of their own.
+    press("ArrowRight");
+    fireEvent.click(button("Copy link"));
+    expect(copy).toHaveBeenLastCalledWith("https://www.phixiv.net/artworks/9103");
+    press("ArrowRight");
+    fireEvent.click(button("Copy link"));
+    expect(copy).toHaveBeenLastCalledWith("https://www.phixiv.net/artworks/9104");
+  });
+
   it("says where pixiv gives no work, or no file of it, and goes on all the same", async () => {
     const pixiv = standInPixiv({ feed: [[{ ...HILLS, hidden: true }, HARBOUR]] });
     const values = { preloadRange: 0 };
@@ -867,6 +892,28 @@ describe("the share button", () => {
     expect(follow).not.toHaveBeenCalled();
     expect(pixiv.done).toEqual([{ action: "bookmark", id: 9101 }]);
     expect(share()).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("copies the link of the image shown, says which, and bookmarks the work", async () => {
+    const { pixiv, copy, kept } = await preview({
+      at: 9102,
+      pixiv: standInPixiv({ following: [HARBOUR.userId] }),
+    });
+    kept.linkHost = "www.phixiv.net";
+    press("s", "s", "s");
+
+    fireEvent.click(share());
+    expect(copy).toHaveBeenCalledExactlyOnceWith(
+      "https://www.phixiv.net/artworks/9102/4",
+    );
+    // What is shown meanwhile changes nothing of it.
+    press("w");
+    await vi.waitFor(() =>
+      expect(toasts()).toEqual([
+        `Copied the link to image 4, and bookmarked. You follow ${HARBOUR.userName} already.`,
+      ]),
+    );
+    expect(pixiv.done).toEqual([{ action: "bookmark", id: 9102 }]);
   });
 
   it("shares once where it is clicked twice", async () => {

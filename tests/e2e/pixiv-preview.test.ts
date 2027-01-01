@@ -239,7 +239,20 @@ it("bookmarks by pixiv's own heart, and shares with E, following the artist in t
   expect(await share.getAttribute("aria-label")).toBe(
     `Copy the link, bookmark and follow ${harbour?.userName} (E)`,
   );
+  // From its fourth image, whose link both the copy button and E give.
+  for (const page of [1, 2, 3]) {
+    await press(driver, "s");
+    await shows(driver, regular(9102, page));
+  }
+  const fourth = "https://www.pixiv.net/artworks/9102#4";
   await toolkit.takeClipboard();
+  await driver.findElement(By.css(".pnx-lb-copy")).click();
+  await driver.wait(
+    until.elementLocated(By.css('.pnx-lb-copy[title="Copied"]')),
+    5_000,
+    "The link was not copied.",
+  );
+  expect(await toolkit.takeClipboard()).toBe(fourth);
   await press(driver, "e");
   let said: string[] = [];
   await driver
@@ -248,7 +261,7 @@ it("bookmarks by pixiv's own heart, and shares with E, following the artist in t
         `return [...document.querySelectorAll(".pnx-toast")].map((toast) => toast.textContent)`,
       );
       return said.includes(
-        `Copied the link, bookmarked and followed ${harbour?.userName}.`,
+        `Copied the link to image 4, bookmarked, and followed ${harbour?.userName}.`,
       );
     }, 30_000)
     .catch((error: unknown) => {
@@ -264,9 +277,9 @@ it("bookmarks by pixiv's own heart, and shares with E, following the artist in t
   expect(pixiv.refused).toEqual([]);
   expect(await share.getAttribute("aria-pressed")).toBe("true");
   // The key press alone put the link on the clipboard.
-  expect(await toolkit.takeClipboard()).toBe("https://www.pixiv.net/artworks/9102");
+  expect(await toolkit.takeClipboard()).toBe(fourth);
   // The preview stayed, and the tab strip shows the feed alone.
-  await shows(driver, regular(9102));
+  await shows(driver, regular(9102, 3));
   expect(await toolkit.shownTabs()).toEqual([`https://${PIXIV}${PIXIV_FEED_PATH}`]);
   await press(driver, "a");
   await shows(driver, regular(9101));
