@@ -8,5 +8,5 @@ export const PIXIV_NHANCED: Tool = {
   icon: Palette,
   title: "Pixiv nHanced",
   blurb:
-    "A button beside the bookmark's heart on an artwork's page on pixiv that copies the artwork's link, bookmarks it and follows the artist, in one click; a second click takes the bookmark back.",
+    "On pixiv: a preview of a work over the page, from its thumbnail, with all of its images; and a button, in the preview and on an artwork's page, that copies the artwork's link, bookmarks it and follows the artist, in one click. A second click takes the bookmark back.",
 };

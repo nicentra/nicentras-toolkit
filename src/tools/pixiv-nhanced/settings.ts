@@ -4,6 +4,18 @@
 import { storage, type WxtStorageItem } from "#imports";
 import { isLinkHost, type LinkHost } from "./link";
 
+/** How the preview loads a picture: pixiv's `regular` where it will do, or the original always. */
+export type ImageQuality = "auto" | "original";
+
+/** A whole number within bounds, or `fallback` where `value` is no number. */
+function clampInt(value: unknown, min: number, max: number, fallback: number) {
+  const number = Math.round(Number(value));
+  return Number.isFinite(number) ? Math.min(Math.max(number, min), max) : fallback;
+}
+
+/** On unless it is off. */
+const notOff = (value: unknown = true) => value !== false;
+
 /**
  * Each value the tool keeps, and its rule for reading it: given nothing
  * (`undefined`), a rule gives the default.
@@ -13,7 +25,17 @@ const RULES = {
   linkHost: (value: unknown = "www.pixiv.net"): LinkHost =>
     isLinkHost(value) ? value : "www.pixiv.net",
   /** Whether sharing a work follows its artist too. */
-  follow: (value: unknown = true) => value !== false,
+  follow: notOff,
+  /** The preview opens when the pointer rests on a work's thumbnail. */
+  hoverPreview: notOff,
+  /** How long it rests first, in ms. */
+  hoverDelay: (value: unknown = 1000) => clampInt(value, 0, 10_000, 1000),
+  /** The preview goes on to the next or the previous page of a list. */
+  crossPage: notOff,
+  /** How many works it loads ahead, each way: each costs pixiv a request or two. */
+  preloadRange: (value: unknown = 2) => clampInt(value, 0, 10, 2),
+  imageQuality: (value: unknown = "auto"): ImageQuality =>
+    value === "original" ? "original" : "auto",
 } satisfies Record<string, (value?: unknown) => unknown>;
 
 export type Settings = { [K in keyof typeof RULES]: ReturnType<(typeof RULES)[K]> };

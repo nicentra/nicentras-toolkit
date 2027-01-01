@@ -4,12 +4,18 @@ import * as settings from "./settings";
 import { DEFAULTS, readSetting } from "./settings";
 
 describe("the settings", () => {
-  it("are pixiv's own link and a follow, until changed", async () => {
-    expect(await settings.getAll()).toEqual({
+  it("are pixiv's own link, a follow, and a preview that opens, until changed", async () => {
+    const defaults = {
       linkHost: "www.pixiv.net",
       follow: true,
-    });
-    expect(DEFAULTS).toEqual({ linkHost: "www.pixiv.net", follow: true });
+      hoverPreview: true,
+      hoverDelay: 1000,
+      crossPage: true,
+      preloadRange: 2,
+      imageQuality: "auto",
+    };
+    expect(await settings.getAll()).toEqual(defaults);
+    expect(DEFAULTS).toEqual(defaults);
   });
 
   it("are kept under the tool's name", async () => {
@@ -43,6 +49,19 @@ describe("the settings", () => {
     expect(others.map((value) => readSetting("follow", value))).toEqual(
       others.map(() => true),
     );
+  });
+
+  it("hold the preview's numbers within their bounds, and take no other word for one", () => {
+    const delays = [0, 250.4, 20_000, -1, "300", "soon", null];
+    expect(delays.map((value) => readSetting("hoverDelay", value))).toEqual([
+      0, 250, 10_000, 0, 300, 1000, 1000,
+    ]);
+    expect([0, 4, 11, -2, "x"].map((v) => readSetting("preloadRange", v))).toEqual([
+      0, 4, 10, 0, 2,
+    ]);
+    expect(
+      ["original", "auto", "regular", 1].map((v) => readSetting("imageQuality", v)),
+    ).toEqual(["original", "auto", "auto", "auto"]);
   });
 
   it("are read through their rule, as written by hand", async () => {

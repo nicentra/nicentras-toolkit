@@ -1,0 +1,68 @@
+import { FoundChoice, FoundFlag, FoundNumberRow } from "@/ui/found-rows";
+import { ToolGroup } from "@/ui/tool-group";
+import type { ImageQuality, Settings } from "./settings";
+
+const QUALITIES: Record<ImageQuality, string> = {
+  auto: "Automatic",
+  original: "Always the original file",
+};
+
+/**
+ * The preview's settings, as Danbooru nHanced has its own. Each counts from
+ * the preview's next use in an open tab, and switching the hover off stops
+ * one under way.
+ */
+export function PreviewSettings({
+  kept,
+  keep,
+}: {
+  kept: Settings;
+  keep: (values: Partial<Settings>) => void;
+}) {
+  return (
+    <ToolGroup
+      id="preview"
+      title="Preview"
+      blurb="A work over the whole page, from its thumbnail anywhere pixiv lists works: ← and → go from work to work, ↓, ↑ and the wheel from image to image, and Esc closes it. Its share button goes by the settings below."
+    >
+      <FoundFlag
+        label="Open when hovering over a thumbnail"
+        help="Off, the preview does not open."
+        on={kept.hoverPreview}
+        onChange={(hoverPreview) => keep({ hoverPreview })}
+      />
+      <FoundNumberRow
+        label="Hover delay"
+        help="How long the pointer rests on a thumbnail before the preview opens."
+        value={kept.hoverDelay}
+        min={0}
+        max={10_000}
+        step={50}
+        unit="ms"
+        onChange={(hoverDelay) => keep({ hoverDelay })}
+      />
+      <FoundFlag
+        label="Continue to the next or previous page"
+        help="At the end of a page, the preview has pixiv go to the next page, or to the previous one at its start, and goes on there."
+        on={kept.crossPage}
+        onChange={(crossPage) => keep({ crossPage })}
+      />
+      <FoundNumberRow
+        label="Preload"
+        help="The works around the one shown are loaded ahead, so that they show at once. Each one asks pixiv once or twice."
+        value={kept.preloadRange}
+        min={0}
+        max={10}
+        unit="works in each direction"
+        onChange={(preloadRange) => keep({ preloadRange })}
+      />
+      <FoundChoice
+        label="Image quality"
+        help="Automatic shows pixiv's picture of 1200 pixels unless the screen needs more detail than it has."
+        items={QUALITIES}
+        chosen={kept.imageQuality}
+        onChange={(imageQuality) => keep({ imageQuality })}
+      />
+    </ToolGroup>
+  );
+}
