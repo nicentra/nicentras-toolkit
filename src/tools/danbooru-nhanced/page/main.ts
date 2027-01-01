@@ -101,6 +101,10 @@ export async function start({
     user,
     kept,
     keep,
+    onSaved: (list) => {
+      kept.savedSearches = list;
+      bar?.sync();
+    },
     navigate,
     linkHosts: () => linkHosts,
     follows: () => follows,

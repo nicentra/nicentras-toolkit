@@ -863,6 +863,129 @@ html.dbx-ui {
   .dbx-lb-tag-meta:hover {
     color: var(--dbx-meta-hover);
   }
+  /* The card of the artist (#110), a panel as the tags' is. Its width is the code's (`WIDTH`). */
+  .dbx-lb-card {
+    position: fixed;
+    box-sizing: border-box;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    width: 400px;
+    padding: 0 1rem;
+    border-radius: 6px;
+    background: rgba(22, 22, 26, 0.98);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.6);
+  }
+  .dbx-lb-card p {
+    margin: 0;
+  }
+  .dbx-lb-card-artist,
+  .dbx-lb-card > .dbx-lb-card-note {
+    padding: 0.9rem 0;
+  }
+  .dbx-lb-card-artist + .dbx-lb-card-artist {
+    border-top: 1px solid rgba(255, 255, 255, 0.2);
+  }
+  .dbx-lb-card-name {
+    margin: 0;
+    font-size: 1rem;
+    line-height: 1.4;
+    font-weight: 700;
+    color: var(--dbx-artist);
+    overflow-wrap: anywhere;
+  }
+  .dbx-lb-card-others {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.75rem;
+    line-height: 1.5;
+    color: rgba(255, 255, 255, 0.55);
+  }
+  .dbx-lb-card-artist > .dbx-lb-card-note {
+    margin-top: 0.35rem;
+  }
+  .dbx-lb-card-note {
+    color: rgba(255, 255, 255, 0.7);
+  }
+  .dbx-lb-card-pages {
+    display: grid;
+    grid-template-columns: fit-content(8rem) minmax(0, 1fr);
+    column-gap: 1rem;
+    margin: 0.6rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .dbx-lb-card-pages > li {
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-column: 1 / -1;
+    align-items: center;
+    min-height: 2.1rem;
+    margin: 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  .dbx-lb-card-site {
+    font-size: 0.8125rem;
+    color: rgba(255, 255, 255, 0.55);
+  }
+  .dbx-lb-card-site,
+  .dbx-lb-card-closed,
+  .dbx-lb-card-pages a > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .dbx-lb-card-pages a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    min-width: 0;
+    padding: 0.35rem 0;
+    color: var(--dbx-general);
+  }
+  .dbx-lb-card-pages a:hover {
+    color: var(--dbx-general-hover);
+  }
+  .dbx-lb-card-pages a:focus-visible {
+    outline-offset: -2px;
+  }
+  .dbx-lb-card-pages .dbx-icon {
+    color: rgba(255, 255, 255, 0.55);
+  }
+  .dbx-lb-card-closed {
+    color: rgba(255, 255, 255, 0.55);
+  }
+  .dbx-lb-card-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.7rem;
+  }
+  .dbx-lb-card-foot .dbx-lb-btn {
+    background: rgba(255, 255, 255, 0.1);
+  }
+  .dbx-lb-card-foot .dbx-lb-btn:hover {
+    background: rgba(255, 255, 255, 0.18);
+  }
+  .dbx-lb-card-saved {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-width: 0;
+    padding: 0.3rem 0.5rem;
+    color: rgba(255, 255, 255, 0.7);
+  }
+  .dbx-lb-card-saved > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .dbx-lb-card-saved .dbx-icon {
+    fill: currentColor;
+  }
   .dbx-lb-source-group {
     gap: 0;
   }

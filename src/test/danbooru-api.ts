@@ -5,10 +5,12 @@
 // requests with it, and the browser tests' stand-in Danbooru answers Firefox's
 // with it, after checking a write as Rails does (`tests/e2e/danbooru.ts`).
 import {
+  ARTISTS,
   DANBOORU_USER,
   type DanbooruUser,
   PAGES,
   POSTS,
+  type StandInArtist,
   type StandInPost,
 } from "./danbooru.ts";
 
@@ -20,6 +22,8 @@ export type DanbooruApi = {
   answer(method: string, url: URL): Answer | null;
   /** The posts, with their counts as votes and favourites changed them. */
   posts: Map<number, StandInPost>;
+  /** The artists there is an entry of, by their tag. */
+  artists: Map<string, StandInArtist>;
   /** The account's favourites. */
   favorites: Set<number>;
   /** The account's votes, by post: 1 or −1. */
@@ -31,11 +35,29 @@ const NOT_FOUND: Answer = {
   body: { success: false, message: "That record was not found." },
 };
 
-/** `value` with only the fields `only` names, as `only=` has Danbooru answer. */
+/**
+ * `value` with only the fields `only` names, as `only=` has Danbooru answer:
+ * `id,tag[post_count]` has the id, and of the tag its count alone.
+ */
 function only(value: object, fields: string | null): object {
   if (!fields) return value;
-  const wanted = new Set(fields.split(","));
-  return Object.fromEntries(Object.entries(value).filter(([key]) => wanted.has(key)));
+  // Split at the commas that are in no brackets.
+  const wanted = new Map(
+    (fields.match(/[^,[]+(\[[^\]]*\])?/g) ?? []).map((field) => {
+      const [name = "", inner] = field.split("[");
+      return [name, inner?.slice(0, -1) ?? null];
+    }),
+  );
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([key]) => wanted.has(key))
+      .map(([key, held]: [string, unknown]) => {
+        const inner = wanted.get(key) ?? null;
+        const within = (item: unknown) =>
+          typeof item === "object" && item !== null ? only(item, inner) : item;
+        return [key, Array.isArray(held) ? held.map(within) : within(held)];
+      }),
+  );
 }
 
 /** The ids an `id:` names, as `id:1,2,3`. */
@@ -62,6 +84,7 @@ export function danbooruApi({
   const posts = new Map([...POSTS].map(([id, post]) => [id, { ...post }]));
   const state: DanbooruApi = {
     posts,
+    artists: new Map(ARTISTS),
     favorites: new Set(favorites),
     votes: new Map(votes),
     answer,
@@ -90,6 +113,17 @@ export function danbooruApi({
       body: found
         .slice(0, limit)
         .map((post) => only(post, url.searchParams.get("only"))),
+    };
+  }
+
+  function artistsOf(url: URL): Answer {
+    const names = (url.searchParams.get("search[name_comma]") ?? "").split(",");
+    return {
+      status: 200,
+      body: names
+        .flatMap((name) => state.artists.get(name) ?? [])
+        .slice(0, Number(url.searchParams.get("limit") ?? 20))
+        .map((artist) => only(artist, url.searchParams.get("only"))),
     };
   }
 
@@ -158,6 +192,7 @@ export function danbooruApi({
       }
       if (path === "/counts/posts.json")
         return { status: 200, body: { counts: { posts: posts.size } } };
+      if (path === "/artists.json") return artistsOf(url);
       if (path === "/post_votes.json") return votesOf(url);
       return null;
     }
