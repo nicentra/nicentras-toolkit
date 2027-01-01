@@ -54,6 +54,8 @@ export type XStandIn = {
   goes: boolean;
   /** How long the server takes over each thing done, in ms: one cut off meanwhile is not done. */
   takes: number;
+  /** The content security policy of X's pages, where a test gives them one. */
+  policy?: string;
 };
 
 /**
@@ -203,6 +205,7 @@ export function standInX({ following = [] }: { following?: string[] } = {}): XSt
       return;
     }
     standIn.visited.push({ path: pathname });
+    if (standIn.policy) response.setHeader("Content-Security-Policy", standIn.policy);
     send(response, 200, "text/html; charset=utf-8", html);
   };
   return standIn;

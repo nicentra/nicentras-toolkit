@@ -13,8 +13,8 @@
 // - Jobs run one at a time, in the order they were asked (`inHiddenTab`):
 //   the tab is sent to the job's page, and the job works there once Firefox
 //   says the tab is loading that page. The next job reuses the tab, and where
-//   the page it is on can go to the next job's by itself (`within`, #99), no
-//   page is loaded again.
+//   the page it is on runs at full speed and can go to the next job's by itself
+//   (`within`, #99), no page is loaded again.
 // - While a job is under way, and until what it left is over, the tab's page
 //   runs at full speed (`full-speed.ts`), as Firefox slows down a page that is
 //   not shown. Between two jobs it is as slow as Firefox wants it.
@@ -95,8 +95,8 @@ export type HiddenJob<T> = Turn & {
   come: number;
   /**
    * Whether the page the tab is on goes to the job's page without a load, and
-   * is there: asked of a tab that a job before has worked in. Where it says
-   * no, the job's page is loaded.
+   * is there: asked of a tab that a job before has worked in, whose page runs
+   * at full speed. Where it says no, the job's page is loaded.
    */
   within?: (tabId: number) => Promise<boolean>;
   /**
@@ -177,8 +177,10 @@ async function run<T>(
   job.begins?.();
   let keep = false;
   try {
-    speed.go(new URL(url).origin);
-    if (!(await within?.(id))) {
+    const fast = speed.go(new URL(url).origin);
+    // A page that Firefox slows down still has its frames further apart the
+    // longer it is there: a new one is sooner through.
+    if (!(within && (await fast) && (await within(id)))) {
       await own.settling;
       if (!(await sendTo(id, url, job))) return { notThere: true };
     }

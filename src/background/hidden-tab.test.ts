@@ -7,7 +7,7 @@ import { type HiddenJob, IDLE, inHiddenTab } from "./hidden-tab";
 
 // What has the tab's page run at full speed: when it is told to, and when to stop.
 const speed = vi.hoisted(() => ({
-  go: vi.fn<(origin: string) => void>(),
+  go: vi.fn<(origin: string) => Promise<boolean>>(async () => true),
   stop: vi.fn<() => Promise<void>>(async () => undefined),
 }));
 vi.mock("./full-speed", () => ({ speedOf: () => speed }));
@@ -312,6 +312,19 @@ describe("the hidden tab", () => {
     expect(within).toHaveBeenCalledExactlyOnceWith(await made(create));
     expect(update.mock.calls.map(([, { url }]) => url)).toEqual([POST]);
     expect(said).toEqual(["begins", "begins"]);
+  });
+
+  it("loads the next job's page where the page it is on did not run at full speed, and does not ask it", async () => {
+    const { update } = firefox();
+    speed.go.mockResolvedValue(false);
+    const within = vi.fn(async () => true);
+
+    await through(inHiddenTab(POST, async () => "liked", job(POST, { within })));
+    await through(inHiddenTab(OTHER, async () => "liked too", job(OTHER, { within })));
+    speed.go.mockResolvedValue(true);
+
+    expect(within).not.toHaveBeenCalled();
+    expect(update.mock.calls.map(([, { url }]) => url)).toEqual([POST, OTHER]);
   });
 
   it("loads the next job's page where the page it is on does not go there, once what the last one left is over", async () => {

@@ -38,9 +38,12 @@ let was: PropertyDescriptor[] = [];
 let own: Own;
 let now = 0;
 let hidden = true;
-const NAME = "tk-made-up";
+/** The name of the events that switch the script, another in each test: a script of one before hears nothing. */
+let name = "";
+let made = 0;
 
 beforeEach(() => {
+  name = `tk-made-up-${++made}`;
   was = KEYS.map(
     (key) =>
       Object.getOwnPropertyDescriptor(window, key) ?? {
@@ -74,7 +77,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  document.dispatchEvent(new Event(`${NAME}-off`));
+  document.dispatchEvent(new Event(`${name}-off`));
   KEYS.forEach((key, index) =>
     Object.defineProperty(window, key, was[index] as PropertyDescriptor),
   );
@@ -107,7 +110,7 @@ function comesByItself(id: number, ...args: unknown[]) {
   handler?.(...args);
 }
 
-const go = () => drive(NAME, location.origin, TICK);
+const go = () => drive(name, location.origin, TICK);
 
 describe("a hidden page at full speed", () => {
   it("has each timer come with the tick it is due at, once, with what it was given", async () => {
@@ -197,7 +200,7 @@ describe("a hidden page at full speed", () => {
       window.setInterval(interval, 500),
     ];
 
-    document.dispatchEvent(new Event(`${NAME}-off`));
+    document.dispatchEvent(new Event(`${name}-off`));
     await tick(1_000);
     expect(StandInWorker.all.map(({ ended }) => ended)).toEqual([true]);
     expect([timer, frame, interval].flatMap(({ mock }) => mock.calls)).toEqual([]);
@@ -212,17 +215,30 @@ describe("a hidden page at full speed", () => {
 
   it("runs at full speed again for the next job, with what was asked for meanwhile", async () => {
     go();
-    document.dispatchEvent(new Event(`${NAME}-off`));
+    document.dispatchEvent(new Event(`${name}-off`));
     const heard = vi.fn();
     window.setTimeout(heard, 0);
     await tick();
     expect(heard).not.toHaveBeenCalled();
 
     // Cancelled: the extension hears that the script is there.
-    const on = new Event(`${NAME}-on`, { cancelable: true });
+    const on = new Event(`${name}-on`, { cancelable: true });
     expect(document.dispatchEvent(on)).toBe(false);
     await tick();
     expect(heard).toHaveBeenCalledOnce();
+  });
+
+  it("says whether it ever ran at full speed, which a page that refuses the worker did not", async () => {
+    const ticked = () =>
+      !document.dispatchEvent(new Event(`${name}-ticked`, { cancelable: true }));
+    go();
+    expect(ticked()).toBe(false);
+
+    await tick();
+    expect(ticked()).toBe(true);
+    // Between two jobs as well: it did, and will again.
+    document.dispatchEvent(new Event(`${name}-off`));
+    expect(ticked()).toBe(true);
   });
 
   it("is the page's own again once it is shown", async () => {
@@ -255,7 +271,7 @@ describe("a hidden page at full speed", () => {
   it("touches nothing of a page that is shown, or of another origin", () => {
     const before = KEYS.map((key) => window[key]);
 
-    drive(NAME, "https://someone-else.example", TICK);
+    drive(name, "https://someone-else.example", TICK);
     hidden = false;
     go();
 
@@ -284,7 +300,7 @@ describe("the full speed of a tab", () => {
   type Injected = { world?: string; args?: unknown[]; target: { tabId: number } };
 
   /** The browser's `executeScript`, in a tab whose page has the script or not. */
-  function injections({ there = false } = {}) {
+  function injections({ there = false, ticked = true } = {}) {
     const all: Injected[] = [];
     vi.spyOn(
       fakeBrowser.scripting as unknown as {
@@ -293,7 +309,10 @@ describe("the full speed of a tab", () => {
       "executeScript",
     ).mockImplementation(async (injection) => {
       all.push(injection);
-      return [{ result: injection.world === "MAIN" ? undefined : there }];
+      if (injection.world === "MAIN") return [{ result: undefined }];
+      return [
+        { result: String(injection.args?.[0]).endsWith("-ticked") ? ticked : there },
+      ];
     });
     return {
       /** How often the script was put into the page's world. */
@@ -313,7 +332,7 @@ describe("the full speed of a tab", () => {
   it("puts the script into the job's page as it begins to load, and into no other", async () => {
     const { put } = injections();
     const speed = speedOf(TAB);
-    speed.go(SITE);
+    void speed.go(SITE);
 
     await says({ status: "loading" });
     await says({ status: "loading", url: POST }, 8);
@@ -334,10 +353,21 @@ describe("the full speed of a tab", () => {
     await speed.stop();
   });
 
+  it.each([
+    ["has no script of it", { there: false }],
+    ["has the script, whose worker never ticked", { there: true, ticked: false }],
+  ])("says that a page is not at full speed that %s", async (_, page) => {
+    injections(page);
+    const speed = speedOf(TAB);
+
+    expect(await speed.go(SITE)).toBe(false);
+    await speed.stop();
+  });
+
   it("puts it in once where the page changes its address as it loads", async () => {
     const { put } = injections({ there: true });
     const speed = speedOf(TAB);
-    speed.go(SITE);
+    void speed.go(SITE);
 
     await says({ status: "loading" });
     await says({ status: "loading", url: POST });
@@ -351,12 +381,12 @@ describe("the full speed of a tab", () => {
     const { put, told } = injections({ there: true });
     const speed = speedOf(TAB);
 
-    speed.go(SITE);
+    expect(await speed.go(SITE)).toBe(true);
     await speed.stop();
     await says({ status: "loading" });
     await says({ status: "loading", url: POST });
 
-    expect(told()).toEqual(["on", "off"]);
+    expect(told()).toEqual(["on", "ticked", "off"]);
     expect(put()).toEqual([]);
   });
 });

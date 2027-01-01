@@ -212,11 +212,27 @@ it("has the page's timers come as Firefox has them again once the share is throu
   expect(shown.ran).toBeGreaterThan(4);
 });
 
-it("loads the next post where Twitter's page does not go there by itself", async () => {
+it.each([
+  [
+    "where Twitter's page does not go there by itself",
+    () => {
+      x.goes = false;
+    },
+  ],
+  [
+    "where Twitter's policy refuses the worker, and its page is as slow as Firefox has it",
+    () => {
+      x.goes = true;
+      // Nothing waited for: the slowed page would take half a minute for both.
+      x.waits = [];
+      x.policy = "worker-src 'none'";
+    },
+  ],
+])("loads the next post %s", async (_, behaves) => {
   const { driver } = toolkit;
-  // As if nothing had been shared yet: the hidden tab, whose page is one that
-  // goes, is closed, and what the tests before did is forgotten.
-  x.goes = false;
+  // As if nothing had been shared yet: the hidden tab, whose page is as it was
+  // before, is closed, and what the tests before did is forgotten.
+  behaves();
   x.posts.set(FRESH.id, { ...X_POSTS.fresh });
   x.posts.set(QUOTING.id, { ...X_POSTS.quoting });
   await driver.get(toolkit.page("options.html"));

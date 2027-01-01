@@ -34,7 +34,7 @@
 //   and sent from the extension's own world, which the page's code is not
 //   asked about: the page cannot list who listens for what, and hears of no
 //   event whose name it does not know. What the script hears is that alone,
-//   and it hands over nothing.
+//   and all it says is that it heard, and whether its worker ever ticked.
 //
 // Left to Firefox: an `IntersectionObserver`, a transition, an idle callback.
 // Nothing shows that a page's menus wait for them.
@@ -47,10 +47,11 @@ export const TICK = 16;
 export type Speed = {
   /**
    * Have the tab's page run at full speed, where it is one of `origin`, and
-   * each page of `origin` that loads there, until `stop`. Nothing waits for
-   * it: where it cannot be done, a page runs as Firefox has it.
+   * each page of `origin` that loads there, until `stop`. Nothing need wait for
+   * it: where it cannot be done, a page runs as Firefox has it. Answers whether
+   * the page that is there now has run at full speed before, and does again.
    */
-  go(origin: string): void;
+  go(origin: string): Promise<boolean>;
   /** Leave the page to Firefox again, and each that loads in the tab. */
   stop(): Promise<void>;
 };
@@ -91,13 +92,20 @@ export function speedOf(tabId: number): Speed {
   };
 
   return {
-    go(origin) {
+    async go(origin) {
       fast = origin;
       coming = false;
       if (!browser.tabs.onUpdated.hasListener(loading))
         browser.tabs.onUpdated.addListener(loading);
-      // The page a job before this one worked in has the script still.
-      void turn(tabId, `${name}-on`, origin).catch(() => undefined);
+      try {
+        // The page a job before this one worked in has the script still.
+        return (
+          (await turn(tabId, `${name}-on`, origin)) &&
+          (await turn(tabId, `${name}-ticked`, origin))
+        );
+      } catch {
+        return false;
+      }
     },
     async stop() {
       const origin = fast;
@@ -127,8 +135,9 @@ async function turn(tabId: number, type: string, origin: string): Promise<boolea
 /**
  * The script in the page's world: it has the page's timers, frames and
  * `ResizeObserver`s driven by a worker's ticks, from now until it hears
- * `<name>-off`, and again from `<name>-on`. It is put into the page as its
- * own source: it reaches nothing outside itself.
+ * `<name>-off`, and again from `<name>-on`; `<name>-ticked` asks whether the
+ * worker ever did. It is put into the page as its own source: it reaches
+ * nothing outside itself.
  */
 export function drive(name: string, origin: string, tick: number): void {
   // Only the page it is meant for, and only while nobody sees it.
@@ -432,6 +441,9 @@ export function drive(name: string, origin: string, tick: number): void {
   document.addEventListener(`${name}-off`, (event) => {
     event.preventDefault();
     stop();
+  });
+  document.addEventListener(`${name}-ticked`, (event) => {
+    if (last) event.preventDefault();
   });
   // Shown, the page is the owner's, and as fast as any.
   document.addEventListener("visibilitychange", () => {

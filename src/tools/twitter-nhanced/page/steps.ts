@@ -82,7 +82,11 @@ function escape(element: Element): void {
 /** Whether a trigger has no menu open, or is there no more: X may draw its button anew. */
 const isClosed = (trigger: HTMLElement) => !trigger.isConnected || !menuOf(trigger);
 
-/** How long X may take to close a menu, before its trigger is clicked, in ms. */
+/**
+ * How long X may take to close a menu, before the next is opened or its trigger
+ * is clicked, in ms: where the page is slowed down after all, its next frame
+ * may be seconds away, and closes one menu and opens the other.
+ */
 const CLOSES = 500;
 
 /** Close a menu of X's: Escape, else its trigger again. */
@@ -140,7 +144,7 @@ async function repost(
   }
   item.click();
   const outcome = pressed(article, "repost", want, going);
-  await until(() => isClosed(button), times.step);
+  await until(() => isClosed(button), CLOSES);
   return { outcome };
 }
 
@@ -172,7 +176,7 @@ async function follow(
   found.item.click();
   const end = Date.now() + times.step;
   while (Date.now() < end) {
-    await until(() => isClosed(more), end - Date.now());
+    await until(() => isClosed(more), Math.min(CLOSES, end - Date.now()));
     more.click();
     const again = await until(() => menuOf(more), end - Date.now());
     if (!again) break;
