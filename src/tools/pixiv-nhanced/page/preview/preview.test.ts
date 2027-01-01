@@ -450,6 +450,23 @@ describe("the picture", () => {
     expect(images()).toEqual([small, original]);
   });
 
+  it("is the smaller one alone where that has detail enough for its frame", async () => {
+    await preview();
+    const create = vi.spyOn(document, "createElement");
+    fireEvent.load(images()[0] as Element);
+    expect(images()[0]).toHaveClass("pnx-loaded");
+    expect(create).not.toHaveBeenCalledWith("img");
+  });
+
+  it("does not count as there where the one before it loads late", async () => {
+    await preview({ at: 9102 });
+    const [before] = images();
+    press("ArrowDown");
+    await vi.waitFor(() => expect(shown()).toBe(regular(9102, 1)));
+    fireEvent.load(before as Element);
+    expect(find(".pnx-lb-frame")).not.toHaveClass("pnx-ready");
+  });
+
   it("says where it does not load", async () => {
     await preview();
     fireEvent.error(images()[0] as Element);
@@ -466,6 +483,22 @@ describe("the picture", () => {
     );
     expect(images()).toHaveLength(1);
     expect(screen.queryByRole("button", { name: /Pause|Play/ })).toBeNull();
+  });
+
+  it("lets go of a ugoira's file once the preview is closed", async () => {
+    await preview({ at: null });
+    const answer = window.fetch;
+    const loading: (AbortSignal | null | undefined)[] = [];
+    vi.stubGlobal("fetch", (input: string, init?: RequestInit) => {
+      if (!String(input).includes("/img-zip-ugoira/")) return answer(input, init);
+      loading.push(init?.signal);
+      return new Promise(() => undefined);
+    });
+    hover(WINDMILL.id);
+    await vi.waitFor(() => expect(loading).toHaveLength(1));
+    expect(loading[0]?.aborted).toBe(false);
+    press("Escape");
+    expect(loading[0]?.aborted).toBe(true);
   });
 });
 
@@ -492,6 +525,28 @@ describe("the heart", () => {
     );
     expect(heart).toHaveAttribute("aria-pressed", "false");
     await vi.waitFor(() => expect(heartOf(link(9101), "9101")?.full).toBe(false));
+  });
+
+  it("leaves pixiv's own heart alone where that does not say what pixiv says", async () => {
+    const { pixiv } = await preview({ at: null });
+    // Bookmarked elsewhere since the list was drawn: a click on its heart would bookmark it anew.
+    pixiv.bookmarks.set(9101, "77");
+    hover(9101);
+    await vi.waitFor(() => expect(shown()).toBe(regular(9101)));
+    expect(button("Bookmark")).toHaveAttribute("aria-pressed", "true");
+
+    press("f");
+    await vi.waitFor(() =>
+      expect(pixiv.done).toEqual([{ action: "unbookmark", id: 9101 }]),
+    );
+    expect(heartOf(link(9101), "9101")?.full).toBe(false);
+  });
+
+  it("does not turn on and on with F held down", async () => {
+    await preview();
+    press("f");
+    fireEvent.keyDown(document.body, { key: "f", repeat: true });
+    expect(button("Bookmark")).toHaveAttribute("aria-pressed", "true");
   });
 
   it("is taken back with words where pixiv does not take it", async () => {
@@ -532,6 +587,15 @@ describe("the share button", () => {
     expect(follow).not.toHaveBeenCalled();
     expect(pixiv.done).toEqual([{ action: "bookmark", id: 9101 }]);
     expect(share()).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("shares once where it is clicked twice", async () => {
+    const { copy } = await preview();
+    fireEvent.click(share());
+    fireEvent.click(share());
+    await vi.waitFor(() => expect(share()).not.toHaveAttribute("aria-busy"));
+    expect(copy).toHaveBeenCalledOnce();
+    expect(toasts()).toHaveLength(1);
   });
 
   it("takes the bookmark back where it is pressed, and copies nothing", async () => {
@@ -622,6 +686,7 @@ describe("from page to page", () => {
     expect(message()).toBe("Loading the next page…");
     // What is pressed meanwhile goes nowhere.
     press("ArrowLeft", "ArrowDown");
+    expect(message()).toBe("Loading the next page…");
 
     await vi.waitFor(() => expect(shown()).toBe(regular(9201)));
     expect(bar().slice(0, 2)).toEqual(["1 / 2", "Page 2"]);
@@ -672,5 +737,13 @@ describe("from page to page", () => {
     window.happyDOM.setURL("https://www.pixiv.net/en/artworks/9201");
     document.querySelector("main")?.replaceChildren();
     await vi.waitFor(() => expect(lightbox.isOpen).toBe(false));
+  });
+
+  it("closes on the browser's Back while the next page is under way", async () => {
+    const { lightbox } = await preview({ at: 9104, behaviour: { pageAfter: null } });
+    press("ArrowRight");
+    window.happyDOM.setURL(`https://www.pixiv.net${PIXIV_FEED_PATH}`);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    expect(lightbox.isOpen).toBe(false);
   });
 });
