@@ -5,6 +5,7 @@ import { FoundChoice, FoundFlag } from "@/ui/found-rows";
 import { Problem, Standing } from "@/ui/standing";
 import { ToolGroup } from "@/ui/tool-group";
 import { ToolPart, ToolSection } from "@/ui/tool-section";
+import { LeftOff } from "./LeftOff";
 import type { LinkHost } from "./link";
 import { PreviewSettings } from "./PreviewSettings";
 import type { Settings } from "./settings";
@@ -51,6 +52,7 @@ export function PixivNhancedOptions() {
       {kept ? (
         <>
           <PreviewSettings kept={kept} keep={keep} />
+          <LeftOff kept={kept} keep={keep} onFailed={setFailure} />
           <ToolGroup
             id="share-button"
             title="Share button"
