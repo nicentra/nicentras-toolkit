@@ -5,10 +5,11 @@
 // bar's columns (`lastColumnOf`), in the room that is free there, so that X's
 // buttons stand where X puts them; where that is too little, as in the narrow
 // panel beside a picture, the column takes what the button needs and X's
-// others give way by as much (`page.css`). It is always shown. X draws posts as one scrolls, so a `MutationObserver` gives the button
-// to each bar as it comes, once. Its state is X's: pressed where the post is
-// both liked and reposted, read again whenever X turns either button, so
-// that a like given by hand shows.
+// others give way by as much (`page.css`). It is always shown. X draws posts
+// as one scrolls, so a `MutationObserver` gives the button to each bar as it
+// comes, once. Its state is X's: pressed where the post is both liked and
+// reposted, read again whenever X turns either button, so that a like given
+// by hand shows.
 //
 // A click on a button that is not pressed copies the post's link at once,
 // in the click, as the clipboard wants the click's activation, then likes,
