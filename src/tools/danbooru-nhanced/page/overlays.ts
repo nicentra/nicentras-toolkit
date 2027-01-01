@@ -10,6 +10,8 @@ import { type Child, h, iconButton } from "./h";
 export const popover = {
   el: null as HTMLElement | null,
   anchor: null as HTMLElement | null,
+  /** What is to be done once it is closed, however that comes about. */
+  closed: undefined as (() => void) | undefined,
 
   /** Open `build`'s content under `anchor`, or close it where it is open there. */
   toggle(anchor: HTMLElement, build: () => Child | Child[]): HTMLElement | null {
@@ -47,6 +49,9 @@ export const popover = {
     document.removeEventListener("pointerdown", onPointerDown, true);
     document.removeEventListener("keydown", onKeyDown, true);
     window.removeEventListener("resize", onResize);
+    const closed = this.closed;
+    this.closed = undefined;
+    closed?.();
   },
 
   /** Its items that are shown, which the arrows go through. */

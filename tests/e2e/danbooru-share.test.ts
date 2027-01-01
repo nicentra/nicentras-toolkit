@@ -70,6 +70,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   seen.clear();
+  x.takes = 0;
   from = (await toolkit.tabChanges()).length;
 });
 
@@ -190,7 +191,7 @@ it("shares a post's source on Twitter, and takes it back", async () => {
   await openAt(driver, 1002);
   const button = await shareButton(driver);
   expect(await button.getAttribute("aria-label")).toBe(
-    "Copy the link, like, retweet and follow the poster on Twitter",
+    "Copy the link, like, retweet and follow the poster on Twitter (E)",
   );
   danbooru.requests.length = 0;
 
@@ -228,10 +229,8 @@ it("shares a post's source on Twitter, and takes it back", async () => {
   expect(x.following).toContain(POST.user);
   await onlyDanbooruShown();
   expect(await button.getAttribute("aria-pressed")).toBe("false");
-  // Both in one tab, hidden.
-  const worked = await workedHidden();
-  expect(worked).toHaveLength(2);
-  expect(new Set(worked.map(({ tab }) => tab)).size).toBe(1);
+  // Both on the one page of Twitter that was loaded, in a hidden tab.
+  expect(await workedHidden()).toHaveLength(1);
 
   // The tab waits, hidden, outside containers, on Twitter's page, for the next share.
   await driver.get(toolkit.page("options.html"));
@@ -258,7 +257,7 @@ it("shares a post's source on pixiv, and takes it back", async () => {
   await openAt(driver, 1001);
   const button = await shareButton(driver);
   expect(await button.getAttribute("aria-label")).toBe(
-    "Copy the link, bookmark and follow the artist on pixiv",
+    "Copy the link, bookmark and follow the artist on pixiv (E)",
   );
   // pixiv was asked whether the work is bookmarked, with the session of the
   // default store, by the background script.
@@ -292,6 +291,39 @@ it("shares a post's source on pixiv, and takes it back", async () => {
   expect(new Set((await workedHidden()).map(({ tab }) => tab)).size).toBe(1);
 });
 
+it("goes with A and D, and shares with E, the link on the clipboard from the key press", async () => {
+  const { driver } = toolkit;
+  const press = (key: string) => driver.actions().sendKeys(key).perform();
+  const done = x.done.length;
+  await openDanbooru(driver, "/posts?tags=red_scarf");
+  await openAt(driver, 1002);
+  await press("a");
+  await shows(driver, 1001);
+  await press("d");
+  await shows(driver, 1002);
+  await toolkit.takeClipboard();
+
+  await press("e");
+  await toastSays(
+    driver,
+    `Copied the link, liked and retweeted on Twitter. You follow @${POST.user} already.`,
+  );
+  expect(await toolkit.takeClipboard()).toBe(
+    `https://x.com/${POST.user}/status/${POST.id}`,
+  );
+
+  await press("e");
+  await toastSays(driver, "Took back the like and the retweet on Twitter.");
+  await heard(driver, done + 4);
+  expect(x.done.slice(done).map(({ action }) => action)).toEqual([
+    "like",
+    "repost",
+    "unlike",
+    "unrepost",
+  ]);
+  expect(await toolkit.takeClipboard()).toBe("");
+});
+
 it("shows on Danbooru a work pixiv says is bookmarked, with the share button pressed", async () => {
   const { driver } = toolkit;
   // Bookmarked by hand on pixiv, as the stand-in keeps it.
@@ -306,7 +338,7 @@ it("shows on Danbooru a work pixiv says is bookmarked, with the share button pre
     const button = await shareButton(driver);
     expect(await button.getAttribute("aria-pressed")).toBe("true");
     expect(await button.getAttribute("aria-label")).toBe(
-      "Take back the bookmark on pixiv",
+      "Take back the bookmark on pixiv (E)",
     );
   } finally {
     pixiv.bookmarks.delete(PIXIV_WORK.id);
@@ -320,7 +352,9 @@ it("shares two sources in a row in the one hidden tab, the second after the firs
   await openDanbooru(driver, "/posts?tags=red_scarf");
   await openAt(driver, 1002);
 
-  // One on Twitter, then at once one on pixiv.
+  // One on Twitter, whose server takes its time, then at once one on pixiv,
+  // whose page is not loaded before Twitter has answered.
+  x.takes = 700;
   await (await shareButton(driver)).click();
   await driver.actions().sendKeys(Key.ARROW_LEFT).perform();
   await shows(driver, 1001);
@@ -355,10 +389,16 @@ it("shares two sources in a row in the one hidden tab, the second after the firs
   ]);
   await onlyDanbooruShown();
 
-  // Twitter's page, then pixiv's, in one tab.
+  // Twitter's page, which is not loaded again where the tab is on it still from
+  // a test before, then pixiv's, in one tab.
   const worked = await workedHidden();
-  expect(worked.map(({ url }) => new URL(url).host)).toEqual([X, PIXIV]);
-  expect(new Set(worked.map(({ tab }) => tab)).size).toBe(1);
+  expect([[X, PIXIV], [PIXIV]]).toContainEqual(
+    worked.map(({ url }) => new URL(url).host),
+  );
+  const opened = (await toolkit.tabChanges())
+    .slice(from)
+    .filter(({ change }) => change === "open");
+  expect(new Set([...opened, ...worked].map(({ tab }) => tab)).size).toBe(1);
 });
 
 /** Wait until Twitter nHanced remembers the post `id` liked and retweeted, as the extension's own page reads it. */
@@ -443,6 +483,6 @@ it("shows on Danbooru a post liked and retweeted by hand on Twitter, with the sh
   const button = await shareButton(driver);
   expect(await button.getAttribute("aria-pressed")).toBe("true");
   expect(await button.getAttribute("aria-label")).toBe(
-    "Take back the like and the retweet on Twitter",
+    "Take back the like and the retweet on Twitter (E)",
   );
 });

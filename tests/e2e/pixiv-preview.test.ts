@@ -215,7 +215,7 @@ it("goes on to the next page of the feed without a load, and stays open", async 
   );
 });
 
-it("bookmarks by pixiv's own heart, and shares, following the artist in the hidden tab", async () => {
+it("bookmarks by pixiv's own heart, and shares with E, following the artist in the hidden tab", async () => {
   const { driver } = toolkit;
   const [, harbour] = PIXIV_FEED[0] ?? [];
   await openFeed(driver);
@@ -233,13 +233,27 @@ it("bookmarks by pixiv's own heart, and shares, following the artist in the hidd
   );
   expect(pixiv.done).toEqual([{ action: "bookmark", id: 9101 }]);
 
-  await press(driver, Key.ARROW_RIGHT);
+  await press(driver, "d");
   await shows(driver, regular(9102));
   const share = await driver.findElement(By.css(".pnx-lb-share"));
   expect(await share.getAttribute("aria-label")).toBe(
-    `Copy the link, bookmark and follow ${harbour?.userName}`,
+    `Copy the link, bookmark and follow ${harbour?.userName} (E)`,
   );
-  await share.click();
+  // From its fourth image, whose link both the copy button and E give.
+  for (const page of [1, 2, 3]) {
+    await press(driver, "s");
+    await shows(driver, regular(9102, page));
+  }
+  const fourth = "https://www.pixiv.net/artworks/9102#4";
+  await toolkit.takeClipboard();
+  await driver.findElement(By.css(".pnx-lb-copy")).click();
+  await driver.wait(
+    until.elementLocated(By.css('.pnx-lb-copy[title="Copied"]')),
+    5_000,
+    "The link was not copied.",
+  );
+  expect(await toolkit.takeClipboard()).toBe(fourth);
+  await press(driver, "e");
   let said: string[] = [];
   await driver
     .wait(async () => {
@@ -247,7 +261,7 @@ it("bookmarks by pixiv's own heart, and shares, following the artist in the hidd
         `return [...document.querySelectorAll(".pnx-toast")].map((toast) => toast.textContent)`,
       );
       return said.includes(
-        `Copied the link, bookmarked and followed ${harbour?.userName}.`,
+        `Copied the link to image 4, bookmarked, and followed ${harbour?.userName}.`,
       );
     }, 30_000)
     .catch((error: unknown) => {
@@ -262,9 +276,13 @@ it("bookmarks by pixiv's own heart, and shares, following the artist in the hidd
   ]);
   expect(pixiv.refused).toEqual([]);
   expect(await share.getAttribute("aria-pressed")).toBe("true");
+  // The key press alone put the link on the clipboard.
+  expect(await toolkit.takeClipboard()).toBe(fourth);
   // The preview stayed, and the tab strip shows the feed alone.
-  await shows(driver, regular(9102));
+  await shows(driver, regular(9102, 3));
   expect(await toolkit.shownTabs()).toEqual([`https://${PIXIV}${PIXIV_FEED_PATH}`]);
+  await press(driver, "a");
+  await shows(driver, regular(9101));
 });
 
 it("opens its settings from the gear in its bar, in one tab, which it brings back to them", async () => {

@@ -1,10 +1,11 @@
 // The preview's share button: the tool's share, as on an artwork's page, by
-// the same settings and in the same words. A click copies the work's link at
-// once, in the click, as the clipboard wants it, then bookmarks the work (by
-// pixiv's own heart on its thumbnail where that can be clicked) and follows
-// its artist. A list's page has no Follow button, so pixiv is asked first
-// whether the artist is followed, which ends it on the followed feed, and
-// else the background script follows through the work's page (`askFollow`).
+// the same settings and in the same words. A click copies the link of the
+// image shown (the work's own, from its first image, #107) at once, in the
+// click, as the clipboard wants it, then bookmarks the work (by pixiv's own
+// heart on its thumbnail where that can be clicked) and follows its artist. A
+// list's page has no Follow button, so pixiv is asked first whether the artist
+// is followed, which ends it on the followed feed, and else the background
+// script follows through the work's page (`askFollow`).
 //
 // It is pressed where the work is bookmarked, and a click then takes the
 // bookmark back, and copies nothing. What is under way is said in a toast of
@@ -28,8 +29,11 @@ import type { WorkStore } from "./work-store";
 
 export type ShareButton = {
   button: HTMLButtonElement;
-  /** Show the button for the work `id`; `press` clicks pixiv's own heart of it. */
-  render(id: string, press: Press): void;
+  /**
+   * Show the button for the work `id` at its image `image`, counted from 1;
+   * `press` clicks pixiv's own heart of it.
+   */
+  render(id: string, image: number, press: Press): void;
 };
 
 export function createShareButton({
@@ -46,7 +50,7 @@ export function createShareButton({
   /** Have the background script follow a work's artist: its port, or a test's. */
   follow?: typeof askFollow;
 }): ShareButton {
-  let shown: { id: string; press: Press } | null = null;
+  let shown: { id: string; image: number; press: Press } | null = null;
   const busy = new Set<string>();
 
   const button = h(
@@ -64,7 +68,9 @@ export function createShareButton({
     if (!shown) return;
     const { id } = shown;
     const pressed = !!store.bookmark(id)?.bookmarked;
-    const words = labelOf(pressed, kept.follow, store.get(id)?.userName || null);
+    const does = labelOf(pressed, kept.follow, store.get(id)?.userName || null);
+    // With its key at the end, as the bar's other buttons have theirs.
+    const words = `${does} (E)`;
     button.setAttribute("aria-pressed", String(pressed));
     button.setAttribute("aria-label", words);
     button.title = words;
@@ -87,7 +93,10 @@ export function createShareButton({
     );
   }
 
-  async function share(id: string, press: Press, copying: Promise<void>) {
+  async function share(
+    { id, image, press }: NonNullable<typeof shown>,
+    copying: Promise<void>,
+  ) {
     const said = stepToast();
     try {
       await copying;
@@ -98,10 +107,10 @@ export function createShareButton({
       return;
     }
     const follows = kept.follow;
-    said.step(UNDER_WAY.share);
+    said.step(UNDER_WAY.share(image));
     const marked = await store.setBookmark(id, true, press);
     if (!("bookmark" in marked)) {
-      said.end(sharedWords(marked), { failed: fellShort(marked) });
+      said.end(sharedWords(marked, { image }), { failed: fellShort(marked) });
       return;
     }
     const work = await store.load(id);
@@ -112,7 +121,7 @@ export function createShareButton({
     else if (follows && work && work.userId !== store.self)
       followed = await followArtist(id, work.userId, artist, said.step);
     const shared = { bookmark: marked.bookmark, follow: followed, artist };
-    said.end(sharedWords(shared), { failed: fellShort(shared) });
+    said.end(sharedWords(shared, { image }), { failed: fellShort(shared) });
   }
 
   async function takeBack(id: string, press: Press) {
@@ -124,14 +133,15 @@ export function createShareButton({
 
   async function clicked() {
     if (!shown || busy.has(shown.id)) return;
-    const { id, press } = shown;
+    const sharing = shown;
+    const { id, image, press } = sharing;
     const pressed = !!store.bookmark(id)?.bookmarked;
     // At once, in the click: the clipboard takes it only while the click counts.
-    const copying = pressed ? null : copy(workLink(kept.linkHost, id));
+    const copying = pressed ? null : copy(workLink(kept.linkHost, id, image));
     busy.add(id);
     draw();
     try {
-      if (copying) await share(id, press, copying);
+      if (copying) await share(sharing, copying);
       else await takeBack(id, press);
     } finally {
       busy.delete(id);
@@ -141,8 +151,8 @@ export function createShareButton({
 
   return {
     button,
-    render(id, press) {
-      shown = { id, press };
+    render(id, image, press) {
+      shown = { id, image, press };
       draw();
     },
   };

@@ -362,6 +362,31 @@ describe("what the preview says of a work", () => {
     expect(fellShort()).toEqual([true]);
   });
 
+  it("copies the link of the image shown, from the second on, and says so of that alone", async () => {
+    const { copy, kept } = await preview({ at: 9102 });
+    press("ArrowDown", "ArrowDown", "ArrowDown");
+    await vi.waitFor(() => expect(shown()).toBe(regular(9102, 3)));
+    fireEvent.click(button("Copy link"));
+    expect(copy).toHaveBeenLastCalledWith("https://www.pixiv.net/artworks/9102#4");
+    await vi.waitFor(() =>
+      expect(button("Copy link")).toHaveAttribute("title", "Copied"),
+    );
+
+    press("ArrowDown");
+    expect(button("Copy link")).toHaveAttribute("title", "Copy link");
+    kept.linkHost = "www.phixiv.net";
+    fireEvent.click(button("Copy link"));
+    expect(copy).toHaveBeenLastCalledWith("https://www.phixiv.net/artworks/9102/5");
+
+    // A ugoira, and a work of one image, have no image's link of their own.
+    press("ArrowRight");
+    fireEvent.click(button("Copy link"));
+    expect(copy).toHaveBeenLastCalledWith("https://www.phixiv.net/artworks/9103");
+    press("ArrowRight");
+    fireEvent.click(button("Copy link"));
+    expect(copy).toHaveBeenLastCalledWith("https://www.phixiv.net/artworks/9104");
+  });
+
   it("says where pixiv gives no work, or no file of it, and goes on all the same", async () => {
     const pixiv = standInPixiv({ feed: [[{ ...HILLS, hidden: true }, HARBOUR]] });
     const values = { preloadRange: 0 };
@@ -852,7 +877,7 @@ describe("the share button", () => {
   it("copies the link in the click, bookmarks, and asks no follow of an artist followed", async () => {
     const { pixiv, copy, follow } = await preview();
     expect(share()).toHaveAccessibleName(
-      `Copy the link, bookmark and follow ${HILLS.userName}`,
+      `Copy the link, bookmark and follow ${HILLS.userName} (E)`,
     );
 
     fireEvent.click(share());
@@ -869,6 +894,28 @@ describe("the share button", () => {
     expect(share()).toHaveAttribute("aria-pressed", "true");
   });
 
+  it("copies the link of the image shown, says which, and bookmarks the work", async () => {
+    const { pixiv, copy, kept } = await preview({
+      at: 9102,
+      pixiv: standInPixiv({ following: [HARBOUR.userId] }),
+    });
+    kept.linkHost = "www.phixiv.net";
+    press("s", "s", "s");
+
+    fireEvent.click(share());
+    expect(copy).toHaveBeenCalledExactlyOnceWith(
+      "https://www.phixiv.net/artworks/9102/4",
+    );
+    // What is shown meanwhile changes nothing of it.
+    press("w");
+    await vi.waitFor(() =>
+      expect(toasts()).toEqual([
+        `Copied the link to image 4, and bookmarked. You follow ${HARBOUR.userName} already.`,
+      ]),
+    );
+    expect(pixiv.done).toEqual([{ action: "bookmark", id: 9102 }]);
+  });
+
   it("shares once where it is clicked twice", async () => {
     const { copy } = await preview();
     fireEvent.click(share());
@@ -878,10 +925,31 @@ describe("the share button", () => {
     expect(toasts()).toHaveLength(1);
   });
 
+  it("shares with E as with a click, once for a key held down, and takes it back with the next", async () => {
+    const { pixiv, copy } = await preview();
+    const held = () => fireEvent.keyDown(document.body, { key: "e", repeat: true });
+
+    press("e");
+    // In the key press itself, before anything is awaited.
+    expect(copy).toHaveBeenCalledExactlyOnceWith("https://www.pixiv.net/artworks/9101");
+    held();
+    await vi.waitFor(() => expect(share()).not.toHaveAttribute("aria-busy"));
+    expect(share()).toHaveAttribute("aria-pressed", "true");
+    // Still down once the share is through: it is not taken back.
+    held();
+    expect(share()).not.toHaveAttribute("aria-busy");
+    expect(pixiv.done).toEqual([{ action: "bookmark", id: 9101 }]);
+
+    press("e");
+    await vi.waitFor(() => expect(share()).toHaveAttribute("aria-pressed", "false"));
+    await vi.waitFor(() => expect(share()).not.toHaveAttribute("aria-busy"));
+    expect(copy).toHaveBeenCalledOnce();
+  });
+
   it("takes the bookmark back where it is pressed, and copies nothing", async () => {
     const pixiv = standInPixiv({ bookmarked: [9101] });
     const { copy } = await preview({ pixiv });
-    expect(share()).toHaveAccessibleName("Take back the bookmark");
+    expect(share()).toHaveAccessibleName("Take back the bookmark (E)");
 
     fireEvent.click(share());
     expect(toasts()).toEqual(["Taking back the bookmark…"]);
@@ -965,7 +1033,7 @@ describe("the share button", () => {
     kept.follow = false;
     press("ArrowRight");
     await vi.waitFor(() => expect(shown()).toBe(regular(9102)));
-    expect(share()).toHaveAccessibleName("Copy the link and bookmark");
+    expect(share()).toHaveAccessibleName("Copy the link and bookmark (E)");
     fireEvent.click(share());
     await vi.waitFor(() => expect(toasts()).toHaveLength(2));
     expect(follow).not.toHaveBeenCalled();

@@ -27,6 +27,9 @@ describe("a key pressed while the preview is open", () => {
         "w",
         "s",
         "m",
+        "a",
+        "d",
+        "e",
       ].map((name) => [name, keyAction(key(name), false)]),
     );
 
@@ -42,6 +45,9 @@ describe("a key pressed while the preview is open", () => {
       w: { action: "upvote" },
       s: { action: "downvote" },
       m: { action: "sound" },
+      a: { action: "previous" },
+      d: { action: "next" },
+      e: { action: "share" },
     });
     expect(keyAction(key("F"), false)).toEqual({ action: "favorite" });
   });

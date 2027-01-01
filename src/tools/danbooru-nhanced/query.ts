@@ -148,7 +148,7 @@ export function tokenize(query: string): string[] {
   return tokens.map((token) => token.replace(/\s+/g, " "));
 }
 
-const isOrOperator = (token: string | undefined) =>
+export const isOrOperator = (token: string | undefined) =>
   token !== undefined && /^or$/i.test(token);
 
 /**
