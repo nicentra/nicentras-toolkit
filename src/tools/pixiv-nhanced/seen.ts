@@ -30,6 +30,9 @@ export const VISIT_GOES_ON = 60 * 60_000;
  */
 export const LIMIT = 5_000;
 
+/** How much room is made once there are more, as a part of the limit: 250 of 5,000. */
+const ROOM = 0.05;
+
 /** How many works a page writes down between two checks of `LIMIT`. */
 export const CHECK_EVERY = 100;
 
@@ -114,15 +117,17 @@ export function watchRecord(heard: (change: Change) => void): () => void {
   return () => browser.storage.local.onChanged.removeListener(listener);
 }
 
+/** Every work's key, without the area. */
+const everyKey = async () =>
+  (await browser.storage.local.getKeys()).filter((key) => key.startsWith(SEEN));
+
 /**
  * Every work kept, by its key without the area, with what the rule reads of
  * it. The keys are listed first and the record's values alone are read: this
  * runs in pixiv's page, which never holds another tool's values.
  */
 async function everyWork(): Promise<{ key: string; seen: number | null }[]> {
-  const keys = (await browser.storage.local.getKeys()).filter((key) =>
-    key.startsWith(SEEN),
-  );
+  const keys = await everyKey();
   if (!keys.length) return [];
   const values: Record<string, unknown> = await browser.storage.local.get(keys);
   return Object.entries(values).map(([key, value]) => ({
@@ -144,14 +149,24 @@ export async function forgetSeen(): Promise<void> {
     await storage.removeItems(keys.map((key) => `local:${key}` as const));
 }
 
-/** Keep at most `limit` works: those first seen longest ago go, and every value the rule refuses. */
+/**
+ * Keep at most `limit` works. Past it, every value the rule refuses goes, and
+ * those first seen longest ago, some more of them than there are too many
+ * (`ROOM`): only then are the works read, which takes longest of a full
+ * record, with every write waiting meanwhile, and a full record would
+ * otherwise be read anew by each page that writes.
+ */
 export async function trim(limit = LIMIT): Promise<void> {
+  if ((await everyKey()).length <= limit) return;
   const works = await everyWork();
   const gone = works.filter(({ seen }) => seen === null).map(({ key }) => key);
   const kept = works
     .flatMap(({ key, seen }) => (seen === null ? [] : [{ key, seen }]))
     .sort((a, b) => a.seen - b.seen);
-  gone.push(...kept.slice(0, Math.max(0, kept.length - limit)).map(({ key }) => key));
+  if (kept.length > limit) {
+    const left = limit - Math.floor(limit * ROOM);
+    gone.push(...kept.slice(0, kept.length - left).map(({ key }) => key));
+  }
   if (gone.length)
     await storage.removeItems(gone.map((key) => `local:${key}` as const));
 }
@@ -211,7 +226,8 @@ export function createRecorder({
       if (!batch.size || (checked && addedSince < checkEvery)) return;
       checked = true;
       addedSince = 0;
-      await trim(limit);
+      // Nothing waits for it, as a page that is left would.
+      void trim(limit).catch(() => undefined);
     } catch {
       // The storage refused: it is tried again with what is noted next.
       if (mine !== dropped) return;

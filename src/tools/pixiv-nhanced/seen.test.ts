@@ -179,7 +179,9 @@ describe("the recorder", () => {
     recorder.see("50", NOW);
     await recorder.flush();
 
-    expect(Object.keys(await all())).toEqual([`${KEY}100`, `${KEY}200`, `${KEY}50`]);
+    await vi.waitFor(async () =>
+      expect(Object.keys(await all())).toEqual([`${KEY}100`, `${KEY}200`, `${KEY}50`]),
+    );
   });
 });
 
@@ -192,11 +194,26 @@ describe("the record", () => {
       [`${KEY}2`]: 5,
     });
     const get = vi.spyOn(fakeBrowser.storage.local, "get");
-    await trim();
+    await trim(2);
 
+    expect(get).toHaveBeenCalled();
     for (const [asked] of get.mock.calls)
       expect(JSON.stringify(asked)).not.toContain("mediaToolkit");
     expect(Object.keys(await all())).toEqual(["mediaToolkit.token", `${KEY}2`]);
+  });
+
+  it("is not read while there are no more than the limit, and has some room made once there are", async () => {
+    const works = Array.from({ length: 40 }, (_, at) => [`${KEY}${100 + at}`, at + 1]);
+    await fakeBrowser.storage.local.set(Object.fromEntries(works));
+    const get = vi.spyOn(fakeBrowser.storage.local, "get");
+    await trim(40);
+    expect(get).not.toHaveBeenCalled();
+
+    await fakeBrowser.storage.local.set({ [`${KEY}140`]: 41 });
+    await trim(40);
+    const left = Object.keys(await all()).toSorted();
+    expect(left).toHaveLength(38);
+    expect(left[0]).toBe(`${KEY}103`);
   });
 
   it("is forgotten whole, and the settings are not", async () => {
