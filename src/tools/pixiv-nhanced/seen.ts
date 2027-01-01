@@ -160,9 +160,11 @@ export async function trim(limit = LIMIT): Promise<void> {
 export type Recorder = {
   /** The feed is looked at, in this visit. */
   look(visit: Visit): void;
-  /** The work `id` was seen for the first time, in the visit that began at `began`. */
+  /** This visit is kept already: another tab wrote it. */
+  adopt(visit: Visit): void;
+  /** The work `id`, which is not kept yet, was seen in the visit that began at `began`. */
   see(id: string, began: number): void;
-  /** Write what is noted at once, after the write under way: the page is left. */
+  /** Write what is noted at once: the page is left. */
   flush(): Promise<void>;
   /** Write nothing of what was noted: it is to be forgotten, or kept no further. */
   drop(): void;
@@ -170,10 +172,11 @@ export type Recorder = {
 
 /**
  * A page's recorder: it writes at most once every `every` ms, the first at
- * once. A work that is kept already keeps the visit it was first seen in, and
- * a visit another tab began since is not written over. Once it writes down
- * its first new work, and after each `checkEvery` more, it trims what is kept
- * to `limit`.
+ * once. It reads nothing before it writes: a page that is left is gone before
+ * an answer comes, and only what it has asked for by then is done. So the
+ * page says what is kept already, as it reads it and hears of it from other
+ * tabs. Once it writes down its first work, and after each `checkEvery` more,
+ * it trims what is kept to `limit`.
  */
 export function createRecorder({
   every = WRITE_EVERY,
@@ -182,60 +185,40 @@ export function createRecorder({
 }: { every?: number; checkEvery?: number; limit?: number } = {}): Recorder {
   const pending = new Map<string, number>();
   let visit: Visit | null = null;
-  /** The visit as it was written last. */
+  /** The visit as it is kept, as far as the page knows. */
   let written: Visit | null = null;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let writing: Promise<void> | null = null;
   let last = Number.NEGATIVE_INFINITY;
-  /** Counts what was dropped: a write begun before it stops. */
+  /** Counts what was dropped: what the storage refused before it is not tried again. */
   let dropped = 0;
   let checked = false;
   let addedSince = 0;
 
-  async function write(batch: ReadonlyMap<string, number>, now: Visit | null) {
-    const mine = dropped;
-    const [kept, before] = await Promise.all([getSeen([...batch.keys()]), getVisit()]);
-    if (mine !== dropped) return;
-    const anew = [...batch].filter(([id]) => kept.get(id) === null);
-    const items: { key: `local:${string}`; value: unknown }[] = anew.map(
-      ([id, began]) => ({ key: keyOf(id), value: began }),
-    );
-    if (now && (!before || before.began <= now.began)) {
-      const same = before?.began === now.began;
-      const value = same ? { ...now, last: Math.max(now.last, before.last) } : now;
-      items.push({ key: `local:${VISIT}`, value });
-    }
-    if (items.length) await storage.setItems(items);
-    addedSince += anew.length;
-    if (!anew.length || (checked && addedSince < checkEvery)) return;
-    checked = true;
-    addedSince = 0;
-    await trim(limit);
-  }
-
-  const run = (): Promise<void> => {
+  async function run(): Promise<void> {
     const batch = new Map(pending);
-    const now = visit;
     const mine = dropped;
     const was = written;
+    const items: { key: `local:${string}`; value: unknown }[] = [...batch].map(
+      ([id, began]) => ({ key: keyOf(id), value: began }),
+    );
+    if (visit && visit !== written) items.push({ key: `local:${VISIT}`, value: visit });
     pending.clear();
-    written = now;
+    written = visit;
     last = Date.now();
-    writing = (async () => {
-      try {
-        await write(batch, now);
-      } catch {
-        // The storage refused: it is tried again with what is noted next.
-        if (mine === dropped) {
-          written = was;
-          for (const [id, began] of batch) if (!pending.has(id)) pending.set(id, began);
-        }
-      } finally {
-        writing = null;
-      }
-    })();
-    return writing;
-  };
+    try {
+      await storage.setItems(items);
+      addedSince += batch.size;
+      if (!batch.size || (checked && addedSince < checkEvery)) return;
+      checked = true;
+      addedSince = 0;
+      await trim(limit);
+    } catch {
+      // The storage refused: it is tried again with what is noted next.
+      if (mine !== dropped) return;
+      written = was;
+      for (const [id, began] of batch) if (!pending.has(id)) pending.set(id, began);
+    }
+  }
 
   /** Whether the visit has to be written by itself: a new one, or one written long ago. */
   const due = () =>
@@ -243,12 +226,10 @@ export function createRecorder({
     (written?.began !== visit.began || visit.last - written.last >= LOOKED_EVERY);
 
   function schedule() {
-    if (timer !== undefined) return;
-    timer = setTimeout(
+    timer ??= setTimeout(
       () => {
         timer = undefined;
-        if (writing) void writing.then(schedule);
-        else if (pending.size || due()) void run();
+        if (pending.size || due()) void run();
       },
       Math.max(0, last + every - Date.now()),
     );
@@ -259,15 +240,18 @@ export function createRecorder({
       visit = now;
       if (due()) schedule();
     },
+    adopt(now) {
+      visit = now;
+      written = now;
+    },
     see(id, began) {
       pending.set(id, began);
       schedule();
     },
     async flush() {
-      while (writing) await writing;
       clearTimeout(timer);
       timer = undefined;
-      if (pending.size || (visit && visit.last !== written?.last)) await run();
+      if (pending.size || visit?.last !== written?.last) await run();
     },
     drop() {
       dropped += 1;

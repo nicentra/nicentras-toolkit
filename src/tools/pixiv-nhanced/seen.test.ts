@@ -3,7 +3,6 @@ import { fakeBrowser } from "wxt/testing/fake-browser";
 import {
   createRecorder,
   forgetSeen,
-  getSeen,
   getVisit,
   LOOKED_EVERY,
   readSeen,
@@ -101,13 +100,17 @@ describe("the recorder", () => {
     expect(set).toHaveBeenCalledOnce();
   });
 
-  it("keeps the visit a work was first seen in", async () => {
-    await fakeBrowser.storage.local.set({ [`${KEY}9101`]: 5 });
+  it("asks the storage at once as the page is left, which is gone before an answer comes", () => {
+    const set = vi.spyOn(fakeBrowser.storage.local, "set");
     const recorder = createRecorder();
+    recorder.look(VISIT);
     recorder.see("9101", NOW);
-    await recorder.flush();
+    void recorder.flush();
 
-    expect(await getSeen(["9101"])).toEqual(new Map([["9101", 5]]));
+    expect(set).toHaveBeenCalledExactlyOnceWith({
+      "pixivNhanced.feed.visit": VISIT,
+      [`${KEY}9101`]: NOW,
+    });
   });
 
   it("writes the last look each minute, and as the page is left", async () => {
@@ -127,24 +130,23 @@ describe("the recorder", () => {
     expect((await getVisit())?.last).toBe(NOW + LOOKED_EVERY + 5);
   });
 
-  it("does not write over a visit another tab began since", async () => {
+  it("does not write over a visit that another tab began since", async () => {
     const newer = { began: NOW + 9, last: NOW + 9, before: NOW };
     await fakeBrowser.storage.local.set({ "pixivNhanced.feed.visit": newer });
     const recorder = createRecorder();
     recorder.look(VISIT);
+    recorder.adopt(newer);
     await recorder.flush();
 
     expect(await getVisit()).toEqual(newer);
   });
 
-  it("writes nothing of what was dropped, in the middle of a write too", async () => {
+  it("writes nothing of what was dropped", async () => {
     const recorder = createRecorder();
     recorder.look(VISIT);
     recorder.see("9101", NOW);
-    const writing = recorder.flush();
-    recorder.see("9102", NOW);
     recorder.drop();
-    await writing;
+    await recorder.flush();
     await vi.advanceTimersByTimeAsync(WRITE_EVERY * 2);
 
     expect(await all()).toEqual({});

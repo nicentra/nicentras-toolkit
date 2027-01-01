@@ -327,12 +327,12 @@ export function installFeed({
       return;
     }
     for (const [id, value] of seen) if (seenIn.has(id)) seenIn.set(id, value);
-    if (!heard) return;
-    if (!visit || heard.began > visit.began) {
-      visit = heard;
-      if (looking) begin();
-    } else if (heard.began === visit.began && heard.last > visit.last)
-      visit = { ...visit, last: heard.last };
+    if (!heard || (visit && heard.began < visit.began)) return;
+    const another = heard.began !== visit?.began;
+    if (!another && heard.last <= (visit?.last ?? 0)) return;
+    visit = heard;
+    recorder.adopt(heard);
+    if (another && looking) begin();
   });
 
   for (const name of LOOKS)

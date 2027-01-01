@@ -165,6 +165,14 @@ describe("the feed on a visit", () => {
     expect(count()).toBe("2 new since yesterday");
   });
 
+  it("keeps a work seen on an earlier visit with that visit, though it is seen again", async () => {
+    await visited();
+    await open();
+    await see([8_012]);
+    await open();
+    expect(old()).toContain(8_012);
+  });
+
   it("begins another in a page left open, once the hour is over and it is looked at", async () => {
     await visited();
     await open();
