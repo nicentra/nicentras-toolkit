@@ -2,11 +2,11 @@
 // it remembers (#81) and with the question before it forgets them, and on the
 // stand-in X a post with its share button as it is, the same post once the
 // button was clicked (pressed, with the toast saying what came of it), a
-// share that X answered in part, a list of posts, one shared already, and
-// such a list on an X of another colour, after a share, with the focus on the
+// share that X answered in part, the view of a picture with its narrow panel
+// (#97), a list of posts, one shared already, and such a list on an X of another colour, after a share, with the focus on the
 // button.
 import { By, Key } from "selenium-webdriver";
-import { X_POSTS } from "../../src/test/x.ts";
+import { X_PICTURE, X_POSTS } from "../../src/test/x.ts";
 import { X } from "../../tests/e2e/x.ts";
 import type { Scene, State } from "./scene.ts";
 
@@ -114,6 +114,20 @@ export const TWITTER_NHANCED_STATES: State[] = [
       await post(scene);
       await scene.driver.findElement(BUTTON).click();
       await shared(scene, ".tnx-failed");
+    },
+  },
+  {
+    tool,
+    name: "picture-view",
+    page: "site",
+    reach: async (scene) => {
+      const { post: shown, replies } = X_PICTURE;
+      await scene.driver.get(`https://${X}/${shown.user}/status/${shown.id}/photo/1`);
+      await scene.waitUntil(
+        async () =>
+          (await scene.driver.findElements(BUTTON)).length === replies.length + 1,
+        "A share button on the post and on each reply",
+      );
     },
   },
   {

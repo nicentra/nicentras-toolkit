@@ -10,27 +10,36 @@
  */
 html.tnx-ui {
   /*
-   * The rest of the like's column, after X's own button: it asks for no room,
-   * so that X's columns stay as wide as X has them, and has the share button
-   * at its end, before what comes next in the bar.
+   * The rest of the bar's last column, after X's own button, with the share
+   * button at its end, before the group at the bar's right end. The 4px at
+   * its left are all there is beside a picture once every count is as long as
+   * "17.7K": with more, the bar would run past its end.
    */
   .tnx-share {
-    container-type: inline-size;
     display: flex;
-    flex: 1 1 0;
+    flex: 1 0 auto;
     justify-content: flex-end;
-    min-width: 0;
+    padding-left: 4px;
   }
+  /*
+   * From its icon to the next one it is as far as between X's own in a list:
+   * 30.75px, 4px of them the bar's gap, whatever the icon's size (X's icons
+   * are larger on a post's own page).
+   */
   .tnx-share-button {
     flex: none;
-    margin-right: 8px;
+    margin-right: calc(26.75px - var(--tnx-size, 18.75px));
     cursor: pointer;
   }
-  /* No room for it beside the like and its count: X's buttons win. */
-  @container (width < 34px) {
-    .tnx-share-button {
-      display: none;
-    }
+  /*
+   * X's columns share the bar's width evenly, whatever they hold
+   * (`min-width: 0`). None gets narrower than what it holds, the share button
+   * included: where there is room, that changes nothing; where there is not,
+   * the last one is as wide as it has to be and the others give way, down to
+   * their own button and its whole count.
+   */
+  [role="group"]:has(> * > .tnx-share) > * {
+    min-width: max-content;
   }
   .tnx-share-face {
     color: var(--tnx-grey, rgb(113, 118, 123));
@@ -44,8 +53,8 @@ html.tnx-ui {
     transition: background-color 0.2s;
   }
   .tnx-icon {
-    width: 1.25em;
-    height: 1.25em;
+    width: var(--tnx-size, 18.75px);
+    height: var(--tnx-size, 18.75px);
     flex-shrink: 0;
     fill: none;
     stroke: currentColor;

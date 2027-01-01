@@ -1,13 +1,15 @@
-// The share button in each post's bar on X, at the end of the like's column,
-// right before what comes after it (Grok in a list, the bookmark on a post's
-// own page): drawn as X draws the bar's buttons (`lookOf`), with lucide's icon
-// at the size of X's. It is in the like's own block and takes only the room
-// that is free there, so that X's buttons stand where X puts them; where
-// there is none, as in a window as narrow as a phone's, it is not shown
-// (`page.css`). X draws posts as one scrolls, so a `MutationObserver` gives the button
-// to each bar as it comes, once. Its state is X's: pressed where the post is
-// both liked and reposted, read again whenever X turns either button, so
-// that a like given by hand shows.
+// The share button in each post's bar on X, right before the group at the
+// bar's right end (Grok, the bookmark and "Share post" in a list, "Share post"
+// alone on a post's own page): drawn as X draws the bar's buttons (`lookOf`),
+// with lucide's icon at the size of X's. It is at the end of the last of the
+// bar's columns (`lastColumnOf`), in the room that is free there, so that X's
+// buttons stand where X puts them; where that is too little, as in the narrow
+// panel beside a picture, the column takes what the button needs and X's
+// others give way by as much (`page.css`). It is always shown. X draws posts
+// as one scrolls, so a `MutationObserver` gives the button to each bar as it
+// comes, once. Its state is X's: pressed where the post is both liked and
+// reposted, read again whenever X turns either button, so that a like given
+// by hand shows.
 //
 // A click on a button that is not pressed copies the post's link at once,
 // in the click, as the clipboard wants the click's activation, then likes,
@@ -34,7 +36,15 @@ import { takeAccent } from "./accent";
 import { noteBar } from "./record";
 import { share, type Step, TIMES, type Times, undo } from "./steps";
 import { say, sayStep } from "./toast";
-import { barOf, buttonOf, isPressed, lookOf, ownStatus, postsIn, wrapperOf } from "./x";
+import {
+  barOf,
+  buttonOf,
+  isPressed,
+  lastColumnOf,
+  lookOf,
+  ownStatus,
+  postsIn,
+} from "./x";
 
 const BUTTON = "tnx-share-button";
 
@@ -142,24 +152,19 @@ export function installShareButtons({
     }
   };
 
-  /** The post's button, drawn at the end of its like's block where it has none yet. */
+  /** The post's button, drawn at the end of its bar's last column where it has none yet. */
   const buttonFor = (article: HTMLElement): HTMLButtonElement | null => {
     const bar = barOf(article);
-    const like = buttonOf(article, "like");
-    if (!bar || !like) return null;
+    if (!bar || !buttonOf(article, "like")) return null;
     const drawn = [...bar.querySelectorAll<HTMLButtonElement>(`.${BUTTON}`)].find(
       (button) => button.closest("article") === article,
     );
     if (drawn) return drawn;
-    const column = wrapperOf(like, bar);
+    const column = lastColumnOf(bar);
     if (!column) return null;
 
     const look = lookOf(article);
     const icon = iconElement(SHARE_ICON, "tnx-icon");
-    if (look?.size) {
-      icon.style.width = look.size;
-      icon.style.height = look.size;
-    }
     const face = h(
       "div",
       { class: `${look?.face ?? ""} tnx-share-face`.trim() },
@@ -183,6 +188,7 @@ export function installShareButtons({
       },
       face,
     );
+    if (look?.size) button.style.setProperty("--tnx-size", look.size);
     column.append(h("div", { class: "tnx-share" }, button));
     takeAccent(document);
     return button;
