@@ -22,7 +22,7 @@ import { mayReach } from "@/server/address";
 import { keepAnswers, takeBack } from "./answers";
 import { ASKED } from "./library";
 import { askAbout, askLibraryNow, look, type Seen } from "./look";
-import { mark, markAll } from "./marks";
+import { mark, markAll, openPages } from "./marks";
 import { isPage, pageOf, TOOL } from "./pages";
 import { outOf } from "./series";
 import { getShoko } from "./settings";
@@ -131,7 +131,7 @@ const KINDS: { [K in keyof Asks]: Kind<K> } = {
     fields: {},
     answer: async () => {
       const tested = await keptAwake(askLibraryNow);
-      await markAll();
+      await followUp();
       return tested;
     },
   },
@@ -150,7 +150,22 @@ async function markPage(tab: number, page: Page, isPrivate: boolean): Promise<vo
   await mark(tab, page);
   if (isPrivate) return;
   // Another tab can be about a series that came to Shoko since.
-  if (await askAbout(page, {}, () => mark(tab, page))) await markAll();
+  if (await askAbout(page, {}, () => mark(tab, page))) await followUp();
+}
+
+/**
+ * Something new is known: say it on each tab, then ask what the pages that
+ * are open need beside it, one after the other. Whether its episode is there
+ * was not asked for a page whose series was not known until now. Nobody waits
+ * for that.
+ */
+async function followUp(): Promise<void> {
+  await markAll();
+  void keptAwake(async () => {
+    for (const { id, page, isPrivate } of await openPages())
+      if (!isPrivate && (await askAbout(page, {}, () => mark(id, page))))
+        await markAll();
+  }).catch(() => undefined);
 }
 
 /** The tab of the popup, and what its page says. */
@@ -166,7 +181,7 @@ async function showTab(id: number, how: How): Promise<Shown | null> {
   const { page, isPrivate } = open;
   if (how !== "kept" && !isPrivate) {
     const asked = await askAbout(page, { now: how === "now", episodes: true });
-    await (asked ? markAll() : mark(id, page));
+    await (asked ? followUp() : mark(id, page));
   }
   return shownOf(page, await look(page), isPrivate);
 }
@@ -232,7 +247,7 @@ async function answerTab(id: number, is: number | null): Promise<Shown | null> {
   // Answered in another window meanwhile, or the page went on.
   if (told.is === "maybe" && !open.isPrivate) {
     await keepAnswers(answersOf(told.candidates, is));
-    await markAll();
+    await followUp();
   }
   return shownOf(open.page, await look(open.page), open.isPrivate);
 }

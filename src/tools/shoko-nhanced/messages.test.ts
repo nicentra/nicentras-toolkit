@@ -194,6 +194,18 @@ describe("the toolbar's icon", () => {
     expect(text(id)).toBe("");
   });
 
+  it("says of a page that was open before Shoko was known whether its episode is there", async () => {
+    fakeShoko(HOME, { apiKey: KEY });
+    await keepShoko({ url: "" });
+    const first = await open(CAT_1);
+    const listed = await open(pageAt("https://anilist.co/anime/700001"));
+    expect([text(first), text(listed)]).toEqual(["", ""]);
+
+    await keepShoko({ url: HOME, apiKey: KEY });
+    await own("askLibrary");
+    await vi.waitFor(() => expect([text(first), text(listed)]).toEqual(["✓", "2/3"]));
+  });
+
   it("goes by what is known alone in a private window, for which nothing is asked or kept", async () => {
     const { requests } = fakeShoko(HOME, { apiKey: KEY });
     const anilist = pageAt("https://anilist.co/anime/700001");
@@ -296,11 +308,11 @@ describe("the popup", () => {
     expect(await ANSWERS.get()).toEqual({
       "hstream/yukidaruma-koujou": { is: SNOW.anidb },
     });
+    await vi.waitFor(() => expect([text(first), text(second)]).toEqual(["✓", "1/2"]));
     // Its second episode is not there.
     expect(await shown(second)).toMatchObject({
       told: { count: { episode: { number: 2, here: false } } },
     });
-    expect([text(first), text(second)]).toEqual(["1/2", "1/2"]);
 
     expect(await own("takeBack", { tab: second })).toMatchObject({
       told: { is: "maybe" },

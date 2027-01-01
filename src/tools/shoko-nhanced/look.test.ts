@@ -202,6 +202,13 @@ describe("the episodes of a series", () => {
     expect(shoko.arrived).toHaveLength(2);
   });
 
+  it("are asked for once where the popup and the icon want them at once", async () => {
+    const shoko = fakeShoko(HOME, { apiKey: KEY });
+    await askLibrary();
+    await Promise.all([askAbout(HSTREAM, {}), askAbout(HSTREAM, { episodes: true })]);
+    expect(paths(shoko)).toEqual(["/Series", "/Series/11/Episode"]);
+  });
+
   it("are asked for whatever the page is where the popup says them", async () => {
     const shoko = fakeShoko(HOME, { apiKey: KEY });
     await askAbout(ANIDB, { episodes: true });

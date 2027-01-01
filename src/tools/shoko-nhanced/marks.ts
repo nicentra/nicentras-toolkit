@@ -43,13 +43,23 @@ async function markNow(tabId: number, page: Page): Promise<void> {
   });
 }
 
-/** Say anew on the icon of each tab of the sites what is known of its page. */
-export async function markAll(): Promise<void> {
+/** The pages of the sites that are open, each with its tab. */
+export async function openPages(): Promise<
+  { id: number; page: Page; isPrivate: boolean }[]
+> {
   const tabs = await browser.tabs.query({});
-  await Promise.all(
+  const open = await Promise.all(
     tabs.map(async (tab) => {
       const page = await pageOf(tab);
-      if (page && tab.id !== undefined) await mark(tab.id, page);
+      return page && tab.id !== undefined
+        ? [{ id: tab.id, page, isPrivate: tab.incognito }]
+        : [];
     }),
   );
+  return open.flat();
+}
+
+/** Say anew on the icon of each tab of the sites what is known of its page. */
+export async function markAll(): Promise<void> {
+  await Promise.all((await openPages()).map(({ id, page }) => mark(id, page)));
 }

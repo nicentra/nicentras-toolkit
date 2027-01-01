@@ -138,10 +138,18 @@ function useShown(onKnown: () => void): {
   }, []);
 
   const tell: Tell = (what, how) => {
-    if (tab.current === null) return;
+    const id = tab.current;
+    if (id === null) return;
     setAsking(how);
-    what(tab.current)
-      .then(setShown, () => undefined)
+    what(id)
+      .then(async (answered) => {
+        setShown(answered);
+        if (how !== "kept") return;
+        // Another series may be told now, whose episodes were not asked.
+        setAsking("due");
+        setShown(await ask("tab", { tab: id, how: "due" }));
+      })
+      .catch(() => undefined)
       .finally(() => setAsking(null));
   };
   return { shown, asking, tell };

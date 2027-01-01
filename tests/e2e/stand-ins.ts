@@ -1,7 +1,7 @@
 // Stand-ins on this machine for what the extension talks to: Media Toolkit's
 // routes for the extension (media-toolkit#387, protocol 1), a site that a
-// browser signs in to, Transmission's RPC and LANraragi. No test reaches the
-// real app, a real site, a real Transmission or a real LANraragi.
+// browser signs in to, Transmission's RPC, LANraragi and Shoko. No test
+// reaches the real app, a real site or a real one of these servers.
 import {
   createServer,
   type IncomingMessage,
@@ -14,6 +14,11 @@ import {
   type LanraragiStandIn,
   standInLanraragi as lanraragiAnswering,
 } from "../../src/test/lanraragi.ts";
+import {
+  type ShokoOptions,
+  type ShokoStandIn,
+  standInShoko as shokoAnswering,
+} from "../../src/test/shoko.ts";
 import {
   type TransmissionOptions,
   type TransmissionStandIn,
@@ -288,6 +293,23 @@ export async function standInLanraragi(
     response.end(body);
   });
   return Object.assign(lanraragi, await listen(server, "127.0.0.1"));
+}
+
+export type ShokoServer = StandIn & ShokoStandIn;
+
+/** Shoko on 127.0.0.1, as the unit tests' stand-in answers it (`src/test/shoko.ts`). */
+export async function standInShoko(options: ShokoOptions = {}): Promise<ShokoServer> {
+  const shoko = shokoAnswering(options);
+  const server = createServer((request, response) => {
+    const { method = "GET", url = "/", headers } = request;
+    const { status, type, body } = shoko.answer(method, url, (name) => {
+      const value = headers[name.toLowerCase()];
+      return typeof value === "string" ? value : null;
+    });
+    response.writeHead(status, { "Content-Type": type });
+    response.end(body);
+  });
+  return Object.assign(shoko, await listen(server, "127.0.0.1"));
 }
 
 /** A value of the stand-in site as `?as=<mark>` sets it. */

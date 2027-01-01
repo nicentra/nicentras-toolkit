@@ -118,7 +118,23 @@ export async function askAbout(
   return due;
 }
 
-/** Ask Shoko for one thing of a page, unless it did not answer a while ago. */
+/** What is being asked of a Shoko for a page, by its address and what it is. */
+const underWay = new Map<string, Promise<void>>();
+
+/**
+ * Ask Shoko for `what` of a page, unless it did not answer a while ago. The
+ * popup and the icon may want the same at once: it is asked once.
+ */
+function askOf(what: string, now: boolean, ask: () => Promise<void>): Promise<void> {
+  const mine =
+    underWay.get(what) ??
+    unlessHeld(now, ask).finally(() => {
+      underWay.delete(what);
+    });
+  underWay.set(what, mine);
+  return mine;
+}
+
 async function unlessHeld(now: boolean, ask: () => Promise<void>): Promise<void> {
   const [at, asked] = await Promise.all([NO_ANSWER_AT.get(), ASKED.get()]);
   const last = Math.max(at ?? 0, asked?.failed ? asked.at : 0);
@@ -136,7 +152,7 @@ async function unlessHeld(now: boolean, ask: () => Promise<void>): Promise<void>
 async function askOfEpisode(shoko: Shoko, id: number, now: boolean): Promise<void> {
   const kept = await EPISODE.get(id);
   if (kept && !now && !isPast(kept.at, FRESH)) return;
-  await unlessHeld(now, async () => {
+  await askOf(`${shoko.url} episode ${id}`, now, async () => {
     const of = await askEpisode(shoko, id);
     if (await isAt(shoko.url)) await EPISODE.set(id, { of });
   });
@@ -150,7 +166,7 @@ async function askEpisodesOf(
 ): Promise<void> {
   const kept = outdated ? null : await EPISODES.get(id);
   if (kept && !now && !isPast(kept.at, FRESH)) return;
-  await unlessHeld(now, async () => {
+  await askOf(`${shoko.url} episodes ${id}`, now, async () => {
     const episodes = await askEpisodes(shoko, id);
     if (await isAt(shoko.url)) await EPISODES.set(id, episodes);
   });

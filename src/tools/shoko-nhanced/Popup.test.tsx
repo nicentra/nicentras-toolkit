@@ -123,8 +123,13 @@ describe("the popup's block", () => {
     });
   });
 
-  it("asks which one it is, and takes the answer", async () => {
-    background({ kept: MAYBE, due: MAYBE, answer: there([1, 2], true) });
+  it("asks which one it is, and takes the answer, whose episodes come after it", async () => {
+    const answers: Record<string, Shown> = {
+      kept: MAYBE,
+      due: MAYBE,
+      answer: there(null, null),
+    };
+    background(answers);
     await openOver();
     expect(await screen.findByText("Maybe this one?")).toBeVisible();
     const list = within(screen.getByRole("list", { name: "Series it may be" }));
@@ -133,27 +138,34 @@ describe("the popup's block", () => {
 
     const yes = list.getByRole("button", { name: "Yes, this one: 魚電車" });
     await waitFor(() => expect(yes).toBeEnabled());
+    answers.due = there([1, 3], true);
     fireEvent.click(yes);
 
     expect(await screen.findByText("Episode 3 is there.")).toBeVisible();
-    expect(asked.at(-1)).toEqual({ ask: "answer", tab, is: 90_004 });
+    expect(asked.slice(-2)).toEqual([
+      { ask: "answer", tab, is: 90_004 },
+      { ask: "tab", tab, how: "due" },
+    ]);
   });
 
   it("takes 'None of these', and takes it back", async () => {
-    background({
+    const answers: Record<string, Shown> = {
       kept: MAYBE,
       due: MAYBE,
       answer: not({ said: true }),
       takeBack: MAYBE,
-    });
+    };
+    background(answers);
     await openOver();
     const none = await screen.findByRole("button", { name: "None of these" });
     await waitFor(() => expect(none).toBeEnabled());
+    answers.due = not({ said: true });
     fireEvent.click(none);
 
     expect(await screen.findByText("Not in your Shoko.")).toBeVisible();
-    expect(asked.at(-1)).toEqual({ ask: "answer", tab, is: null });
+    expect(asked).toContainEqual({ ask: "answer", tab, is: null });
 
+    answers.due = MAYBE;
     fireEvent.click(screen.getByRole("button", { name: "Take it back" }));
     expect(await screen.findByText("Maybe this one?")).toBeVisible();
   });
