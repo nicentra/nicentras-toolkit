@@ -257,8 +257,8 @@ function distance(a: string, b: string): number {
 }
 
 /**
- * The numbers in a title, also those in the middle of it: "Story 2: The Town"
- * is not "Story: The Town", however alike the letters are.
+ * The numbers in a title before its season, also those in the middle of it:
+ * "Story 2: The Town" is not "Story: The Town", however alike the letters are.
  */
 export const numbersIn = ({ words }: Title): string =>
   words
@@ -267,6 +267,16 @@ export const numbersIn = ({ words }: Title): string =>
       return roman ? [roman] : (word.match(/\d+/g) ?? []).map(Number);
     })
     .join(" ");
+
+/** The numbers in a title, its season the last: "Story 2" and "Story 2: The Town" have the same. */
+export const allNumbersIn = (title: Title): string =>
+  [numbersIn(title), title.season ?? ""].join(" ").trim();
+
+/** Whether `long` begins with all of `short`, by whole words, and goes on. */
+export const opens = (short: Title, long: Title): boolean =>
+  long.words.some(
+    (_, at) => at > 0 && joined(long.words.slice(0, at)) === short.base,
+  ) && short.base !== long.base;
 
 /** How many letters a title has at least that another one can begin with. */
 const ENOUGH = 8;
@@ -279,9 +289,6 @@ const ENOUGH = 8;
 export function begins(one: Title, other: Title): boolean {
   const [short, long] =
     one.base.length < other.base.length ? [one, other] : [other, one];
-  if (short.base === long.base) return false;
   if (short.base.length < ENOUGH && short.words.length < 3) return false;
-  return long.words.some(
-    (_, at) => at > 0 && joined(long.words.slice(0, at)) === short.base,
-  );
+  return opens(short, long);
 }

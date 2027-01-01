@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { fakeShoko } from "../../test/fake-shoko";
-import { CAT, FISH } from "../../test/shoko";
+import { CAT, FISH, SNOW } from "../../test/shoko";
 import { askEpisode, askEpisodes, askSeries, askVersion, seriesAddress } from "./shoko";
 
 const SHOKO = { url: "http://shoko.example:8111", apiKey: "a made up key" };
@@ -37,6 +37,23 @@ describe("Shoko asked", () => {
     });
 
     expect(await askSeries(SHOKO)).toEqual([expect.objectContaining({ total: null })]);
+  });
+
+  it("counts what Shoko has not counted yet as missing, of a series that has ended", async () => {
+    const snow = { ...SNOW, uncounted: [2] };
+    fakeShoko(SHOKO.url, {
+      ...KEY,
+      series: [
+        snow,
+        { ...snow, ended: "2022-02-25" },
+        { ...snow, ended: "2999-02-25" },
+        // Its second is yet to come out, and Shoko says so.
+        { ...FISH, ended: "2999-01-29" },
+      ],
+    });
+
+    const missing = (await askSeries(SHOKO)).map((one) => one.missing);
+    expect(missing).toEqual([0, 1, 0, 0]);
   });
 
   it("gives the episodes that are there, and those that came out, no specials", async () => {

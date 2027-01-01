@@ -301,6 +301,15 @@ describe("another season", () => {
     expect(told([again], hanime("neko-to-denchi-ep-1"))).toBe(
       "maybe: Neko to Denchi (2018), 1",
     );
+    // Also where it has the title without the year beside its main one.
+    const both = kept("Neko to Denchi (2018)", {
+      year: 2018,
+      english: ["Neko to Denchi"],
+      japanese: ["猫と電池"],
+    });
+    expect(told([both], hanime("neko-to-denchi-ep-1", null, "猫と電池"))).toBe(
+      "maybe: Neko to Denchi (2018), 1",
+    );
     // By when it began, where its title does not say it.
     const unsaid = kept("Neko to Denchi", { year: 2018 });
     expect(told([unsaid], hanime("neko-to-denchi-2018-ep-1"))).toBe(
@@ -369,6 +378,61 @@ describe("what is alike and not equal", () => {
     expect(told([series], at("乗ってください電車"))).toBe(
       "maybe: Mite Kudasai Densha, 1",
     );
+  });
+
+  describe("and has a Japanese title that is one series' alone", () => {
+    const long = kept("Yukidaruma Koujou: Kita no Machi no Monogatari", {
+      japanese: ["雪だるま工場 北の町の物語"],
+    });
+    const title = "雪だるま工場～北の町の物語～";
+
+    test("is there where the site leaves out how the title goes on", () => {
+      const at = hstream("yukidaruma-koujou", 1, "Yukidaruma Koujou", title);
+      expect(told([...ALL.slice(0, 2), long], at)).toBe(
+        "there: Yukidaruma Koujou: Kita no Machi no Monogatari, 1",
+      );
+      // A short word that many begin with will do then.
+      const hut = kept("Koya: Kita no Machi", { japanese: ["小屋 北の町"] });
+      expect(told([hut], hanime("koya-1", "Koya 1", "小屋～北の町～"))).toBe(
+        "there: Koya: Kita no Machi, 1",
+      );
+    });
+
+    test("is there where a word of it is another one", () => {
+      const series = kept("Kita ni Nakama ga Dekita Wake", {
+        japanese: ["北に仲間ができた訳"],
+      });
+      const at = hanime("kita-ni-nakawa-ga-dekita-wake-1", null, "北に仲間ができた訳");
+      expect(told([series], at)).toBe("there: Kita ni Nakama ga Dekita Wake, 1");
+    });
+
+    test("is there where the season stands before the rest of it", () => {
+      const second = kept("Neko to Denchi 2: Umibe no Machi", {
+        japanese: ["猫と電池2 -海辺の町-", "猫と電池2"],
+      });
+      const at = hstream("neko-to-denchi-s2", 3, "Neko to Denchi 2", "猫と電池2");
+      expect(told([CAT, second], at)).toBe(
+        "there: Neko to Denchi 2: Umibe no Machi, 3",
+      );
+      const first = hstream("neko-to-denchi", 9, "Neko to Denchi", "猫と電池2");
+      expect(told([second], first)).toMatch(/^maybe: /);
+    });
+
+    test("is asked about where the page says more than the series' title", () => {
+      const at = hstream(
+        "yukidaruma-koujou-umi-no-hako",
+        1,
+        "Yukidaruma Koujou: Umi no Hako",
+        "雪だるま工場",
+      );
+      expect(told([SNOW], at)).toBe("maybe: Yukidaruma Koujou The Animation, 1");
+    });
+
+    test("is asked about where two have it", () => {
+      const other = kept("Yukidaruma Koujou: Minami", { japanese: long.japanese });
+      const at = hstream("yukidaruma-koujou", 1, "Yukidaruma Koujou", title);
+      expect(told([long, other], at)).toMatch(/^maybe: .* \| /);
+    });
   });
 
   test("is asked about where a number in the middle differs, whatever the Japanese title", () => {

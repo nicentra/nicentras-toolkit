@@ -42,6 +42,20 @@ const countOf = (value: unknown): number => numberOf(value) ?? 0;
 const yearOf = (date: unknown): number | null =>
   numberOf(Number(typeof date === "string" ? /^(\d{4})-/.exec(date)?.[1] : undefined));
 
+/**
+ * How many episodes have come out and are not there. Shoko counts that now and
+ * then alone: one that came out since is in none of its counts but the whole.
+ * So of a series that has ended, every episode counts.
+ */
+function missingOf(sizes: Record<string, unknown>, ended: unknown): number {
+  const counted = (size: unknown) => countOf(recordOf(size).Episodes);
+  const hasEnded = typeof ended === "string" && Date.parse(ended) <= Date.now();
+  const missing = counted(sizes.Missing);
+  return hasEnded
+    ? Math.max(missing, counted(sizes.Total) - counted(sizes.Local))
+    : missing;
+}
+
 /** The titles of one language, the main one first, each once. */
 function titlesIn(titles: unknown, language: string): string[] {
   const named = (Array.isArray(titles) ? titles : [])
@@ -76,7 +90,7 @@ export function readSeries(given: unknown): Series | null {
     japanese: titlesIn(about.Titles, "ja"),
     year: yearOf(about.AirDate),
     here: counted(sizes.Local),
-    missing: counted(sizes.Missing),
+    missing: missingOf(sizes, about.EndDate),
     total: known && Math.max(known, counted(sizes.Total)),
   };
 }

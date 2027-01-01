@@ -3,18 +3,21 @@
 // nothing and keep nothing.
 //
 // `tell` is the one to call. By a number it is told at once. By a title, "yes"
-// is said only where one is equal in the one form (`titles.ts`) and nothing
-// the page or the collection says speaks against it. What is alike but not
+// is said only where one is equal in the one form (`titles.ts`), or the
+// Japanese one names this series alone, and nothing the page or the collection
+// says speaks against it. What is alike but not
 // equal, what something speaks against, and two series that fit as well, are
 // "maybe": the owner is asked, and the answer is known from then on.
 import type { Series } from "./series";
 import { type Page, type Subject, subjectOf } from "./sites";
 import {
   ALIKE,
+  allNumbersIn,
   begins,
   isJapanese,
   likeness,
   numbersIn,
+  opens,
   type Reading,
   readTitle,
   type Title,
@@ -195,7 +198,7 @@ type Fit = {
   reading: Reading;
   /** From 0, nothing alike, to 1, a title is equal. */
   alike: number;
-  /** A title is equal and nothing speaks against it. */
+  /** A title is equal, or the Japanese one names it alone, and nothing speaks against it. */
   clean: boolean;
   /** The page's Japanese title is one of the series'. */
   japanese: boolean;
@@ -207,6 +210,10 @@ type Fit = {
 
 const sameBase = (one: Title) => (other: Title) =>
   !!one.base && one.base === other.base;
+
+/** Whether two titles say the same season as well. */
+const sameTitle = (one: Title) => (other: Title) =>
+  sameBase(one)(other) && one.season === other.season;
 
 const shares = (some: readonly Title[], others: readonly Title[]): boolean =>
   some.some((one) => others.some(sameBase(one)));
@@ -269,16 +276,50 @@ function fit(called: Called, of: Titled, all: readonly Titled[]): Fit | null {
     torn ||
     fewer ||
     saysOtherSeason(called, of) ||
+    // AniDB puts the year behind a title that another series has as well.
+    (year === null && !!of.main?.year) ||
     (!ownJapanese && japanese.length > 0 && isAnothers(japanese, of, all));
   return {
     of,
     reading,
     alike: most,
-    clean: (equal || spelled) && !against,
+    clean: (equal || spelled || isNamed(called, of, all)) && !against,
     japanese: ownJapanese,
     fewer,
     season: titles.some((title) => title.season === season && shares(main, [title])),
   };
+}
+
+/**
+ * Whether the page's Japanese title names this series, and nothing else of the
+ * collection is called what the page is, and what else the page calls it is
+ * how the series' own title begins, or has a word of it spelled otherwise: the
+ * sites leave out what a long title goes on with. A page that says more than
+ * the series does is of what goes on from it, which often has its Japanese
+ * title.
+ */
+function isNamed(
+  { main, japanese }: Called,
+  of: Titled,
+  all: readonly Titled[],
+): boolean {
+  const names = (one: Titled) =>
+    japanese.some((title) => one.japanese.some(sameTitle(title)));
+  const isCalledSo = (one: Titled) =>
+    main.some((title) => one.titles.some(sameTitle(title)));
+  const isShort = (one: Title) =>
+    of.titles.some(
+      (title) =>
+        allNumbersIn(one) === allNumbersIn(title) &&
+        (one.base === title.base ||
+          opens(one, title) ||
+          (one.words.length === title.words.length && likeness(one, title) >= ALIKE)),
+    );
+  return (
+    names(of) &&
+    main.every(isShort) &&
+    !all.some((other) => other !== of && (names(other) || isCalledSo(other)))
+  );
 }
 
 /** Whether the series says it is another season than the page does, in any of its titles that counts. */

@@ -29,6 +29,10 @@ export type StandInSeries = {
   /** What Shoko calls it. */
   name: string;
   aired: string;
+  /** The day of its last episode, where AniDB knows one. */
+  ended?: string;
+  /** Its episodes that came out since Shoko last counted what is missing, by their numbers. */
+  uncounted?: number[];
   /** How many episodes AniDB says it has: 0 where it does not know. */
   count: number;
   episodes: StandInEpisode[];
@@ -148,7 +152,11 @@ export function listed(series: StandInSeries) {
     Sizes: {
       Local: sizes(main.filter(({ files }) => files)),
       Watched: sizes([]),
-      Missing: sizes(main.filter((one) => !one.files && isOut(one))),
+      Missing: sizes(
+        main.filter(
+          (one) => !one.files && isOut(one) && !series.uncounted?.includes(one.number),
+        ),
+      ),
       Total: sizes(main),
     },
     AniDB: {
@@ -164,6 +172,7 @@ export function listed(series: StandInSeries) {
       })),
       EpisodeCount: series.count,
       AirDate: series.aired,
+      EndDate: series.ended,
     },
   };
 }
