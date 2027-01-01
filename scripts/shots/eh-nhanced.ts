@@ -3,10 +3,13 @@
 // builder, the artists the site's API suggests, and a gallery's torrents with
 // a line of each kind: a step under way, an end, and what stood in the way;
 // the search's list in its views, with what its rows say, and the pop-up of a
-// gallery's torrents, from the list and on the gallery's page; and the marks
-// of the galleries that were sent, in every view and on a gallery's page.
+// gallery's torrents, from the list and on the gallery's page; the marks of
+// the galleries that were sent, are in the owner's library or are newer than
+// what is there, in every view and on a gallery's page; and LANraragi's
+// settings, connected and with an address that does not answer.
 import { By, Key } from "selenium-webdriver";
 import {
+  FIRST,
   GALLERY,
   LIST_VIEWS,
   type ListView,
@@ -15,8 +18,9 @@ import {
   type StandInGallery,
   UPDATED,
 } from "../../src/test/e-hentai.ts";
+import { archive } from "../../src/test/lanraragi.ts";
 import { EHENTAI, EXHENTAI, TRACKER_COOKIE } from "../../tests/e2e/e-hentai.ts";
-import { inExtension, type } from "../../tests/e2e/pages.ts";
+import { field, inExtension, type } from "../../tests/e2e/pages.ts";
 import type { Scene, State } from "./scene.ts";
 
 const tool = "eh-nhanced";
@@ -155,6 +159,27 @@ async function listSaying(scene: Scene, view: ListView, host = EHENTAI): Promise
 
 const DAY = 86_400_000;
 
+/** The library: a gallery of the list, and the first version of another. */
+const LIBRARY = {
+  "ehNhanced.library": {
+    at: Date.now(),
+    total: 2,
+    told: 2,
+    archives: [GALLERY, FIRST].map(({ gid, token }, at) => ({
+      gid: String(gid),
+      token,
+      id: archive(at).arcid,
+      first: String(gid),
+      posted: gid === FIRST.gid ? Number(FIRST.posted) * 1_000 : null,
+    })),
+  },
+  [`ehNhanced.version.${UPDATED.gid}`]: {
+    first: String(FIRST.gid),
+    posted: null,
+    at: Date.now(),
+  },
+};
+
 /** What is remembered of the galleries that were sent: today, yesterday, days ago, and long ago. */
 const SENT = Object.fromEntries(
   (
@@ -170,16 +195,12 @@ const SENT = Object.fromEntries(
   ]),
 );
 
-/** The marks of the galleries that were sent, in the list. */
+/** A mark of each kind, in the list: what was sent is said only where the library has nothing of it. */
 async function marks(scene: Scene, view: ListView, host: string): Promise<void> {
   await list(scene, view, host);
-  await scene.keep(SENT);
-  await scene.waitUntil(
-    async () =>
-      (await scene.driver.findElements(By.css(".nexh-mark"))).length ===
-      Object.keys(SENT).length,
-    "The marks",
-  );
+  await scene.keep({ ...SENT, ...LIBRARY });
+  for (const kind of ["have", "newer", "sent"])
+    await scene.waitFor(By.css(`.nexh-mark-${kind}`), `A mark "${kind}"`);
 }
 
 /** The mark beside the title of a gallery's own page. */
@@ -189,8 +210,11 @@ async function markOfGallery(
   { gid, token }: StandInGallery,
 ): Promise<void> {
   await scene.driver.get(`https://${host}/g/${gid}/${token}/`);
-  await scene.keep(SENT);
-  await scene.waitFor(By.css(".nexh-mark"), "The gallery's mark");
+  await scene.keep({ ...SENT, ...LIBRARY });
+  await scene.waitFor(
+    By.css(".nexh-mark-have, .nexh-mark-newer"),
+    "The gallery's mark",
+  );
 }
 
 /** The sites, and what a state's name ends in on each. */
@@ -300,8 +324,62 @@ async function optionsPage(scene: Scene): Promise<void> {
   );
 }
 
+/**
+ * The tool's page with the connection to LANraragi at `url` tested, which
+ * says what is `said`. It is not set in the other states of the page.
+ */
+async function lanraragi(scene: Scene, url: string, said: string): Promise<void> {
+  const { driver } = scene;
+  await optionsPage(scene);
+  await scene.waitFor(
+    By.xpath("//label[normalize-space()='Address']"),
+    "LANraragi's settings",
+  );
+  await type(driver, field(driver, "Address"), url);
+  await driver
+    .findElement(
+      By.xpath(
+        "//label[normalize-space()='API key']/following::button[normalize-space()='Test connection'][1]",
+      ),
+    )
+    .click();
+  await scene.waitFor(
+    By.xpath(`//span[starts-with(normalize-space(), "${said}")]`),
+    `LANraragi's group saying "${said}"`,
+  );
+}
+
+/** A library of 412 archives, seven of which tell no gallery. */
+const MANY = Array.from({ length: 412 }, (_, at) =>
+  archive(
+    at,
+    at < 405 ? { tags: `source:e-hentai.org/g/${1_000_000 + at}/0a1b2c3d4e` } : {},
+  ),
+);
+
 export const EH_NHANCED_STATES: State[] = [
   { tool, name: "page", page: "options", reach: optionsPage },
+  {
+    tool,
+    name: "lanraragi",
+    page: "options",
+    reach: async (scene) =>
+      lanraragi(
+        scene,
+        (await scene.lanraragi({ archives: MANY })).url,
+        "Connected to LANraragi",
+      ),
+  },
+  {
+    tool,
+    name: "lanraragi-gone",
+    page: "options",
+    reach: async (scene) => {
+      const gone = await scene.lanraragi();
+      await gone.close();
+      await lanraragi(scene, gone.url, "Could not reach LANraragi.");
+    },
+  },
   {
     tool,
     name: "search",
@@ -414,6 +492,12 @@ export const EH_NHANCED_STATES: State[] = [
       name: `marks-gallery${at}`,
       page: "site",
       reach: (scene) => markOfGallery(scene, host, UPDATED),
+    },
+    {
+      tool,
+      name: `marks-gallery-have${at}`,
+      page: "site",
+      reach: (scene) => markOfGallery(scene, host, GALLERY),
     },
   ]),
   {

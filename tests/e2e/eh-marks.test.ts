@@ -1,25 +1,49 @@
 // The marks before the galleries' titles (#105), in the stand-in E-Hentai's
 // list: a torrent sent to a stand-in Transmission marks its gallery at once,
-// in another tab too, and after a reload; and in each of the list's views a
-// mark that comes moves no row and lies over nothing of its own row.
-import { By, until, type WebDriver } from "selenium-webdriver";
+// in another tab too, and after a reload; a stand-in LANraragi set on the
+// options page marks what it has and what is newer, and opens an archive by a
+// click, its address nowhere in the site's page; and in each of the list's
+// views a mark that comes moves no row and lies over nothing of its own row.
+import { By, Key, until, type WebDriver } from "selenium-webdriver";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { GALLERIES, LIST_VIEWS, UPDATED } from "../../src/test/e-hentai.ts";
-import { EHENTAI, standInEHentai, TRACKER_COOKIE } from "./e-hentai.ts";
+import {
+  FIRST,
+  GALLERIES,
+  GALLERY,
+  LIST_VIEWS,
+  UPDATED,
+} from "../../src/test/e-hentai.ts";
+import { archiveId } from "../../src/test/lanraragi.ts";
+import {
+  type EHentaiStandIn,
+  EHENTAI,
+  standInEHentai,
+  TRACKER_COOKIE,
+} from "./e-hentai.ts";
 import { startFirefox, type Toolkit } from "./firefox.ts";
-import { inExtension } from "./pages.ts";
-import { standInTransmission, type TransmissionServer } from "./stand-ins.ts";
+import { field, inExtension, type } from "./pages.ts";
+import {
+  type LanraragiServer,
+  standInLanraragi,
+  standInTransmission,
+  type TransmissionServer,
+} from "./stand-ins.ts";
 
 const DAY = 86_400_000;
+const KEY = "a made up key";
 
 let toolkit: Toolkit;
 let transmission: TransmissionServer;
+let lanraragi: LanraragiServer;
+let ehentai: EHentaiStandIn;
 /** A tab of the extension's own, which keeps what a test says is kept. */
 let own: string;
 
 beforeAll(async () => {
   transmission = await standInTransmission();
-  toolkit = await startFirefox({ sites: standInEHentai().sites });
+  lanraragi = await standInLanraragi({ apiKey: KEY });
+  ehentai = standInEHentai();
+  toolkit = await startFirefox({ sites: ehentai.sites });
   const { driver } = toolkit;
   await driver.get(toolkit.page("popup.html"));
   await inExtension(
@@ -37,6 +61,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await toolkit?.quit();
   await transmission?.close();
+  await lanraragi?.close();
 });
 
 /** Run `body` in the extension's own tab, and come back to the one that is open. */
@@ -48,7 +73,7 @@ async function kept(driver: WebDriver, body: string, ...args: unknown[]) {
 }
 
 const forget = `await browser.storage.local.remove(
-  (await browser.storage.local.getKeys()).filter((key) => key.startsWith("ehNhanced.sent.")),
+  (await browser.storage.local.getKeys()).filter((key) => key.startsWith("ehNhanced.")),
 );`;
 
 /** Open `address` in a tab of its own. */
@@ -105,6 +130,96 @@ it("marks a gallery once its torrent is sent, in another tab too, and after a re
   await driver.switchTo().window(own);
 });
 
+/** Every mark of the page, in its order. */
+const wordsOfMarks = (driver: WebDriver) =>
+  driver.executeScript<string[]>(
+    `return [...document.querySelectorAll(".nexh-mark")].map((mark) => mark.textContent);`,
+  );
+
+const marksSay = (driver: WebDriver, words: string[]) =>
+  driver.wait(
+    async () => JSON.stringify(await wordsOfMarks(driver)) === JSON.stringify(words),
+    20_000,
+    `The marks did not say ${words.join(", ")}.`,
+  );
+
+it("marks what a LANraragi set on the options page has, and opens it by a click, its address never in the page", async () => {
+  const { driver } = toolkit;
+  await kept(driver, forget);
+  const list = await open(driver, `https://${EHENTAI}/`);
+  await open(driver, toolkit.page("options.html#eh-nhanced/lanraragi"));
+  await driver.wait(
+    until.elementLocated(By.xpath("//label[normalize-space()='Address']")),
+    10_000,
+  );
+  await type(driver, field(driver, "Address"), lanraragi.url);
+  await type(driver, field(driver, "API key"), KEY);
+  await (await field(driver, "API key")).sendKeys(Key.TAB);
+  await driver
+    .findElement(
+      By.xpath(
+        "//label[normalize-space()='API key']/following::button[normalize-space()='Test connection'][1]",
+      ),
+    )
+    .click();
+  await driver.wait(
+    until.elementLocated(
+      By.xpath(
+        "//span[normalize-space()='Connected to LANraragi: it has 4 archives, and the gallery of 2 can be told.']",
+      ),
+    ),
+    10_000,
+  );
+  await driver.close();
+
+  // The list that was open already hears of it.
+  await driver.switchTo().window(list);
+  await marksSay(driver, ["In your library", "Newer than yours"]);
+  await driver.navigate().refresh();
+  await marksSay(driver, ["In your library", "Newer than yours"]);
+
+  // The site's API was told numbers and tokens, and LANraragi its key alone.
+  const gdata = ehentai.asked
+    .map(({ body }) => body)
+    .filter((body) => body.includes("gdata"));
+  expect(gdata.join()).toContain(FIRST.token);
+  expect(gdata.join()).not.toContain(lanraragi.url);
+  expect(lanraragi.arrived[0]).toEqual({
+    path: "/api/archives",
+    authorization: `Bearer ${btoa(KEY)}`,
+  });
+
+  const html = await driver.executeScript<string>(
+    "return document.documentElement.outerHTML;",
+  );
+  const port = new URL(lanraragi.url).port;
+  for (const secret of [port, "127.0.0.1", KEY, btoa(KEY), archiveId(1)])
+    expect(html).not.toContain(secret);
+
+  const before = await driver.getAllWindowHandles();
+  await driver.findElement(By.css("button.nexh-mark-have")).click();
+  const opened = await driver.wait(
+    async () =>
+      (await driver.getAllWindowHandles()).find((tab) => !before.includes(tab)) ??
+      false,
+    10_000,
+    "The archive was not opened.",
+  );
+  await driver.switchTo().window(String(opened));
+  await driver.wait(
+    until.urlIs(`${lanraragi.url}/reader?id=${archiveId(1)}`),
+    10_000,
+    "The tab is not the archive's.",
+  );
+  await driver.close();
+
+  await driver.switchTo().window(list);
+  await driver.get(`https://${EHENTAI}/g/${UPDATED.gid}/${UPDATED.token}/`);
+  await marksSay(driver, ["Newer than yours: you have the version of 2026-08-02"]);
+  await driver.close();
+  await driver.switchTo().window(own);
+});
+
 /** Where each row stands, and how high it is. */
 const rowsOf = (driver: WebDriver) =>
   driver.executeScript<number[][]>(
@@ -150,24 +265,38 @@ it("moves no row of any view for a mark that comes, and lays it over nothing of 
         await driver.wait(until.elementLocated(By.id("nexh_gear")), 10_000);
         const rows = await rowsOf(driver);
 
-        await kept(
-          driver,
-          "await browser.storage.local.set(args[0]);",
-          Object.fromEntries(
-            GALLERIES.map(({ gid }, at) => [
+        await kept(driver, "await browser.storage.local.set(args[0]);", {
+          ...Object.fromEntries(
+            GALLERIES.map(({ gid }) => [
               `ehNhanced.sent.${gid}`,
-              { at: Date.now() - at * 9 * DAY },
+              { at: Date.now() - DAY },
             ]),
           ),
-        );
+          // One that is in the library, and one that is newer than what is there.
+          "ehNhanced.library": {
+            at: Date.now(),
+            total: 2,
+            told: 2,
+            archives: [GALLERY, FIRST].map(({ gid, token }, at) => ({
+              gid: String(gid),
+              token,
+              id: archiveId(at),
+            })),
+          },
+          [`ehNhanced.version.${UPDATED.gid}`]: {
+            first: String(FIRST.gid),
+            posted: null,
+            at: Date.now(),
+          },
+        });
 
-        await driver.wait(
-          async () =>
-            (await driver.findElements(By.css(".nexh-mark"))).length ===
-            GALLERIES.length,
-          10_000,
-          "The marks did not come.",
-        );
+        await marksSay(driver, [
+          "In your library",
+          "Newer than yours",
+          "Sent yesterday",
+          "Sent yesterday",
+          "Sent yesterday",
+        ]);
         // The view is said with what is wrong in it.
         expect({ width, view, rows: await rowsOf(driver) }).toEqual({
           width,
