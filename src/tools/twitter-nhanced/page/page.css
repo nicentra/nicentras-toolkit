@@ -11,7 +11,9 @@
 html.tnx-ui {
   /*
    * The rest of the bar's last column, after X's own button, with the share
-   * button at its end, before the group at the bar's right end.
+   * button at its end, before the group at the bar's right end. The 4px at
+   * its left are all there is beside a picture once every count is as long as
+   * "17.7K": with more, the bar would run past its end.
    */
   .tnx-share {
     display: flex;
