@@ -119,12 +119,14 @@ const RULES = {
   loopVideos: notOff,
   /** The site's "Gallery" mode: a click on a thumbnail opens the preview. */
   galleryMode: onlyOn,
+  /** The preview lays a picture's notes over it, and shows its artist's words: none of the script's (#111). */
+  showText: onlyOn,
 } satisfies Record<string, (value?: unknown) => unknown>;
 
 export type Settings = { [K in keyof typeof RULES]: ReturnType<(typeof RULES)[K]> };
 export type SettingName = keyof Settings;
 
-/** Every value the tool keeps, in the order the script lists them. */
+/** Every value the tool keeps, in the order the script lists them, then the tool's own. */
 export const SETTING_NAMES = Object.keys(RULES) as SettingName[];
 
 /** Whether `name` is the name of a value the tool keeps. */

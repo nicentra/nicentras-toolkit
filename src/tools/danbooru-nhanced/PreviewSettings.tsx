@@ -69,6 +69,12 @@ export function PreviewSettings({
           chosen={kept.imageQuality}
           onChange={(imageQuality) => keep({ imageQuality })}
         />
+        <FoundFlag
+          label="Show the picture's text"
+          help="The translated notes over the picture, and the artist's words beside it, where a post has them. Text in the preview's bar, or R, switches this too."
+          on={kept.showText}
+          onChange={(showText) => keep({ showText })}
+        />
       </ToolGroup>
       <ToolGroup id="videos" title="Videos">
         <FoundFlag

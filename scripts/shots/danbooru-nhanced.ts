@@ -13,6 +13,7 @@
 // one that Danbooru has no entry of. In Danbooru's light theme: the filter bar, and the preview
 // with what came of a share, once shared and once not (#97).
 import { By } from "selenium-webdriver";
+import { COMMENTARY, notesOn } from "../../src/test/danbooru.ts";
 import { PIXIV_WORK } from "../../src/test/pixiv.ts";
 import { X_POSTS } from "../../src/test/x.ts";
 import { openDanbooru } from "../../tests/e2e/danbooru.ts";
@@ -171,6 +172,26 @@ async function shared(scene: Scene): Promise<void> {
     scene,
     "The share on pixiv",
     `Copied the link, bookmarked on pixiv, and followed ${PIXIV_WORK.userName}.`,
+  );
+}
+
+/** The preview of a post with `count` notes and, where asked for, its artist's words, its text shown. */
+async function pictureText(
+  scene: Scene,
+  id: 1001 | 1002,
+  count: number,
+  words = false,
+): Promise<void> {
+  const post = scene.danbooru.api.posts.get(id);
+  if (post) {
+    post.notes = notesOn(count, post.image_width, post.image_height);
+    if (words) post.artist_commentary = COMMENTARY;
+  }
+  await preview(scene, id);
+  await scene.driver.actions().sendKeys("r").perform();
+  await scene.waitFor(
+    By.css('.dbx-lb.dbx-open .dbx-lb-text-btn[aria-pressed="true"]'),
+    "The picture's text",
   );
 }
 
@@ -375,6 +396,30 @@ export const DANBOORU_NHANCED_STATES: State[] = [
     name: "preview-artist-unknown",
     page: "site",
     reach: (scene) => artistCard(scene, "made_up_guest"),
+  },
+  // A tall picture and a wide one, each with few notes and with many.
+  ...([1001, 1002] as const).flatMap((id) =>
+    [2, 8, 16, 30].map((count): State => ({
+      tool,
+      name: `preview-text-${id === 1001 ? "tall" : "wide"}-${count}`,
+      page: "site",
+      reach: (scene) => pictureText(scene, id, count, count === 2 || count === 30),
+    })),
+  ),
+  {
+    tool,
+    name: "preview-text-words",
+    page: "site",
+    reach: (scene) => pictureText(scene, 1002, 0, true),
+  },
+  {
+    tool,
+    name: "preview-text-light",
+    page: "site",
+    reach: async (scene) => {
+      scene.danbooru.theme = "light";
+      await pictureText(scene, 1001, 2, true);
+    },
   },
   {
     tool,

@@ -51,6 +51,71 @@ export type StandInPost = {
   tag_string_character: string;
   tag_string_general: string;
   tag_string_meta: string;
+  /** Its notes and its artist's words: a post without them lacks the fields. */
+  notes?: StandInNote[];
+  artist_commentary?: StandInCommentary;
+};
+
+/** A note as a post's answer has it: where it is on the original, and its words, HTML. */
+export type StandInNote = {
+  id: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  is_active: boolean;
+  body: string;
+};
+
+/** An artist's words to a post, in DText, each empty where there are none. */
+export type StandInCommentary = {
+  original_title: string;
+  original_description: string;
+  translated_title: string;
+  translated_description: string;
+};
+
+/** What the notes of `notesOn` say, in turn: made up, and written as Danbooru's users write them. */
+const NOTE_BODIES = [
+  "The boat leaves at six. We still have time.",
+  '<div style="color:black; font-family: comic; font-size: 15px;">You said that yesterday too.</div>',
+  "<b>Whoa...</b>",
+  "Did somebody feed the cats?<br>Both of them look at me.",
+  '<div style="font-size:300%; font-weight: bold; font-family:slab sans">SPLASH</div>',
+  "<i>Harbour master</i>",
+  "No, that is the lighthouse. The harbour is on the other side of the hill, and it is much further than it looks.",
+  "Right.",
+];
+
+/** `count` made-up notes, spread over a picture of `width` by `height` in rows, as on a page of a manga. */
+export function notesOn(count: number, width: number, height: number): StandInNote[] {
+  const columns = Math.max(1, Math.round(Math.sqrt((count * width) / height)));
+  const rows = Math.ceil(count / columns);
+  return Array.from({ length: count }, (_, at) => {
+    const column = at % columns;
+    const row = Math.floor(at / columns);
+    const wide = Math.round(Math.min(width * 0.2, (width / columns) * 0.5));
+    const high = Math.round(Math.min(height * 0.12, (height / rows) * 0.5));
+    return {
+      id: 7000 + at,
+      // No row stands exactly under the one before.
+      x: Math.round(((column + 0.12 + 0.22 * (row % 2)) * width) / columns),
+      y: Math.round(((row + 0.15 + 0.12 * (column % 2)) * height) / rows),
+      width: wide,
+      height: high,
+      is_active: true,
+      body: NOTE_BODIES[at % NOTE_BODIES.length] as string,
+    };
+  });
+}
+
+/** An artist's words, translated, with a few of DText's marks. */
+export const COMMENTARY: StandInCommentary = {
+  original_title: "Im Hafen",
+  original_description: "Eine kurze Seite zwischen zwei größeren.",
+  translated_title: "At the harbour",
+  translated_description:
+    'A short page I drew between two [b]bigger[/b] ones.\r\nThe boat comes back next week: "see here":[https://painter.example/harbour].',
 };
 
 /** The posts of a search, page by page: three a page, and two pages. */

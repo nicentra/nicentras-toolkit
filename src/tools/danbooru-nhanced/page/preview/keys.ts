@@ -1,6 +1,6 @@
 // The preview's keys: the user script's, and A, D and E of the extension's
 // own (#106), so that the left hand alone goes from post to post, votes and
-// shares, and C, the card of the artist (#110). And the rule for every other key while the preview is open: it is
+// shares, and C, the card of the artist (#110), and R, the picture's text (#111). And the rule for every other key while the preview is open: it is
 // kept from the site's own shortcuts (Danbooru's ← and → turn its pages, its
 // Q goes to the search), so that nothing happens behind the preview.
 import { takeKey } from "@/page/keys";
@@ -12,6 +12,7 @@ export type KeyAction =
   | "escape"
   | "tags"
   | "artist"
+  | "text"
   | "close"
   | "openPost"
   | "playPause"
@@ -30,6 +31,7 @@ export const KEYS: Readonly<Record<string, KeyAction>> = {
   Escape: "escape",
   t: "tags",
   c: "artist",
+  r: "text",
   ArrowDown: "close",
   Enter: "openPost",
   " ": "playPause",

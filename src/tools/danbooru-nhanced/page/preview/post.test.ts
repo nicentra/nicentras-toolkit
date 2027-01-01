@@ -33,6 +33,8 @@ function post(id: number, more: Partial<Post> = {}): Post {
     tag_string_meta: "",
     source: "",
     pixiv_id: null,
+    notes: [],
+    commentary: null,
     ...more,
   };
 }
