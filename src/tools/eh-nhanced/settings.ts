@@ -4,9 +4,9 @@
 // settings), each with the script's default and read through the script's
 // rule for it, wherever it is read: here, in the page and by the import.
 //
-// Transmission's settings are kept apart from the others, which the page
-// reads: only the background script and the options page read them, and the
-// page never reads the password.
+// Transmission's settings, and LANraragi's, are kept apart from the others,
+// which the page reads: only the background script and the options page read
+// them, and the page never reads a password, a key or an address.
 import { storage, type WxtStorageItem } from "#imports";
 import { readList, readScores } from "./lists";
 
@@ -155,38 +155,65 @@ export function readTransmission(value: unknown = {}): Transmission {
   };
 }
 
-const TRANSMISSION = storage.defineItem<Transmission>("local:ehNhanced.transmission", {
-  fallback: TRANSMISSION_DEFAULTS,
-});
-
-/** Transmission's settings as they are kept now. */
-export async function getTransmission(): Promise<Transmission> {
-  return readTransmission(await TRANSMISSION.getValue());
+/**
+ * Settings that are kept together, read by `read`. The writes go one after
+ * the other, each change over what the one before it wrote, so that none is
+ * lost.
+ */
+function keptTogether<T extends object>(
+  key: `local:${string}`,
+  read: (value?: unknown) => T,
+) {
+  const item = storage.defineItem<T>(key, { fallback: read() });
+  const get = async () => read(await item.getValue());
+  let writing: Promise<void> = Promise.resolve();
+  return {
+    get,
+    /** Keep `changes`, the others staying as they are. */
+    set: (changes: Partial<T>): Promise<void> => {
+      // A write that failed holds up none after it.
+      writing = writing
+        .catch(() => undefined)
+        .then(async () => item.setValue(read({ ...(await get()), ...changes })));
+      return writing;
+    },
+    /** Hear of each change, wherever it is made. Gives back what stops it. */
+    watch: (heard: (value: T) => void): (() => void) =>
+      item.watch((value) => heard(read(value))),
+  };
 }
 
-/** The writes of Transmission's settings, one after the other, so that none is lost. */
-let writing: Promise<void> = Promise.resolve();
+const TRANSMISSION = keptTogether("local:ehNhanced.transmission", readTransmission);
+
+/** Transmission's settings as they are kept now, their changes, and what hears of each. */
+export const getTransmission = TRANSMISSION.get;
+export const setTransmission = TRANSMISSION.set;
+export const watchTransmission = TRANSMISSION.watch;
 
 /**
- * Keep `changes` of Transmission's settings, the others staying as they
- * are: each change is written over what the one before it wrote.
+ * Where the owner's LANraragi is, which is nowhere until the owner says so,
+ * and its API key, where it asks for one. The key is a secret, as
+ * Transmission's password is, and the address is nobody's but the owner's:
+ * the sites' pages are told neither.
  */
-export function setTransmission(changes: Partial<Transmission>): Promise<void> {
-  // A write that failed holds up none after it.
-  writing = writing
-    .catch(() => undefined)
-    .then(async () => {
-      await TRANSMISSION.setValue(
-        readTransmission({ ...(await getTransmission()), ...changes }),
-      );
-    });
-  return writing;
+export type Lanraragi = { url: string; apiKey: string };
+
+/** LANraragi's settings, each where it is text, else empty. */
+export function readLanraragi(value: unknown = {}): Lanraragi {
+  const { url, apiKey } = (value ?? {}) as Record<string, unknown>;
+  return {
+    url: typeof url === "string" ? url.trim() : "",
+    apiKey: typeof apiKey === "string" ? apiKey : "",
+  };
 }
 
+const LANRARAGI = keptTogether("local:ehNhanced.lanraragi", readLanraragi);
+
 /**
- * Hear of each change of Transmission's settings, wherever it is made (this
- * options page, an import, another options page). Gives back what stops it.
+ * LANraragi's settings as they are kept now, and what hears of their
+ * changes. They are changed by `keepLanraragi` of `library.ts`, which
+ * forgets the library of an address that is another now.
  */
-export function watchTransmission(heard: (value: Transmission) => void): () => void {
-  return TRANSMISSION.watch((value) => heard(readTransmission(value)));
-}
+export const getLanraragi = LANRARAGI.get;
+export const setLanraragi = LANRARAGI.set;
+export const watchLanraragi = LANRARAGI.watch;

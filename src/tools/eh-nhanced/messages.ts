@@ -1,15 +1,16 @@
 // How the tool's parts ask the background script for what they cannot do
 // themselves. Its part in E-Hentai's page asks to open the options page, for
 // the artists the site's API suggests, which the page's own realm could ask
-// only within the site's CORS, and to send a gallery's torrent to
-// Transmission. Its section of the options page asks to test the connection
-// to Transmission. A message names the tool, so that each tool's listener
+// only within the site's CORS, to send a gallery's torrent to Transmission,
+// what is known of the galleries it shows, and to open one in LANraragi. Its
+// section of the options page asks to test the connection to Transmission,
+// and has LANraragi asked. A message names the tool, so that each tool's listener
 // answers its own.
 //
 // The listener answers only this: a message of the tool's, of a kind it
 // knows, each of its fields what that kind takes and no field more, from
 // whom the kind is for. A kind of the page is answered for this extension's
-// content script on a page of E-Hentai or ExHentai; the test of the
+// content script on a page of E-Hentai or ExHentai; the test of a
 // connection, for the extension's own pages alone.
 //
 // What it does for the page is no more than the site's page could do
@@ -23,6 +24,12 @@
 // into the request to Transmission and nowhere else: the page hears each
 // step and how it ended, in words, and nothing of the settings.
 //
+// Of LANraragi the page hears which of the galleries it named are in the
+// library, or are newer than one there, and no more: the page names a
+// gallery by its number, and the background script opens it there, so that
+// neither the address nor the key is ever in the page. Its asking has the
+// library looked at again where that is due (`library-asking.ts`).
+//
 // The sending of a torrent goes over a port (`runtime.connect`), so that the
 // page hears each step: a port is held to the rule of a message, its first
 // message is the one it is for, and it is answered on the port alone. A
@@ -30,10 +37,16 @@
 import { type Browser, browser } from "wxt/browser";
 import { keptAwake } from "@/background/awake";
 import { showSection } from "@/ui/show-section";
+import { isGid, isToken, type Named } from "./gdata";
+import type { Known } from "./library";
+import {
+  askLibraryNow,
+  knownGalleries,
+  lookAgain,
+  openArchive,
+} from "./library-asking";
 import { API, SECTION, SITES } from "./site";
 import {
-  isGid,
-  isToken,
   isTorrentAddress,
   MOST_HEADING,
   sendTorrent,
@@ -47,7 +60,10 @@ const TOOL = "eh-nhanced";
 /** The most that is sent of what is typed: as long as a search of the site can be. */
 export const MOST_TYPED = 200;
 
-/** What a test of the connection to Transmission said. */
+/** The most galleries a page asks about at once. */
+export const MOST_GALLERIES = 200;
+
+/** What a test of the connection to Transmission or to LANraragi said. */
 export type Tested = { connected: boolean; words: string };
 
 type Asks = {
@@ -59,6 +75,12 @@ type Asks = {
   sendTorrent: { args: TorrentAsk; answer: string };
   /** Ask Transmission for its version, from the options page. */
   testTransmission: { args: Record<string, never>; answer: Tested };
+  /** What of the library is known of the galleries a page shows. */
+  known: { args: { galleries: Named[] }; answer: Known[] };
+  /** Open a gallery's archive in LANraragi: why not, where it can't be. */
+  openArchive: { args: { gid: string }; answer: string | null };
+  /** Ask LANraragi for its archives, from the options page. */
+  askLibrary: { args: Record<string, never>; answer: Tested };
 };
 
 /** Who a kind of message is for: the tool's part in the sites' pages, or the extension's own pages. */
@@ -121,7 +143,41 @@ const KINDS: { [K in keyof Asks]: Kind<K> } = {
     fields: {},
     answer: () => keptAwake(testTransmission),
   },
+  known: {
+    from: "site",
+    fields: { galleries: areGalleries },
+    answer: ({ galleries }, { sender }) => {
+      // The page is answered from what is kept, and hears of what changes. A
+      // private window has nothing asked or kept of the galleries it shows.
+      if (!sender.tab?.incognito)
+        void keptAwake(() => lookAgain(galleries)).catch(() => undefined);
+      return knownGalleries(galleries);
+    },
+  },
+  openArchive: {
+    from: "site",
+    fields: { gid: isGid },
+    answer: ({ gid }, { sender }) => openArchive(gid, sender.tab),
+  },
+  askLibrary: {
+    from: "page",
+    fields: {},
+    answer: () => keptAwake(askLibraryNow),
+  },
 };
+
+/** Whether `value` names galleries, each by its number and its token alone, and not too many. */
+function areGalleries(value: unknown): value is Named[] {
+  return (
+    Array.isArray(value) &&
+    value.length <= MOST_GALLERIES &&
+    (value as unknown[]).every((gallery) => {
+      if (typeof gallery !== "object" || gallery === null) return false;
+      const { gid, token, ...others } = gallery as Record<string, unknown>;
+      return isGid(gid) && isToken(token) && !Object.keys(others).length;
+    })
+  );
+}
 
 type Message = {
   [K in keyof Asks]: { tool: typeof TOOL; ask: K } & Asks[K]["args"];

@@ -1,7 +1,7 @@
 // Stand-ins on this machine for what the extension talks to: Media Toolkit's
 // routes for the extension (media-toolkit#387, protocol 1), a site that a
-// browser signs in to, and Transmission's RPC. No test reaches the real app,
-// a real site or a real Transmission.
+// browser signs in to, Transmission's RPC and LANraragi. No test reaches the
+// real app, a real site, a real Transmission or a real LANraragi.
 import {
   createServer,
   type IncomingMessage,
@@ -9,6 +9,11 @@ import {
   type ServerResponse,
 } from "node:http";
 import type { AddressInfo } from "node:net";
+import {
+  type LanraragiOptions,
+  type LanraragiStandIn,
+  standInLanraragi as lanraragiAnswering,
+} from "../../src/test/lanraragi.ts";
 import {
   type TransmissionOptions,
   type TransmissionStandIn,
@@ -265,6 +270,24 @@ export async function standInTransmission(
     added: transmission.added,
     renamed: transmission.renamed,
   };
+}
+
+export type LanraragiServer = StandIn & LanraragiStandIn;
+
+/** LANraragi on 127.0.0.1, as the unit tests' stand-in answers it (`src/test/lanraragi.ts`). */
+export async function standInLanraragi(
+  options: LanraragiOptions = {},
+): Promise<LanraragiServer> {
+  const lanraragi = lanraragiAnswering(options);
+  const server = createServer((request, response) => {
+    const { status, type, body } = lanraragi.answer(request.url ?? "/", (name) => {
+      const value = request.headers[name.toLowerCase()];
+      return typeof value === "string" ? value : null;
+    });
+    response.writeHead(status, { "Content-Type": type });
+    response.end(body);
+  });
+  return Object.assign(lanraragi, await listen(server, "127.0.0.1"));
 }
 
 /** A value of the stand-in site as `?as=<mark>` sets it. */
