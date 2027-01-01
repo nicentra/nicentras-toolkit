@@ -122,4 +122,7 @@ export function undoneWords(undone: Undone, { onX = false } = {}): string {
   return sentences.join(" ");
 }
 
+/** Said on the page where "Search on" could not tell which post was meant (#100). */
+export const NO_POST_WORDS = "Could not tell which post this picture is from.";
+
 const capital = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);

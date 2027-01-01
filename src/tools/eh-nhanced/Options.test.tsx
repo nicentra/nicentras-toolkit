@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeBrowser } from "wxt/testing/fake-browser";
 import { promised } from "../../test/browser";
 import { EhNhancedOptions } from "./Options";
+import { noteSent, SENT } from "./sent";
 import * as settings from "./settings";
 import { DEFAULTS, TRANSMISSION_DEFAULTS } from "./settings";
 
@@ -628,5 +629,36 @@ describe("Transmission's settings", () => {
         "The extension's background script did not answer.",
       ),
     ).toBeInTheDocument();
+  });
+});
+
+describe("the galleries that were sent", () => {
+  const row = () => screen.getByRole("group", { name: "Galleries you sent" });
+
+  it("are counted, as they are sent meanwhile too", async () => {
+    await shown();
+    expect(await within(row()).findByText("0 galleries")).toBeInTheDocument();
+    expect(within(row()).getByRole("button", { name: "Forget them" })).toBeDisabled();
+
+    await noteSent("1234567");
+
+    expect(await within(row()).findByText("1 gallery")).toBeInTheDocument();
+  });
+
+  it("are forgotten once asked, and not before", async () => {
+    await noteSent("1234567");
+    await noteSent("1300002");
+    await shown();
+    await within(row()).findByText("2 galleries");
+
+    fireEvent.click(within(row()).getByRole("button", { name: "Forget them" }));
+    await answer("Cancel");
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(await SENT.count()).toBe(2);
+    fireEvent.click(within(row()).getByRole("button", { name: "Forget them" }));
+    await answer("Forget them");
+
+    expect(await within(row()).findByText("0 galleries")).toBeInTheDocument();
+    expect(await SENT.count()).toBe(0);
   });
 });

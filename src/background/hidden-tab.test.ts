@@ -5,7 +5,15 @@ import { promised } from "../test/browser";
 import { AWAKE_EVERY } from "./awake";
 import { type HiddenJob, IDLE, inHiddenTab } from "./hidden-tab";
 
+// What has the tab's page run at full speed: when it is told to, and when to stop.
+const speed = vi.hoisted(() => ({
+  go: vi.fn<(origin: string) => Promise<boolean>>(async () => true),
+  stop: vi.fn<() => Promise<void>>(async () => undefined),
+}));
+vi.mock("./full-speed", () => ({ speedOf: () => speed }));
+
 const POST = "https://x.com/i/status/1870000000000000001";
+const OTHER = "https://x.com/i/status/1870000000000000002";
 const WORK = "https://www.pixiv.net/artworks/9001";
 /** How long the stand-in Firefox takes to begin loading a page, in ms. */
 const LOADS_IN = 50;
@@ -252,30 +260,133 @@ describe("the hidden tab", () => {
     expect(await tabOf(tabs[0] ?? -1)).toBeUndefined();
   });
 
-  it("stays on a job's page for as long as the job says, before the next job, which waits", async () => {
-    firefox();
+  it("leaves a job's page alone for as long as the job says, before another is loaded, and says that the next waits", async () => {
+    const { create } = firefox();
     const said: string[] = [];
-    const settled = job<string>(POST, {
-      settle: (value) => (value === "liked" ? 3_000 : 0),
-    });
+    const settle = vi.fn(
+      () => new Promise<void>((resolve) => setTimeout(resolve, 3_000)),
+    );
 
     // Its answer comes at once: the page settles after it.
-    expect(await through(inHiddenTab(POST, async () => "liked", settled))).toEqual({
-      value: "liked",
-    });
+    expect(
+      await through(inHiddenTab(POST, async () => "liked", job(POST, { settle }))),
+    ).toEqual({ value: "liked" });
+    expect(settle).toHaveBeenCalledExactlyOnceWith("liked", await made(create));
     const second = inHiddenTab(
       WORK,
-      async () => {
-        said.push("second begins");
-        return "bookmarked";
-      },
-      job(WORK, { waiting: () => said.push("second waits") }),
+      async () => "bookmarked",
+      job(WORK, {
+        waiting: () => said.push("second waits"),
+        begins: () => said.push("second begins"),
+      }),
     );
     await after(2_800);
     expect(said).toEqual(["second waits"]);
 
     expect(await through(second)).toEqual({ value: "bookmarked" });
     expect(said).toEqual(["second waits", "second begins"]);
+  });
+
+  it("goes on to the next job's page within the page it is on, without a load and without waiting for what the last one left", async () => {
+    const { create, update } = firefox();
+    const within = vi.fn(async () => true);
+    const said: string[] = [];
+    const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 3_000));
+    const next = {
+      within,
+      waiting: () => said.push("waits"),
+      begins: () => said.push("begins"),
+    };
+
+    // A tab just made is on no page that could go anywhere.
+    await through(
+      inHiddenTab(POST, async () => "liked", job(POST, { ...next, settle })),
+    );
+    expect(within).not.toHaveBeenCalled();
+
+    const asked = Date.now();
+    expect(
+      await through(inHiddenTab(OTHER, async () => "liked too", job(OTHER, next))),
+    ).toEqual({ value: "liked too" });
+    expect(Date.now() - asked).toBeLessThan(100);
+    expect(within).toHaveBeenCalledExactlyOnceWith(await made(create));
+    expect(update.mock.calls.map(([, { url }]) => url)).toEqual([POST]);
+    expect(said).toEqual(["begins", "begins"]);
+  });
+
+  it("loads the next job's page where the page it is on did not run at full speed, and does not ask it", async () => {
+    const { update } = firefox();
+    speed.go.mockResolvedValue(false);
+    const within = vi.fn(async () => true);
+
+    await through(inHiddenTab(POST, async () => "liked", job(POST, { within })));
+    await through(inHiddenTab(OTHER, async () => "liked too", job(OTHER, { within })));
+    speed.go.mockResolvedValue(true);
+
+    expect(within).not.toHaveBeenCalled();
+    expect(update.mock.calls.map(([, { url }]) => url)).toEqual([POST, OTHER]);
+  });
+
+  it("loads the next job's page where the page it is on does not go there, once what the last one left is over", async () => {
+    const { update } = firefox();
+    const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 3_000));
+
+    await through(inHiddenTab(POST, async () => "liked", job(POST, { settle })));
+    const second = inHiddenTab(
+      OTHER,
+      async () => "liked too",
+      job(OTHER, { within: async () => false }),
+    );
+    await after(2_800);
+    expect(update.mock.calls.map(([, { url }]) => url)).toEqual([POST]);
+
+    expect(await through(second)).toEqual({ value: "liked too" });
+    expect(update.mock.calls.map(([, { url }]) => url)).toEqual([POST, OTHER]);
+  });
+
+  it("has its page at full speed from before a job's page is there until what the job left is over, and never while it waits", async () => {
+    const { update, remove } = firefox();
+    const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 3_000));
+
+    await through(inHiddenTab(POST, async () => "liked", job(POST, { settle })));
+    expect(speed.go).toHaveBeenCalledExactlyOnceWith("https://x.com");
+    expect(speed.go.mock.invocationCallOrder[0]).toBeLessThan(
+      update.mock.invocationCallOrder[0] ?? 0,
+    );
+    await after(2_800);
+    expect(speed.stop).not.toHaveBeenCalled();
+    await after(400);
+    expect(speed.stop).toHaveBeenCalledOnce();
+
+    await through(inHiddenTab(WORK, async () => "bookmarked", job(WORK)));
+    expect(speed.go).toHaveBeenLastCalledWith("https://www.pixiv.net");
+    await after(100);
+    expect(speed.stop).toHaveBeenCalledTimes(2);
+
+    // And once more before the tab is closed, or is the owner's.
+    await after(IDLE);
+    expect(speed.stop).toHaveBeenCalledTimes(3);
+    expect(speed.stop.mock.invocationCallOrder[2]).toBeLessThan(
+      remove.mock.invocationCallOrder[0] ?? 0,
+    );
+  });
+
+  it("keeps its page at full speed where the next job has begun before the last one's page was left alone", async () => {
+    firefox();
+    const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 500));
+
+    await through(inHiddenTab(POST, async () => "liked", job(POST, { settle })));
+    const second = inHiddenTab(
+      OTHER,
+      () => new Promise((resolve) => setTimeout(() => resolve("liked too"), 2_000)),
+      job(OTHER, { within: async () => true }),
+    );
+    await after(1_500);
+    expect(speed.stop).not.toHaveBeenCalled();
+
+    await through(second);
+    await after(100);
+    expect(speed.stop).toHaveBeenCalledOnce();
   });
 
   it("keeps the background script awake while a job runs or waits, and until the tab is closed", async () => {

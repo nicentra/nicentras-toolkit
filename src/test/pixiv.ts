@@ -27,7 +27,12 @@
 // source. The works and pixiv's answers of them are `pixiv-works.ts`, and a
 // page that lists works, the followed feed, is `pixiv-list.ts`.
 
-import { feedItem, feedPage, PIXIV_FEED_PATH } from "./pixiv-list.ts";
+import {
+  feedItem,
+  feedPage,
+  PIXIV_FEED_PATH,
+  PIXIV_R18_FEED_PATH,
+} from "./pixiv-list.ts";
 import {
   illustAnswer,
   pagesAnswer,
@@ -38,12 +43,13 @@ import {
   ugoiraAnswer,
 } from "./pixiv-works.ts";
 
-export { PIXIV_FEED_PATH } from "./pixiv-list.ts";
+export { PIXIV_FEED_PATH, PIXIV_R18_FEED_PATH } from "./pixiv-list.ts";
 export {
   PIXIV_FEED,
   PIXIV_OTHER_WORK,
   PIXIV_WORK,
   type PixivWork,
+  pixivWorks,
 } from "./pixiv-works.ts";
 
 /** The page's token, which pixiv's code sends as `x-csrf-token`. */
@@ -169,6 +175,11 @@ ${script}
 export type PixivBehaviour = {
   /** How long, in ms, the page's code takes no click: it is not running yet. */
   readyAfter?: number;
+  /**
+   * Whether the page's code waits for a timer and a frame before it asks
+   * whether the artist is followed, and before it draws Follow.
+   */
+  waits?: boolean;
 };
 
 /**
@@ -179,8 +190,12 @@ export type PixivBehaviour = {
  */
 export function pixivScript(
   document: Document,
-  { readyAfter = 0 }: PixivBehaviour = {},
+  { readyAfter = 0, waits = false }: PixivBehaviour = {},
 ): () => void {
+  const later = (go: () => void) => {
+    if (waits) setTimeout(() => requestAnimationFrame(() => go()), 0);
+    else go();
+  };
   const ready = Date.now() + readyAfter;
   const words =
     document.documentElement.lang === "ja"
@@ -222,7 +237,7 @@ export function pixivScript(
         .then(
           (response) => response.json() as Promise<{ body?: { isFollowed?: boolean } }>,
         )
-        .then((answer) => draw(button, answer.body?.isFollowed === true));
+        .then((answer) => later(() => draw(button, answer.body?.isFollowed === true)));
     }
   };
 
@@ -259,7 +274,7 @@ export function pixivScript(
                 format: "json",
               }).toString(),
             ).then((answer) => Array.isArray(answer) && answer.length === 0)
-      ).then((took) => draw(follow, took ? !followed : followed));
+      ).then((took) => later(() => draw(follow, took ? !followed : followed)));
       return;
     }
     const heart = target.closest("button.gtm-main-bookmark");
@@ -300,7 +315,7 @@ export function pixivScript(
     }
   };
   document.addEventListener("click", onClick);
-  learn();
+  later(learn);
   return () => document.removeEventListener("click", onClick);
 }
 
@@ -319,6 +334,8 @@ export type PixivAnswer = { status: number; type: string; body: string };
 
 export type PixivStandIn = {
   answer: (request: PixivRequest) => PixivAnswer;
+  /** The pages of the followed feed, each its works, which a test may change. */
+  feed: readonly (readonly PixivWork[])[];
   /** What pixiv did, in the order it was done. */
   done: PixivDone[];
   /** The works bookmarked, by their id, with the bookmark's id. */
@@ -361,9 +378,9 @@ export function standInPixiv({
   script?: string;
 } = {}): PixivStandIn {
   let next = 5_000;
-  const known = [...works, ...feed.flat()];
   const standIn: PixivStandIn = {
     answer: () => ({ status: 500, type: "text/plain", body: "" }),
+    feed,
     done: [],
     bookmarks: new Map(bookmarked.map((id) => [id, String(next++)])),
     following: new Set(following),
@@ -387,7 +404,7 @@ export function standInPixiv({
       .includes(`${PIXIV_SESSION.name}=${PIXIV_SESSION.value}`);
     standIn.asked.push({ method, path: url.pathname, signedIn });
     const work = (id: string | null | undefined) =>
-      known.find((each) => String(each.id) === id);
+      [...works, ...standIn.feed.flat()].find((each) => String(each.id) === id);
     const bookmarkOf = (shown: PixivWork) => {
       const id = signedIn ? standIn.bookmarks.get(shown.id) : undefined;
       return id ? { id, private: false } : null;
@@ -411,13 +428,22 @@ export function standInPixiv({
         }),
       };
     }
-    if (method === "GET" && url.pathname === PIXIV_FEED_PATH) {
+    const list = /^(?:\/en)?(\/bookmark_new_illust.*)$/.exec(url.pathname)?.[1];
+    if (
+      method === "GET" &&
+      (list === PIXIV_FEED_PATH || list === PIXIV_R18_FEED_PATH)
+    ) {
+      const r18 = list === PIXIV_R18_FEED_PATH;
+      const pages = standIn.feed.map((each) =>
+        each.filter(({ xRestrict }) => !r18 || xRestrict),
+      );
       const shown = Number(url.searchParams.get("p") ?? 1);
       return {
         status: 200,
         type: "text/html; charset=utf-8",
         body: feedPage({
-          items: (feed[shown - 1] ?? [])
+          path: list,
+          items: (pages[shown - 1] ?? [])
             .map((each) =>
               feedItem(each, {
                 bookmark: bookmarkOf(each)?.id ?? null,
@@ -428,7 +454,7 @@ export function standInPixiv({
             )
             .join(""),
           page: shown,
-          pages: feed.length,
+          pages: pages.length,
           lang,
           data: nextData(signedIn),
           script,
@@ -456,7 +482,9 @@ export function standInPixiv({
     }
     const user = /^\/ajax\/user\/(\d+)$/.exec(url.pathname);
     if (method === "GET" && user?.[1]) {
-      const artist = known.find((each) => each.userId === user[1]);
+      const artist = [...works, ...standIn.feed.flat()].find(
+        (each) => each.userId === user[1],
+      );
       if (!artist) return fail("User not found", 404);
       return ok({
         userId: artist.userId,
