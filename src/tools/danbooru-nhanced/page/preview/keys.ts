@@ -2,6 +2,7 @@
 // other key while the preview is open: it is kept from the site's own
 // shortcuts (Danbooru's ← and → turn its pages, its Q goes to the search),
 // so that nothing happens behind the preview.
+import { takeKey } from "@/page/keys";
 
 /** What a key does in the preview. */
 export type KeyAction =
@@ -32,19 +33,8 @@ export const KEYS: Readonly<Record<string, KeyAction>> = {
   m: "sound",
 };
 
-/**
- * What becomes of a key pressed while the preview is open: left to the
- * browser (`pass`: a chord, Tab, and Enter or Space on a control of the
- * preview, which they press); or kept from the page, and what the preview
- * does with it, if anything.
- */
-export function keyAction(
+/** What becomes of a key pressed while the preview is open (`takeKey` of `src/page/keys.ts`). */
+export const keyAction = (
   event: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey">,
   onControl: boolean,
-): "pass" | { action: KeyAction | null } {
-  if (event.ctrlKey || event.metaKey || event.altKey || event.key === "Tab")
-    return "pass";
-  if (onControl && (event.key === "Enter" || event.key === " ")) return "pass";
-  const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
-  return { action: Object.hasOwn(KEYS, key) ? (KEYS[key] ?? null) : null };
-}
+) => takeKey(KEYS, event, onControl);

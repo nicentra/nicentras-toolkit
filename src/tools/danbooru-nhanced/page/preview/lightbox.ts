@@ -21,6 +21,9 @@ import {
   VolumeX,
   X,
 } from "lucide";
+import { fit } from "@/page/fit";
+import { panelOver } from "@/page/panel";
+import { onSwipe } from "@/page/swipe";
 import { RATINGS, type User } from "../../query";
 import type { Settings } from "../../settings";
 import { debounce, h, icon } from "../h";
@@ -112,8 +115,6 @@ export function createLightbox({
   let token = 0;
   let media: HTMLImageElement | HTMLVideoElement | null = null;
   let turning = false;
-  let tagsPinned = false;
-  let tagsTimer: ReturnType<typeof setTimeout> | undefined;
   let copyTimer: ReturnType<typeof setTimeout> | undefined;
   let source: string | null = null;
   const preloadedImages = new Map<number, HTMLImageElement>();
@@ -204,19 +205,11 @@ export function createLightbox({
         class: "dbx-lb-btn dbx-lb-tags-btn",
         title: "Tags (T)",
         "aria-expanded": "false",
-        on: { click: () => toggleTags() },
+        on: { click: () => parts().tags.toggle() },
       },
       [icon(Tag), "Tags", tagsCount],
     );
     const tagsPanel = h("div", { class: "dbx-lb-tags", role: "tooltip", hidden: true });
-    for (const el of [tagsButton, tagsPanel] as HTMLElement[]) {
-      el.addEventListener("pointerenter", (event) => {
-        if (event.pointerType === "mouse") showTags();
-      });
-      el.addEventListener("pointerleave", (event) => {
-        if (event.pointerType === "mouse" && !tagsPinned) hideTagsSoon();
-      });
-    }
     const openLink = h(
       "a",
       {
@@ -283,33 +276,17 @@ export function createLightbox({
     stage.addEventListener("click", (event) => {
       if (event.target === stage) close();
     });
-    root.addEventListener("pointerdown", (event) => {
-      const target = event.target as Node;
-      if (tagsPinned && !tagsPanel.contains(target) && !tagsButton.contains(target))
-        hideTags();
+    const tags = panelOver({
+      button: tagsButton,
+      panel: tagsPanel,
+      root,
+      maxWidth: 36 * 16,
+      onShow: () => {
+        delete tagsPanel.dataset.postId;
+        renderTags(post());
+      },
     });
-    let touchStart: { x: number; y: number } | null = null;
-    stage.addEventListener(
-      "touchstart",
-      (event) => {
-        const touch = event.changedTouches[0];
-        if (touch) touchStart = { x: touch.clientX, y: touch.clientY };
-      },
-      { passive: true },
-    );
-    stage.addEventListener(
-      "touchend",
-      (event) => {
-        const touch = event.changedTouches[0];
-        const start = touchStart;
-        touchStart = null;
-        if (!touch || !start) return;
-        const dx = touch.clientX - start.x;
-        const dy = touch.clientY - start.y;
-        if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1);
-      },
-      { passive: true },
-    );
+    onSwipe(stage, go);
 
     store.onChange = () => {
       if (isOpen) render();
@@ -348,6 +325,7 @@ export function createLightbox({
       tagsButton,
       tagsCount,
       tagsPanel,
+      tags,
       openLink,
       sourceLink,
       sourceHost,
@@ -359,7 +337,7 @@ export function createLightbox({
 
   const onResize = debounce(() => {
     layout();
-    positionTags();
+    built?.tags.position();
   }, 50);
 
   function open(at: HTMLElement) {
@@ -391,7 +369,7 @@ export function createLightbox({
     isOpen = false;
     turning = false;
     token++;
-    hideTags();
+    built.tags.hide();
     clearMedia();
     clearPreloads();
     built.root.classList.remove("dbx-open");
@@ -458,31 +436,15 @@ export function createLightbox({
   // picture over it line up.
   function layout() {
     if (!isOpen) return;
-    const { frame } = parts();
+    const { stage, frame } = parts();
     const known = post();
     const thumbnail = article().querySelector("img.post-preview-image, img");
     const width = known?.image_width || Number(thumbnail?.getAttribute("width")) || 1;
     const height =
       known?.image_height || Number(thumbnail?.getAttribute("height")) || 1;
-    const fitted = fit(width, height, !!known);
+    const fitted = fit(stage, width, height, !!known);
     frame.style.width = `${fitted.width}px`;
     frame.style.height = `${fitted.height}px`;
-  }
-
-  function fit(width: number, height: number, capAtNatural = true) {
-    const { stage } = parts();
-    const style = getComputedStyle(stage);
-    const px = (value: string) => Number.parseFloat(value) || 0;
-    const availableWidth =
-      stage.clientWidth - px(style.paddingLeft) - px(style.paddingRight);
-    const availableHeight =
-      stage.clientHeight - px(style.paddingTop) - px(style.paddingBottom);
-    let scale = Math.min(availableWidth / width, availableHeight / height);
-    if (capAtNatural) scale = Math.min(scale, 1);
-    return {
-      width: Math.max(1, Math.round(width * scale)),
-      height: Math.max(1, Math.round(height * scale)),
-    };
   }
 
   function mount(shown: Post) {
@@ -626,7 +588,7 @@ export function createLightbox({
   }
 
   function renderTags(shown: Post | undefined) {
-    const { tagsCount, tagsPanel } = parts();
+    const { tagsCount, tagsPanel, tags } = parts();
     const groups = shown
       ? TAG_CATEGORIES.map(({ key, label }) => ({
           key,
@@ -670,53 +632,7 @@ export function createLightbox({
         ),
       );
     }
-    positionTags();
-  }
-
-  // Over the Tags button, its right edge at the button's, within the window.
-  function positionTags() {
-    if (!built || built.tagsPanel.hidden) return;
-    const { root, tagsButton, tagsPanel } = built;
-    const rect = tagsButton.getBoundingClientRect();
-    const viewport = root.clientWidth;
-    const style = tagsPanel.style;
-    style.bottom = `${root.clientHeight - rect.top + 8}px`;
-    style.maxHeight = `${Math.max(120, rect.top - 16)}px`;
-    style.maxWidth = `${Math.min(36 * 16, viewport - 16)}px`;
-    const width = tagsPanel.offsetWidth;
-    style.left = `${Math.max(8, Math.min(rect.right - width, viewport - width - 8))}px`;
-  }
-
-  function showTags() {
-    const { tagsButton, tagsPanel } = parts();
-    clearTimeout(tagsTimer);
-    if (!tagsPanel.hidden) return;
-    tagsPanel.hidden = false;
-    delete tagsPanel.dataset.postId;
-    tagsButton.setAttribute("aria-expanded", "true");
-    renderTags(post());
-  }
-
-  function hideTagsSoon() {
-    clearTimeout(tagsTimer);
-    tagsTimer = setTimeout(hideTags, 200);
-  }
-
-  function hideTags() {
-    if (!built) return;
-    clearTimeout(tagsTimer);
-    tagsPinned = false;
-    built.tagsPanel.hidden = true;
-    built.tagsButton.setAttribute("aria-expanded", "false");
-  }
-
-  function toggleTags() {
-    if (!parts().tagsPanel.hidden && tagsPinned) {
-      hideTags();
-      return;
-    }
-    tagsPinned = true;
-    showTags();
+    tags.position();
   }
 
   function renderSource(shown: Post | undefined) {
@@ -812,7 +728,7 @@ export function createLightbox({
     event.stopImmediatePropagation();
     if (!what.action) return;
     event.preventDefault();
-    const { tagsPanel, openLink } = parts();
+    const { tags, openLink } = parts();
     switch (what.action) {
       case "previous":
         go(-1);
@@ -821,11 +737,11 @@ export function createLightbox({
         go(1);
         break;
       case "escape":
-        if (tagsPanel.hidden) close();
-        else hideTags();
+        if (tags.isOpen) tags.hide();
+        else close();
         break;
       case "tags":
-        toggleTags();
+        tags.toggle();
         break;
       case "close":
         close();
@@ -878,7 +794,7 @@ export function createLightbox({
       image.src =
         imageUrl(
           wanted,
-          fit(wanted.image_width || 1, wanted.image_height || 1).width,
+          fit(parts().stage, wanted.image_width || 1, wanted.image_height || 1).width,
           kept.imageQuality,
         ) ?? "";
       preloadedImages.set(wanted.id, image);
