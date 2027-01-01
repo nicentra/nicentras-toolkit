@@ -6,7 +6,14 @@
 import { By, until, type WebDriver } from "selenium-webdriver";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import { type BackgroundChange, startFirefox, type Toolkit } from "./firefox.ts";
-import { button, connect, connected, inExtension, whatIsThere } from "./pages.ts";
+import {
+  button,
+  connect,
+  connected,
+  inExtension,
+  openPopup,
+  whatIsThere,
+} from "./pages.ts";
 import {
   type AppStandIn,
   marked,
@@ -125,7 +132,7 @@ it("sends the site's new session by itself, without a click, once the switch is 
   const tabs = (await toolkit.tabChanges()).slice(opened);
   expect(tabs.filter(({ change }) => change === "open")).toEqual([]);
 
-  await driver.get(toolkit.page("popup.html"));
+  await openPopup(driver, toolkit.page("popup.html"));
   const last = await driver.wait(
     until.elementLocated(By.xpath("//p[starts-with(text(), 'Last sent by itself')]")),
     10_000,

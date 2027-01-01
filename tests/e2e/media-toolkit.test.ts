@@ -1,7 +1,7 @@
 import { By, until } from "selenium-webdriver";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { startFirefox, type Toolkit } from "./firefox.ts";
-import { button, connect, field, inExtension, type } from "./pages.ts";
+import { button, connect, field, inExtension, openPopup, type } from "./pages.ts";
 import { type AppStandIn, type StandIn, standInApp, standInSite } from "./stand-ins.ts";
 
 const TOKEN = "the token of the test";
@@ -164,7 +164,7 @@ it("sends a site's session to the app from the options page", async () => {
   );
 
   // The popup says how the tool stands.
-  await driver.get(toolkit.page("popup.html"));
+  await openPopup(driver, toolkit.page("popup.html"));
   const said = await driver.wait(until.elementLocated(By.css("output")), 10_000);
   await driver.wait(
     until.elementTextIs(said, `Connected to Media Toolkit at ${app.url}.`),
