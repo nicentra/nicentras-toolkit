@@ -18,9 +18,9 @@
 //   origin than the job's. Once the owner shows the page, it is the page's
 //   own again.
 // - It is put into the page's world as Firefox says that the tab is loading
-//   the page (`injectImmediately`), which is before the page's own scripts
-//   as a rule (160 to 170 ms after the tab was sent to Twitter). One that
-//   comes later speeds up what the page asks for from then on.
+//   the page (`injectImmediately`): on Twitter, before its page drew the post
+//   (160 to 170 ms after the tab was sent there). A script in the page's own
+//   HTML may run before it. It speeds up what the page asks for from then on.
 // - Everything the page asks for is asked of the browser as well, and the
 //   ids are the browser's: where the ticks stop, or never come as the page's
 //   content security policy refuses the worker, each timer and frame comes by
