@@ -69,15 +69,20 @@ async function open(
     api = site(),
     refuse,
     privateWindow = false,
+    hidden,
   }: {
     api?: ReturnType<typeof site>;
     refuse?: NonNullable<Parameters<typeof stubDanbooru>[0]>["refuse"];
     privateWindow?: boolean;
+    hidden?: number;
   } = {},
 ) {
   history.replaceState(null, "", path);
   showDanbooru(
-    postsPage({ tags: new URL(location.href).searchParams.get("tags") ?? "" }),
+    postsPage({
+      tags: new URL(location.href).searchParams.get("tags") ?? "",
+      hidden,
+    }),
   );
   const stubbed = stubDanbooru({ api, refuse });
   await start({ signal: stop.signal, privateWindow });
@@ -357,8 +362,10 @@ describe("opening a saved search", () => {
     expect(onPill()).toBe("1");
   });
 
-  it("asks for the newest post where the page does not begin with it", async () => {
-    const query = "order:score red_scarf";
+  it.each([
+    ["does not begin with it", "order:score red_scarf", 0],
+    ["hides posts from the account, which are counted", "red_scarf", 1],
+  ])("asks for the newest post where the page %s", async (_, query, hidden) => {
     await settings.set("savedSearches", named(query));
     await setNewPosts(query, entry({ count: 3 }));
     const heard: (NewPosts | null)[] = [];
@@ -366,6 +373,7 @@ describe("opening a saved search", () => {
 
     const { asked } = await open(`/posts?tags=${encodeURIComponent(query)}`, {
       api: site({ 3001: "red_scarf" }),
+      hidden,
     });
     unwatch();
 

@@ -46,8 +46,10 @@ const STOPPED = {
 
 /**
  * What the page shows of a search's first page: the search in its canonical
- * form, and the highest number of its posts (null where it has none). Null
- * where the page is none: a post, a later page, Danbooru's word of an error.
+ * form, and the highest number of its posts (null where it has none, or where
+ * Danbooru says that it hides some from the account, which it counts all the
+ * same: one of them may be the newest). Null where the page is none: a post, a
+ * later page, Danbooru's word of an error.
  */
 export function firstPage(
   user: User,
@@ -64,7 +66,10 @@ export function firstPage(
     .filter((id) => Number.isSafeInteger(id) && id > 0);
   return {
     query: canonicalQuery(searchParams.get("tags") ?? "", user),
-    highest: ids.length ? Math.max(...ids) : null,
+    highest:
+      ids.length && !document.querySelector("#posts .hidden-posts-notice")
+        ? Math.max(...ids)
+        : null,
   };
 }
 
@@ -170,8 +175,8 @@ export async function createNewInSearches({
       keep(here.query, { newest, opened: true, count: 0, at: loadedAt });
       return;
     }
-    // The page does not begin with its newest: the number goes at once, and
-    // the newest is asked. Where that fails, the menu asks for it.
+    // The page does not tell its newest: the number goes at once, and the
+    // newest is asked. Where that fails, the menu asks for it.
     keep(here.query, { newest: null, opened: true, count: null, at: 0 });
     if (!privateWindow) void askNext(here.query);
   }

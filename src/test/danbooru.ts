@@ -342,7 +342,8 @@ ${main}
 /**
  * The posts page: the list of a search, `/` and `/posts?tags=…`, at `page`
  * (from 1) of `PAGES`, after the posts `added` to it, which came since. A
- * signed-in account has the mode box in its sidebar.
+ * signed-in account has the mode box in its sidebar. Where `hidden` posts of
+ * the page are kept from the account, they are not in it, and it says so.
  * `csrfToken` is the session's token, which the page's meta carries.
  */
 export function postsPage({
@@ -350,6 +351,7 @@ export function postsPage({
   user = DANBOORU_USER,
   page: at = 1,
   added = [],
+  hidden = 0,
   csrfToken = PAGE_TOKEN,
   theme = "dark",
 }: {
@@ -357,6 +359,7 @@ export function postsPage({
   user?: DanbooruUser;
   page?: number;
   added?: readonly number[];
+  hidden?: number;
   csrfToken?: string;
   theme?: DanbooruTheme;
 } = {}): string {
@@ -383,6 +386,7 @@ export function postsPage({
           <div class="posts-container gap-2">
             ${ids.map((id) => postPreview(id, tags)).join("\n")}
           </div>
+          ${hidden ? `<div class="fineprint hidden-posts-notice">${hidden} post(s) on this page require a <a href="/upgrade">Gold account</a> to view.</div>` : ""}
         </div>
         ${paginator(tags, at, PAGES.length)}
       </div>
