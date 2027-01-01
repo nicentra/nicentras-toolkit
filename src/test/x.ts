@@ -33,6 +33,10 @@ export type XPost = {
   withoutGrok?: boolean;
   /** The counts its bar shows, as X writes them ("1.3K"), where they are not the stand-in's own few. */
   counts?: { reply: string; retweet: string; like: string; bookmark?: string };
+  /** Its picture: in a link to it (`linked`), or in none (`alone`), as a video is. */
+  picture?: "linked" | "alone";
+  /** Who retweeted it into the list. */
+  retweetedBy?: string;
 };
 
 /** The made-up posts of the stand-in. */
@@ -89,6 +93,7 @@ export const X_PICTURE = {
       name: "First Reply",
       text: "What a garden.",
       counts: { reply: "", retweet: "", like: "1" },
+      picture: "linked",
     },
     {
       id: "1870000000000000007",
@@ -107,6 +112,62 @@ export const X_PICTURE = {
   ],
 } as const satisfies { post: XPost; replies: readonly XPost[] };
 
+/**
+ * The made-up posts with pictures (#100): one, one retweeted, one whose
+ * picture is in no link, and two that quote another with a picture, which is
+ * in a link to it or in none. The list of them is at `/pictures`.
+ */
+export const X_PICTURED = {
+  own: {
+    id: "1870000000000000021",
+    user: "made_up_artist",
+    name: "Made-up Artist",
+    text: "A picture of a bridge.",
+    picture: "linked",
+  },
+  retweeted: {
+    id: "1870000000000000022",
+    user: "another_artist",
+    name: "Another Artist",
+    text: "A picture of a mill.",
+    picture: "linked",
+    retweetedBy: "stand_in_poster",
+  },
+  alone: {
+    id: "1870000000000000023",
+    user: "made_up_artist",
+    name: "Made-up Artist",
+    text: "A picture of a tram.",
+    picture: "alone",
+  },
+  quoting: {
+    id: "1870000000000000024",
+    user: "stand_in_poster",
+    name: "Stand-in Poster",
+    text: "Look at this picture.",
+    quotes: {
+      id: "1870000000000000025",
+      user: "quoted_artist",
+      name: "Quoted Artist",
+      text: "A picture of a ferry.",
+      picture: "linked",
+    },
+  },
+  quotingAlone: {
+    id: "1870000000000000026",
+    user: "stand_in_poster",
+    name: "Stand-in Poster",
+    text: "And at this one.",
+    quotes: {
+      id: "1870000000000000027",
+      user: "quoted_artist",
+      name: "Quoted Artist",
+      text: "A picture of a kite.",
+      picture: "alone",
+    },
+  },
+} as const satisfies Record<string, XPost>;
+
 /** What X's page did on a click: the action, and the post or the poster it was done to. */
 export type XDone =
   | { action: "like" | "unlike" | "repost" | "unrepost" | "quote"; id: string }
@@ -114,8 +175,19 @@ export type XDone =
 
 export type XAction = XDone["action"];
 
+/**
+ * What X's page waits for before it shows something: a timer of no time, a
+ * frame, a `ResizeObserver`'s first word, or the end of a transition. Firefox
+ * slows each of them down in a page that is not shown.
+ */
+export type XWait = "timer" | "frame" | "resize" | "transition";
+
 /** How the stand-in's page behaves. */
 export type XBehaviour = {
+  /** What it waits for, one after the other, before it draws a post and opens or closes a menu. */
+  waits?: readonly XWait[];
+  /** Whether it goes to another post without a load, as the browser's Back has it go. */
+  goes?: boolean;
   /** How long X takes to answer a click, in ms. */
   after?: number;
   /** What X never answers, as a page whose request hangs. */
@@ -247,9 +319,31 @@ function userName(post: XPost, time: string | null): string {
 const timeLink = (post: XPost, when: string) =>
   `<a href="/${escape(post.user)}/status/${post.id}" aria-label="7:22 AM · Dec 22, 2026" role="link" class="css-146c3p1 r-1loqt21"><time datetime="2026-12-22T15:22:00.000Z">${when}</time></a>`;
 
+/** A file of X's: a post's picture, or a poster's. */
+const file = (kind: "media" | "profile_images", name: string) =>
+  `https://pbs.twimg.com/${kind}/${escape(name)}?format=png&amp;name=small`;
+
+/**
+ * A post's picture, in a link to it, which names the picture, or in none.
+ * The classic client as it has long been: no capture of it has a picture.
+ */
+function photo(post: XPost): string {
+  if (!post.picture) return "";
+  const picture = `<div aria-label="Image" data-testid="tweetPhoto" class="css-175oi2r"><img alt="Image" draggable="true" src="${file("media", post.id)}" class="css-9pa8cd"></div>`;
+  return post.picture === "alone"
+    ? picture
+    : `<a href="/${escape(post.user)}/status/${post.id}/photo/1" role="link" class="css-175oi2r">${picture}</a>`;
+}
+
+/** A post's avatar in a list: an empty circle, or beside a picture a picture too, in a link to the poster. */
+const avatar = (post: XPost) =>
+  post.picture
+    ? `<a href="/${escape(post.user)}" role="link" class="stand-in-avatar"><img alt="" src="${file("profile_images", post.user)}" class="css-9pa8cd"></a>`
+    : '<div class="stand-in-avatar"></div>';
+
 /** A post it quotes: a block of its own, which is a link but holds no link to the post. */
 function quoted(post: XPost): string {
-  return `<div class="css-175oi2r r-adacv"><span class="css-1jxf684 r-1loqt21">Quote</span><div role="link" tabindex="0" class="css-175oi2r r-1udh08x r-g6ijar">${userName(post, `<span class="css-1jxf684"> · </span><time datetime="2026-12-22T13:00:00.000Z">2h</time>`)}<div data-testid="tweetText" lang="en" dir="auto" class="css-146c3p1"><span class="css-1jxf684">${escape(post.text)}</span></div></div></div>`;
+  return `<div class="css-175oi2r r-adacv"><span class="css-1jxf684 r-1loqt21">Quote</span><div role="link" tabindex="0" class="css-175oi2r r-1udh08x r-g6ijar">${userName(post, `<span class="css-1jxf684"> · </span><time datetime="2026-12-22T13:00:00.000Z">2h</time>`)}<div data-testid="tweetText" lang="en" dir="auto" class="css-146c3p1"><span class="css-1jxf684">${escape(post.text)}</span></div>${photo(post)}</div></div>`;
 }
 
 /**
@@ -266,10 +360,13 @@ export function xArticle(
   const quote = post.quotes ? quoted(post.quotes) : "";
   const more = `<div class="css-175oi2r r-18u37iz r-1h0z5md"><button aria-label="Grok actions" role="button" class="css-175oi2r r-1777fci" type="button"><div dir="ltr" class="css-146c3p1" style="color: ${GREY};"><div class="css-175oi2r r-xoduu5">${icon("caret")}</div></div></button><button data-testid="caret" aria-label="More" aria-haspopup="menu" aria-expanded="false" role="button" class="css-175oi2r r-1777fci" type="button"><div dir="ltr" class="css-146c3p1" style="color: ${GREY};"><div class="css-175oi2r r-xoduu5">${icon("caret")}</div></div></button></div>`;
   const head = `<div class="css-175oi2r r-18u37iz r-1wtj0ep stand-in-head">${userName(post, current ? null : `<span class="css-1jxf684"> · </span>${timeLink(post, "19h")}`)}${more}</div>`;
+  const retweet = post.retweetedBy
+    ? `<a href="/${escape(post.retweetedBy)}" role="link" class="css-175oi2r"><span data-testid="socialContext" class="css-1jxf684">${escape(post.retweetedBy)} reposted</span></a>`
+    : "";
   const time = current
     ? `<div class="css-175oi2r r-18u37iz r-1q142lx">${timeLink(post, "7:22 AM · Dec 22, 2026")}<span class="css-1jxf684"> · </span><a href="/${escape(post.user)}/status/${post.id}/analytics" role="link" class="css-175oi2r"><span class="css-1jxf684">99 Views</span></a></div>`
     : "";
-  return `<article role="article" tabindex="0" data-testid="tweet" class="css-175oi2r r-18u37iz r-1udh08x" data-stand-in-id="${post.id}" data-stand-in-user="${escape(post.user)}">${current ? "" : '<div class="stand-in-avatar"></div>'}<div class="css-175oi2r r-eqz5dr r-16y2uox r-1wbh5a2">${head}${text}${quote}${time}${bar(post, current ? "page" : panel ? "panel" : "list")}</div></article>`;
+  return `<article role="article" tabindex="0" data-testid="tweet" class="css-175oi2r r-18u37iz r-1udh08x" data-stand-in-id="${post.id}" data-stand-in-user="${escape(post.user)}">${current ? "" : avatar(post)}<div class="css-175oi2r r-eqz5dr r-16y2uox r-1wbh5a2">${retweet}${head}${text}${photo(post)}${quote}${time}${bar(post, current ? "page" : panel ? "panel" : "list")}</div></article>`;
 }
 
 /**
@@ -311,6 +408,8 @@ const STYLE = `<style>
   .stand-in-picture { flex: 1; display: flex; flex-direction: column; min-width: 0; } .stand-in-picture > div:first-child { flex: 1; background: linear-gradient(#2f4858, #86bbd8); }
   .stand-in-picture > [role="group"] { align-self: center; width: 600px; margin: 12px; }
   .stand-in-panel { flex: none; box-sizing: border-box; width: 349px; border-left: 1px solid #2f3336; overflow-y: auto; scrollbar-width: none; }
+  .stand-in-avatar { overflow: hidden; } img.css-9pa8cd { display: block; width: 100%; height: 100%; object-fit: cover; }
+  [data-testid="tweetPhoto"] { height: 120px; margin-top: 8px; } .stand-in-picture > div:first-child { min-height: 0; }
   .r-b88u0q { font-weight: 700; } .r-1jxf684, .css-1jxf684 { color: inherit; }
   [data-testid="User-Name"] { gap: 4px; color: #71767b; } [data-testid="User-Name"] a:first-child { color: #e7e9ea; }
   [data-testid="tweetText"] { display: block; margin: 4px 0; }
@@ -348,10 +447,13 @@ export function xPage({
   list = false,
   accent = BLUE,
   script = "",
+  undrawn = false,
 }: {
   title: string;
   articles: string[];
   signedOut?: boolean;
+  /** Whether the page comes without its posts, which its script then draws (`xScript`). */
+  undrawn?: boolean;
   /** A timeline, with its tabs over it. */
   list?: boolean;
   /** The colour the account chose for its X. */
@@ -363,6 +465,9 @@ export function xPage({
   const top = signedOut
     ? `<div class="flex items-center gap-2"><a data-interaction="mobile-top-bar-log-in" href="/i/jf/onboarding/web?mode=login">Log in</a><a href="/i/jf/onboarding/web?mode=signup">Sign up</a></div>`
     : "";
+  const posts = undrawn
+    ? `<template class="stand-in-undrawn">${articles.join("")}</template>`
+    : articles.join("");
   return `<!DOCTYPE html>
 <html lang="en" dir="ltr"><head>
 <meta charset="utf-8">
@@ -371,7 +476,7 @@ ${STYLE}
 </head>
 <body>
 ${top}
-<main>${list ? tabs(accent) : ""}${articles.join("")}</main>
+<main>${list ? tabs(accent) : ""}${posts}</main>
 ${signedOut ? "" : sidebar(accent)}
 <div id="layers"></div>
 ${script}
@@ -385,7 +490,13 @@ export function xPostPage(
     signedOut = false,
     accent,
     script = "",
-  }: { signedOut?: boolean; accent?: string; script?: string } = {},
+    undrawn = false,
+  }: {
+    signedOut?: boolean;
+    accent?: string;
+    script?: string;
+    undrawn?: boolean;
+  } = {},
 ): string {
   return xPage({
     title: `${post.name} on X: "${post.text}"`,
@@ -393,6 +504,7 @@ export function xPostPage(
     signedOut,
     accent,
     script,
+    undrawn,
   });
 }
 
@@ -407,7 +519,7 @@ export function xPicturePage(
   replies: readonly XPost[],
   { accent, script = "" }: { accent?: string; script?: string } = {},
 ): string {
-  const view = `<div class="stand-in-picture"><div></div>${bar(post, "panel")}</div><div class="stand-in-panel">${[
+  const view = `<div class="stand-in-picture"><div><img alt="Image" draggable="true" src="${file("media", post.id)}" class="css-9pa8cd"></div>${bar(post, "panel")}</div><div class="stand-in-panel">${[
     xArticle(post, { current: true }),
     ...replies.map((reply) => xArticle(reply, { panel: true })),
   ].join("")}</div>`;
@@ -444,6 +556,12 @@ export function xListPage(
  * Repost open X's dialog instead. What was done is told to `report`. Gives
  * back what stops it.
  *
+ * Where `waits` names something, a post is drawn and a menu opens and closes
+ * only once the page has waited for it, as a page does that measures what it
+ * draws (React Native Web measures by a timer of no time, and hears of a
+ * layout by a `ResizeObserver`). Where it `goes`, a `popstate` has it `read`
+ * the post of the address, and draw it in place of the one it shows.
+ *
  * It is put into a browser's page as its own source: it reaches nothing
  * outside itself.
  */
@@ -451,14 +569,46 @@ export function xScript(
   document: Document,
   report: (done: XDone) => void,
   behaviour: XBehaviour = {},
+  read: (path: string) => Promise<string | null> = () => Promise.resolve(null),
 ): () => void {
   const after = behaviour.after ?? 0;
+  const waits = behaviour.waits ?? [];
   const never = new Set<string>(behaviour.never ?? []);
   const following = new Set<string>(behaviour.following ?? []);
   const picks = new WeakMap<Element, () => void>();
   let open: { trigger: Element; menu: HTMLElement } | null = null;
   let dialog: HTMLElement | null = null;
 
+  /** Show something once the page has waited for what it waits for, at once where that is nothing. */
+  const later = (show: () => void, at = 0): void => {
+    const then = () => later(show, at + 1);
+    const wait = waits[at];
+    if (!wait) show();
+    else if (wait === "timer") setTimeout(then, 0);
+    else if (wait === "frame") requestAnimationFrame(then);
+    else {
+      const box = document.createElement("div");
+      box.style.cssText = "position: absolute; width: 1px; height: 1px; opacity: 0;";
+      document.body.append(box);
+      const end = () => {
+        box.remove();
+        then();
+      };
+      if (wait === "resize") {
+        const observer = new ResizeObserver(() => {
+          observer.disconnect();
+          end();
+        });
+        observer.observe(box);
+      } else {
+        box.style.transition = "opacity 150ms";
+        box.addEventListener("transitionend", end, { once: true });
+        // The transition begins from what the box is drawn with now.
+        box.getBoundingClientRect();
+        box.style.opacity = "1";
+      }
+    }
+  };
   /** Do what X does once its request is answered, unless it never is. */
   const answer = (action: string, done: () => void) => {
     if (never.has(action)) return;
@@ -466,10 +616,13 @@ export function xScript(
     else done();
   };
   const closeMenu = () => {
-    if (!open) return;
-    open.menu.remove();
-    open.trigger.setAttribute("aria-expanded", "false");
+    const was = open;
+    if (!was) return;
     open = null;
+    later(() => {
+      was.menu.remove();
+      was.trigger.setAttribute("aria-expanded", "false");
+    });
   };
   const openMenu = (
     trigger: Element,
@@ -494,9 +647,11 @@ export function xScript(
     const box = trigger.getBoundingClientRect();
     menu.style.top = `${box.bottom + (document.defaultView?.scrollY ?? 0)}px`;
     menu.style.left = `${Math.max(8, box.right - 220)}px`;
-    layers.append(menu);
-    trigger.setAttribute("aria-expanded", "true");
-    open = { trigger, menu };
+    later(() => {
+      layers.append(menu);
+      trigger.setAttribute("aria-expanded", "true");
+      open = { trigger, menu };
+    });
   };
   /** Turn a button of the bar, as X does: its testid, its words, its count and its colour. */
   const turn = (
@@ -618,9 +773,30 @@ export function xScript(
       ]);
     }
   };
+  /** Draw posts in place of what the page shows. */
+  const draw = (html: string) =>
+    later(() =>
+      document
+        .querySelector("main")
+        ?.replaceChildren(document.createRange().createContextualFragment(html)),
+    );
+  // X's client follows the browser's Back: it reads the post of the new address, and draws it.
+  const onPop = () => {
+    void read(document.location.pathname).then((html) => {
+      if (html !== null) draw(html);
+    });
+  };
+  // A page whose posts its script draws, as X's does.
+  const undrawn = document.querySelector<HTMLTemplateElement>(
+    "template.stand-in-undrawn",
+  );
+  if (undrawn) draw(undrawn.innerHTML);
+  const view = document.defaultView;
+  if (behaviour.goes) view?.addEventListener("popstate", onPop);
   document.addEventListener("click", onClick);
   document.addEventListener("keydown", onKey);
   return () => {
+    view?.removeEventListener("popstate", onPop);
     document.removeEventListener("click", onClick);
     document.removeEventListener("keydown", onKey);
     closeMenu();

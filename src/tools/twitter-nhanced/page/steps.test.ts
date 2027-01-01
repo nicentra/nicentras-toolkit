@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { showPage } from "../../../test/show-page";
 import {
   X_POSTS,
@@ -14,7 +14,10 @@ import { share, type Times, undo } from "./steps";
 const TIMES: Times = { step: 1_000, look: 5 };
 
 let stop: () => void = () => undefined;
-afterEach(() => stop());
+afterEach(() => {
+  stop();
+  vi.useRealTimers();
+});
 
 /** A post's page of the stand-in X, with its script; what X did is written down. */
 function onX(post: XPost, behaviour: XBehaviour = {}, { signedOut = false } = {}) {
@@ -107,6 +110,74 @@ describe("sharing a post", () => {
 
     expect(shared).toMatchObject({ like: "slow", repost: "done", follow: "done" });
     expect(done.map(({ action }) => action)).toEqual(["repost", "follow"]);
+  });
+
+  it("does not wait for X to show a like before it retweets, nor for the retweet before it follows, and says each as it is done", async () => {
+    // X says that a step is done 60 ms after it was clicked.
+    const { article } = onX(X_POSTS.fresh, { after: 60 });
+    const said: string[] = [];
+
+    const shared = await share(
+      article,
+      {
+        follows: true,
+        begins: (step) => said.push(`begins ${step}`),
+        done: (step) => said.push(`${step} done`),
+      },
+      TIMES,
+    );
+
+    expect(shared).toMatchObject({ like: "done", repost: "done", follow: "done" });
+    expect(said).toEqual([
+      "begins like",
+      "begins repost",
+      "begins follow",
+      "like done",
+      "repost done",
+      "follow done",
+    ]);
+  });
+
+  it("opens one menu at a time: the poster's once the retweet's is gone", async () => {
+    // Each menu opens and closes a timer after the click.
+    const { article, done } = onX(X_POSTS.fresh, { waits: ["timer"] });
+    const open: Record<string, number> = {};
+    const begins = (step: string) => {
+      open[step] = menus();
+    };
+
+    const shared = await share(article, { follows: true, begins }, TIMES);
+
+    expect(shared).toMatchObject({ like: "done", repost: "done", follow: "done" });
+    expect(open).toEqual({ like: 0, repost: 0, follow: 0 });
+    expect(done.map(({ action }) => action)).toEqual(["like", "repost", "follow"]);
+  });
+
+  it("does not wait for a menu whose page is slowed down to close: the next frame closes it and opens the poster's", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    // A frame every 4 seconds, as Firefox has them in a page that is not shown.
+    vi.stubGlobal("requestAnimationFrame", (frame: () => void) =>
+      setTimeout(frame, 4_000),
+    );
+    const { article } = onX(X_POSTS.fresh, { waits: ["frame"] });
+    const from = Date.now();
+    const begun: Record<string, number> = {};
+
+    const sharing = share(article, {
+      follows: true,
+      begins: (step) => {
+        begun[step] = Date.now() - from;
+      },
+    });
+    await vi.advanceTimersByTimeAsync(30_000);
+
+    expect(await sharing).toMatchObject({
+      like: "done",
+      repost: "done",
+      follow: "done",
+    });
+    // The retweet's menu opens after 4 seconds, and closes after 8.
+    expect(begun.follow).toBeLessThan(5_000);
   });
 
   it("says a follow X did not answer was not done", async () => {

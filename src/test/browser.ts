@@ -93,6 +93,9 @@ export const promised = {
       injection: Browser.scripting.ScriptInjection<[string[]], PageValues>,
     ): Promise<Browser.scripting.InjectionResult<PageValues>[]>;
   },
+  storage: {
+    local: fakeBrowser.storage.local as { getKeys(): Promise<string[]> },
+  },
   tabs: tabs as {
     query(
       query: Browser.tabs.QueryInfo & { cookieStoreId?: string },

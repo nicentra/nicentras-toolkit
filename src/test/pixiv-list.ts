@@ -112,7 +112,8 @@ export type PixivListBehaviour = {
 /**
  * What pixiv's code does on a list's page: the hearts, and the pager, which
  * goes from page to page without a load, as the browser's Back does then.
- * Gives back what stops it.
+ * Gives back what stops it, a page it is drawing among it: a test that ends
+ * takes the page, and what it is drawn with, away.
  */
 export function pixivListScript(
   document: Document,
@@ -128,6 +129,7 @@ export function pixivListScript(
     return api.token;
   };
   const list = () => document.querySelector(".sc-list");
+  let stopped = false;
 
   /** The list of the address, drawn in place of the one there. */
   const draw = async (href: string) => {
@@ -137,9 +139,13 @@ export function pixivListScript(
       answer.text(),
     );
     await wait(pageAfter / 2);
+    if (stopped) return;
     list()?.replaceChildren();
-    const page = new DOMParser().parseFromString(await loaded, "text/html");
+    const html = await loaded;
+    if (stopped) return;
+    const page = new DOMParser().parseFromString(html, "text/html");
     await wait(pageAfter / 2);
+    if (stopped) return;
     const next = page.querySelector(".sc-list ul");
     const pager = page.querySelector(".sc-pager");
     if (next) list()?.replaceChildren(document.importNode(next, true));
@@ -202,6 +208,7 @@ export function pixivListScript(
   document.addEventListener("click", onClick);
   document.defaultView?.addEventListener("popstate", onBack);
   return () => {
+    stopped = true;
     document.removeEventListener("click", onClick);
     document.defaultView?.removeEventListener("popstate", onBack);
   };

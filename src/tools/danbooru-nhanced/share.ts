@@ -19,7 +19,13 @@ import {
   undoneWords as pixivUndoneWords,
 } from "../pixiv-nhanced/words";
 import { shareOnX } from "../twitter-nhanced/on-x";
-import { fellShort, sharedWords, undoneWords } from "../twitter-nhanced/words";
+import {
+  fellShort,
+  sharedWords,
+  stepWords,
+  undoneWords,
+  undoStepWords,
+} from "../twitter-nhanced/words";
 import { SITE } from "./site";
 import { sourceKind } from "./source";
 
@@ -68,12 +74,8 @@ export async function sharePost(
   if (kind.kind === "x") {
     const onX = await shareOnX(kind.id, undo, {
       waiting: () => step(WAITING),
-      begins: () =>
-        step(
-          undo
-            ? "Taking the share back on Twitter…"
-            : "Liking and retweeting on Twitter…",
-        ),
+      begins: () => step("Opening the post on Twitter…"),
+      step: (begun) => step(undo ? undoStepWords(begun) : stepWords(begun, null)),
     });
     if ("slow" in onX)
       throw failed(

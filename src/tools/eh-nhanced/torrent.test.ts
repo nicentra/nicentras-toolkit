@@ -1,29 +1,32 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { promised } from "../../test/browser";
 import {
+  addressOf,
   API_TITLES,
   DECODED_TITLE_JPN,
   GALLERY,
   gdataAnswer,
   TORRENTS,
   torrentFile,
+  UPDATED,
 } from "../../test/e-hentai";
 import { fakeTransmission } from "../../test/fake-transmission";
 import type { TransmissionOptions } from "../../test/transmission";
 import * as settings from "./settings";
 import {
+  askGallery,
   decodeEntities,
-  galleryTitle,
   isTorrentAddress,
   sanitizeFileName,
   sendTorrent,
+  type TorrentAsk,
   testTransmission,
   torrentTargetName,
 } from "./torrent";
 import { Failure } from "./transmission";
 
 const [TORRENT] = TORRENTS;
-const ADDRESS = `https://ehtracker.org/get/${GALLERY.gid}/${TORRENT.key}/${TORRENT.hash}.torrent`;
+const ADDRESS = addressOf(TORRENT);
 const GID = String(GALLERY.gid);
 const ASK = { url: ADDRESS, gid: GID, token: GALLERY.token, heading: GALLERY.title };
 const PASSWORD = "a made up password";
@@ -36,9 +39,9 @@ let port = 19_000;
 
 type Site = {
   /** What the tracker answers, where it is not the torrent. */
-  tracker?: () => Response;
+  tracker?: () => Response | Promise<Response>;
   /** What the API answers, where it is not the gallery's metadata. */
-  api?: () => Response;
+  api?: () => Response | Promise<Response>;
 };
 
 /**
@@ -53,8 +56,10 @@ async function standIns(
   const url = `http://localhost:${++port}/transmission/rpc`;
   await settings.setTransmission({ url, ...changes });
   return fakeTransmission(url, options, async (address, init) => {
-    if (address === ADDRESS)
-      return site.tracker?.() ?? new Response(torrentFile(TORRENT.name));
+    const torrent = [...TORRENTS, ...UPDATED.torrents].find(
+      (one) => addressOf(one) === address,
+    );
+    if (torrent) return site.tracker?.() ?? new Response(torrentFile(torrent.name));
     if (address === "https://api.e-hentai.org/api.php") {
       if (site.api) return site.api();
       const { gidlist } = JSON.parse(init.body as string) as {
@@ -82,7 +87,7 @@ function leave({ tracker = true, transmission = true } = {}) {
 
 /** Send the torrent as the page asks it, from a tab of `store` (outside containers); and the steps said. */
 async function send(
-  ask = ASK,
+  ask: TorrentAsk = ASK,
   { store = "firefox-default" }: { store?: string | null } = {},
 ) {
   const steps: string[] = [];
@@ -198,6 +203,17 @@ describe("a torrent sent to Transmission", () => {
     );
   });
 
+  it("is named after the page's heading, where the API gives an empty title", async () => {
+    const transmission = await standIns(
+      {},
+      { api: () => Response.json({ gmetadata: [{ title: "  ", title_jpn: "" }] }) },
+    );
+
+    await send({ ...ASK, heading: "  the heading  " });
+
+    expect(transmission.renamed[0]?.name).toMatch(/^the heading \[GID /);
+  });
+
   it("is not added where the tracker gives a page that is no torrent", async () => {
     const transmission = await standIns(
       {},
@@ -218,6 +234,24 @@ describe("a torrent sent to Transmission", () => {
     expect(said).toEqual(new Failure("Torrent download failed (HTTP 404)."));
   });
 
+  it.each([
+    ["Could not reach ehtracker.org.", () => new TypeError("NetworkError")],
+    [
+      "ehtracker.org did not answer in time.",
+      () => new DOMException("The operation timed out.", "TimeoutError"),
+    ],
+  ])(
+    "says nothing of its address, which has the account's key: %s",
+    async (words, error) => {
+      await standIns({}, { tracker: () => Promise.reject(error()) });
+
+      const { said, steps } = await send();
+
+      expect(said).toEqual(new Failure(words));
+      expect(String(said) + steps.join()).not.toContain(TORRENT.key);
+    },
+  );
+
   it("says Transmission's error where it fails", async () => {
     await standIns({}, {}, {});
     vi.stubGlobal("fetch", async (address: string) =>
@@ -231,6 +265,16 @@ describe("a torrent sent to Transmission", () => {
     expect(said).toEqual(
       new Failure("Transmission rejected the username or password."),
     );
+  });
+
+  it("asks the site's API once, for its title and whose it is", async () => {
+    const transmission = await standIns();
+
+    await send();
+
+    expect(
+      transmission.requests.filter(({ address }) => address.includes("api.e-hentai")),
+    ).toHaveLength(1);
   });
 
   it("is not sent from a tab in a container, or in a private window", async () => {
@@ -277,6 +321,69 @@ describe("a torrent sent to Transmission", () => {
   });
 });
 
+describe("a torrent whose address has another gallery's number", () => {
+  const ASK_UPDATED = {
+    gid: String(UPDATED.gid),
+    token: UPDATED.token,
+    heading: UPDATED.title,
+  };
+  const downloads = (transmission: Awaited<ReturnType<typeof standIns>>) =>
+    transmission.requests.filter(({ address }) => address.includes("ehtracker.org"));
+
+  it.each(UPDATED.torrents)(
+    "is sent where the API lists its hash for the gallery: $name",
+    async (torrent) => {
+      const transmission = await standIns();
+
+      const { said, steps } = await send({ ...ASK_UPDATED, url: addressOf(torrent) });
+
+      expect(said).toBe(
+        `Added as "[Paper Crane] Landscapes Vol. 3 [GID ${UPDATED.gid} GT ${UPDATED.token}].zip".`,
+      );
+      expect(steps[0]).toBe("Checking whose torrent it is…");
+      expect(transmission.added).toHaveLength(1);
+      // Asked once, for this and for the title.
+      expect(
+        transmission.requests.filter(({ address }) => address.includes("api.e-hentai")),
+      ).toHaveLength(1);
+    },
+  );
+
+  it("is not sent, nor downloaded, where the API does not list it", async () => {
+    const transmission = await standIns();
+
+    const { said } = await send({ ...ASK_UPDATED, url: ADDRESS });
+
+    expect(said).toEqual(
+      new Failure(
+        "Not sent: this is a torrent of another gallery. The site's API does not list it for this one.",
+      ),
+    );
+    expect(downloads(transmission)).toEqual([]);
+    expect(transmission.added).toEqual([]);
+  });
+
+  it.each([
+    ["does not answer", () => Promise.reject(new TypeError("NetworkError"))],
+    ["answers a failure", () => new Response("", { status: 503 })],
+    ["answers an error", () => new Response(gdataAnswer(UPDATED.gid, "ffffffffff"))],
+  ])("is not sent, nor downloaded, where the API %s", async (_, api) => {
+    const transmission = await standIns({}, { api });
+
+    const { said } = await send({
+      ...ASK_UPDATED,
+      url: addressOf(UPDATED.torrents[0]),
+    });
+
+    expect(said).toEqual(
+      new Failure(
+        "Not sent: the torrent's address names another gallery, and the site's API did not say whether the torrent is this one's too. Try again later.",
+      ),
+    );
+    expect(downloads(transmission)).toEqual([]);
+  });
+});
+
 describe("the test of the connection", () => {
   it("says Transmission's version and its protocol", async () => {
     await standIns();
@@ -316,13 +423,14 @@ describe("the test of the connection", () => {
   });
 });
 
-describe("the gallery's title", () => {
-  it("is the API's Japanese title, its references decoded, asked without the browser's cookies", async () => {
+describe("a gallery, as the site's API says it", () => {
+  it("has its Japanese title, its references decoded, and its torrents' hashes, asked without the browser's cookies", async () => {
     const transmission = await standIns();
 
-    expect(await galleryTitle(GID, GALLERY.token, "the heading")).toBe(
-      DECODED_TITLE_JPN,
-    );
+    expect(await askGallery(GID, GALLERY.token)).toEqual({
+      title: DECODED_TITLE_JPN,
+      hashes: TORRENTS.map(({ hash }) => hash),
+    });
     const [asked] = transmission.requests;
     expect(asked?.init).toMatchObject({ method: "POST", credentials: "omit" });
     expect(JSON.parse(asked?.init.body as string)).toEqual({
@@ -332,7 +440,7 @@ describe("the gallery's title", () => {
     });
   });
 
-  it("is the romanized title where the gallery has no Japanese one", async () => {
+  it("has the romanized title where the gallery has no Japanese one", async () => {
     await standIns(
       {},
       {
@@ -343,7 +451,7 @@ describe("the gallery's title", () => {
       },
     );
 
-    expect(await galleryTitle(GID, GALLERY.token, "the heading")).toBe(
+    expect((await askGallery(GID, GALLERY.token))?.title).toBe(
       '[Stand-in Circle (Made-up Artist)] A Gallery of the Tests: "Part 1/2" & More? [English]',
     );
   });
@@ -351,16 +459,11 @@ describe("the gallery's title", () => {
   it.each([
     ["the API's error", () => new Response(gdataAnswer(1, "ffffffffff"))],
     ["an answer that is no JSON", () => new Response("<html>")],
-    [
-      "an empty title",
-      () => Response.json({ gmetadata: [{ title: "  ", title_jpn: "" }] }),
-    ],
-  ])("is the page's heading, where the API gives %s", async (_, api) => {
+    ["an answer without a gallery", () => Response.json({ gmetadata: [] })],
+  ])("is none, where the API gives %s", async (_, api) => {
     await standIns({}, { api });
 
-    expect(await galleryTitle(GID, GALLERY.token, "  the heading  ")).toBe(
-      "the heading",
-    );
+    expect(await askGallery(GID, GALLERY.token)).toBeNull();
   });
 });
 
@@ -413,23 +516,23 @@ describe("character references", () => {
 });
 
 describe("a torrent's address", () => {
-  it("is the tracker's, of the gallery", () => {
-    expect(isTorrentAddress(ADDRESS, GID)).toBe(true);
+  it("is the tracker's, of whichever gallery", () => {
+    expect(isTorrentAddress(ADDRESS)).toBe(true);
+    expect(isTorrentAddress(addressOf(UPDATED.torrents[0]))).toBe(true);
   });
 
   it.each([
-    ["of another gallery", ADDRESS, "7654321"],
-    ["of another host", ADDRESS.replace("ehtracker.org", "ehtracker.org.example"), GID],
-    ["of plain http", ADDRESS.replace("https:", "http:"), GID],
-    ["with a query", `${ADDRESS}?x=1`, GID],
+    ["of another host", ADDRESS.replace("ehtracker.org", "ehtracker.org.example")],
+    ["of plain http", ADDRESS.replace("https:", "http:")],
+    ["with a query", `${ADDRESS}?x=1`],
     [
       "of another path",
       `https://ehtracker.org/other/${GID}/k/${"1".repeat(40)}.torrent`,
-      GID,
     ],
-    ["of no torrent", ADDRESS.replace(".torrent", ".zip"), GID],
-    ["of no gallery", ADDRESS, "12a"],
-  ])("is refused %s", (_, url, gid) => {
-    expect(isTorrentAddress(url, gid)).toBe(false);
+    ["of no torrent", ADDRESS.replace(".torrent", ".zip")],
+    ["of no gallery", ADDRESS.replace(`/${GID}/`, "/12a/")],
+    ["that is no text", 12],
+  ])("is refused %s", (_, url) => {
+    expect(isTorrentAddress(url)).toBe(false);
   });
 });

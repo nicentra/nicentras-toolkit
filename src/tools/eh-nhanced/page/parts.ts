@@ -2,7 +2,7 @@
 // the site's own buttons (`<input type="button">`, which E-Hentai's style
 // sheet draws), the script's small and toggle buttons, a section with its
 // title and its actions, and a toast.
-import type { IconNode } from "lucide";
+import { ArrowDownToLine, type IconNode } from "lucide";
 import { type Child, h, iconElement } from "@/page/h";
 
 /** An icon of lucide's, in the size of the text it stands in. */
@@ -20,6 +20,28 @@ export function siteButton(
   const button = h("input", { type: "button", id, on: { click: onClick } });
   button.setAttribute("value", label);
   return button;
+}
+
+/** A button that sends a torrent, or a gallery's, to Transmission: what it sends is its name. */
+export function sendButton(what: string): HTMLButtonElement {
+  return h(
+    "button",
+    {
+      type: "button",
+      class: "nexh-send",
+      title: "Send to Transmission",
+      "aria-label": `Send ${what} to Transmission`,
+    },
+    icon(ArrowDownToLine),
+  );
+}
+
+/** Draw a dialog in the page's own colours, its body's. */
+export function dress(dialog: HTMLDialogElement): void {
+  const cs = getComputedStyle(document.body);
+  dialog.style.background = cs.backgroundColor || "#fff";
+  dialog.style.color = cs.color || "#000";
+  dialog.style.border = `1px solid ${cs.color || "#000"}`;
 }
 
 /** A small button of the script's: a word, with what it does as its tip. */
