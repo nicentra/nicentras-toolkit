@@ -758,7 +758,8 @@ export function createLightbox({
         tags.toggle();
         break;
       case "artist":
-        card.toggle();
+        // Held down, it would open and close.
+        if (!event.repeat) card.toggle();
         break;
       case "close":
         close();
