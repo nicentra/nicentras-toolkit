@@ -60,9 +60,9 @@ it("reads the page's value in a hidden tab of its own where the site's tab is un
      return tab.id;`,
     site.url,
   );
-  await waitForTab(driver, owners, "complete", false);
+  await waitForTab(driver, owners, false);
   await inExtension(driver, `await browser.tabs.discard(args[0]);`, owners);
-  await waitForTab(driver, owners, "complete", true);
+  await waitForTab(driver, owners, true);
 
   await connect(driver, app.url, TOKEN);
   const from = (await toolkit.tabChanges()).length;
@@ -158,24 +158,32 @@ function tabs(driver: WebDriver): Promise<{ url: string; discarded: boolean }[]>
   );
 }
 
-/** Wait until the tab `id` has `status` and is unloaded, or not. */
+/**
+ * Wait until the site's page is loaded in the tab `id`, and the tab unloaded,
+ * or not. A new tab's blank page is loaded before the site's begins to, and
+ * one unloaded then is a blank tab, and none of the site's.
+ */
 async function waitForTab(
   driver: WebDriver,
   id: number,
-  status: string,
   discarded: boolean,
 ): Promise<void> {
+  const there = { status: "complete", url: `${site.url}/`, discarded };
   await driver.wait(
     async () => {
-      const tab = await inExtension<{ status: string; discarded: boolean }>(
+      const tab = await inExtension<typeof there>(
         driver,
-        `const { status, discarded } = await browser.tabs.get(args[0]);
-         return { status, discarded };`,
+        `const { status, url, discarded } = await browser.tabs.get(args[0]);
+         return { status, url, discarded };`,
         id,
       );
-      return tab.status === status && tab.discarded === discarded;
+      return (
+        tab.status === there.status &&
+        tab.url === there.url &&
+        tab.discarded === discarded
+      );
     },
     10_000,
-    `The tab ${id} did not come to be ${status}${discarded ? " and unloaded" : ""}.`,
+    `The site's tab ${id} was not loaded${discarded ? " and then unloaded" : ""}.`,
   );
 }
