@@ -148,7 +148,7 @@ export function TransmissionSettings({ say }: { say: Say }) {
     <ToolGroup
       id="transmission"
       title="Transmission"
-      blurb="Where the ⤓ button beside each torrent of a gallery's torrents page sends it: the torrent is added there, and renamed to the gallery's title."
+      blurb="Where the ⤓ buttons send a gallery's torrent, from the site's lists, from a gallery's pop-up and from its torrents page: it is added there, and renamed to the gallery's title."
       saying={tested?.tone === "danger"}
     >
       {reach.granted === false && (
