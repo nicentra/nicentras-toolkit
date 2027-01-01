@@ -397,6 +397,7 @@ it("shows on Danbooru a post liked and retweeted by hand on Twitter, with the sh
   );
 
   // On Twitter, by Twitter's own buttons, not by the share button.
+  const before = x.done.length;
   await driver.get(`https://${X}/${POST.user}/status/${POST.id}`);
   const like = await driver.wait(
     until.elementLocated(By.css('article button[data-testid="like"]')),
@@ -417,7 +418,8 @@ it("shows on Danbooru a post liked and retweeted by hand on Twitter, with the sh
     until.elementLocated(By.css('article button[data-testid="unretweet"]')),
     5_000,
   );
-  expect(x.done.slice(-2)).toEqual([
+  await heard(driver, before + 2);
+  expect(x.done.slice(before)).toEqual([
     { action: "like", id: POST.id },
     { action: "repost", id: POST.id },
   ]);
