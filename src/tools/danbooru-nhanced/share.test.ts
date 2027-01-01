@@ -35,6 +35,8 @@ beforeEach(() => {
 
 /** What a share says of its turn in the hidden tab. */
 const TURN = { waiting: expect.any(Function), begins: expect.any(Function) };
+/** The same of a share on Twitter, whose page says each step as it begins. */
+const ON_X_TURN = { ...TURN, step: expect.any(Function) };
 
 /** Share `post` from a tab of `store`: what came of it, and each step said. */
 async function shared(
@@ -74,12 +76,25 @@ describe("a post's source shared from the preview", () => {
     expect(shareOnX).toHaveBeenCalledExactlyOnceWith(
       "1870000000000000042",
       false,
-      TURN,
+      ON_X_TURN,
     );
   });
 
-  it("shares a post on Twitter through Twitter nHanced, and says each step", async () => {
+  it("shares a post on Twitter through Twitter nHanced, and says each step as its page begins it", async () => {
     stubDanbooru();
+    vi.mocked(shareOnX).mockImplementation(async (_, __, turn) => {
+      turn?.begins?.();
+      for (const step of ["like", "repost", "follow"] as const) turn?.step?.(step);
+      return {
+        shared: {
+          signedOut: false,
+          like: "done",
+          repost: "done",
+          follow: "done",
+          name: "made_up_artist",
+        },
+      };
+    });
 
     expect(await shared(ON_X)).toEqual({
       end: {
@@ -90,13 +105,16 @@ describe("a post's source shared from the preview", () => {
       },
       steps: [
         "Asking Danbooru for the post's source…",
-        "Liking and retweeting on Twitter…",
+        "Opening the post on Twitter…",
+        "Liking…",
+        "Retweeting…",
+        "Following the poster…",
       ],
     });
     expect(shareOnX).toHaveBeenCalledExactlyOnceWith(
       "1870000000000000001",
       false,
-      TURN,
+      ON_X_TURN,
     );
   });
 
@@ -113,7 +131,7 @@ describe("a post's source shared from the preview", () => {
     expect(steps).toEqual([
       "Asking Danbooru for the post's source…",
       WAITING,
-      "Liking and retweeting on Twitter…",
+      "Opening the post on Twitter…",
     ]);
     expect(WAITING).toBe("Waiting for the share before it…");
   });
@@ -122,14 +140,23 @@ describe("a post's source shared from the preview", () => {
     stubDanbooru();
     vi.mocked(shareOnX).mockImplementation(async (_, __, turn) => {
       turn?.begins?.();
+      for (const step of ["like", "repost"] as const) turn?.step?.(step);
       return { undone: { signedOut: false, like: "done", repost: "done" } };
     });
 
     const { end, steps } = await shared(ON_X, { undo: true });
 
     expect(end).toMatchObject({ shared: false, fellShort: false });
-    expect(steps.at(-1)).toBe("Taking the share back on Twitter…");
-    expect(shareOnX).toHaveBeenCalledExactlyOnceWith("1870000000000000001", true, TURN);
+    expect(steps.slice(-3)).toEqual([
+      "Opening the post on Twitter…",
+      "Taking back the like…",
+      "Taking back the retweet…",
+    ]);
+    expect(shareOnX).toHaveBeenCalledExactlyOnceWith(
+      "1870000000000000001",
+      true,
+      ON_X_TURN,
+    );
   });
 
   it.each([

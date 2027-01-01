@@ -4,11 +4,14 @@ import { cleanup } from "@testing-library/react";
 import { afterEach, beforeEach } from "vitest";
 import { fakeBrowser } from "wxt/testing/fake-browser";
 import { cookieChanges } from "./browser";
+import { resetMenus } from "./menus";
 import { resetPorts } from "./ports";
 
 beforeEach(() => {
   // Ports, which fakeBrowser lacks, none connected or listened to.
   resetPorts();
+  // Firefox's menus, which fakeBrowser lacks, with no item.
+  resetMenus();
   // Changes of cookies, which fakeBrowser lacks, listened for by nothing.
   cookieChanges.removeAllListeners();
   Object.assign(fakeBrowser.cookies, { onChanged: cookieChanges });

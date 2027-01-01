@@ -37,7 +37,7 @@
 // Signed out, X serves its new client instead, which has none of this, and
 // says it is signed out: its signed-out script and its "Log in" link (seen
 // on a post's page in an empty profile).
-import { statusOfPath, type StatusRef } from "../link";
+import { picturedIdOf, postIdOf, statusOfPath, type StatusRef } from "../link";
 import { SITE } from "../site";
 
 /** The elements of `article` of a selector, and none of a post inside it. */
@@ -219,6 +219,31 @@ export function ownStatus(article: Element): StatusRef | null {
   });
   const timed = links.find(({ link }) => link.querySelector("time"));
   return (timed ?? links[0])?.status ?? null;
+}
+
+/**
+ * The id of the post a picture or a video belongs to, by where it stands on
+ * the page (#100). Null where the page does not say.
+ * - In a post: that post, which a retweet shows as it is, by its own time.
+ * - In a post another quotes: the quoted one, where a link in it names it. Its
+ *   time is no link (seen), and the links on its pictures are inferred. Never
+ *   the post that quotes it.
+ * - In no post: the one the address names, where that is a picture's
+ *   (`/photo/1`), as in the picture view. That the view's picture is in no
+ *   `article` is inferred, from a picture of it.
+ */
+export function postIdAt(element: Element): string | null {
+  const article = element.closest("article");
+  if (!article) return picturedIdOf(element.ownerDocument.URL);
+  const quote = element.closest('div[role="link"]');
+  if (!quote || !article.contains(quote)) return ownStatus(article)?.id ?? null;
+  const named = new Set(
+    [...quote.querySelectorAll("a[href]")].flatMap(
+      (link) => postIdOf(new URL(link.getAttribute("href") ?? "", SITE).href) ?? [],
+    ),
+  );
+  const [id, other] = named;
+  return other ? null : (id ?? null);
 }
 
 /** The colours X has an account choose from: its blue, yellow, pink, purple, orange and green. */

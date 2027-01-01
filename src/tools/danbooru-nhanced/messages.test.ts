@@ -155,7 +155,7 @@ describe("a share over a port", () => {
 
     expect(heard).toEqual([
       { step: "Asking Danbooru for the post's source…" },
-      { step: "Liking and retweeting on Twitter…" },
+      { step: "Opening the post on Twitter…" },
       {
         done: "Copied the link, liked and retweeted on Twitter, and followed @made_up_artist.",
         shared: true,
@@ -186,7 +186,7 @@ describe("a share over a port", () => {
     });
     expect(steps).toEqual([
       "Asking Danbooru for the post's source…",
-      "Liking and retweeting on Twitter…",
+      "Opening the post on Twitter…",
     ]);
   });
 

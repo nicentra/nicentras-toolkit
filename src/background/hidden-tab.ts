@@ -12,7 +12,16 @@
 //   it, the jobs run in the tab as it is, in the background.
 // - Jobs run one at a time, in the order they were asked (`inHiddenTab`):
 //   the tab is sent to the job's page, and the job works there once Firefox
-//   says the tab is loading that page. The next job reuses the tab.
+//   says the tab is loading that page. The next job reuses the tab, and where
+//   the page it is on runs at full speed and can go to the next job's by itself
+//   (`within`, #99), no page is loaded again.
+// - While a job is under way, and until what it left is over, the tab's page
+//   runs at full speed (`full-speed.ts`), as Firefox slows down a page that is
+//   not shown. Between two jobs it is as slow as Firefox wants it.
+// - A page is left alone once a job is through for as long as the job says
+//   (`settle`), so that what the job asked of the site is not cut off by the
+//   next load. A job that goes on within the page cuts nothing off, and does
+//   not wait for that.
 // - That is `tabs.onUpdated`'s `{status: "loading", url}`, a location
 //   change while a document loads, `url` being the job's page or one it is
 //   sent on to (Twitter sends `/i/status/<id>` on to `/<user>/status/<id>`).
@@ -43,6 +52,7 @@
 // and closes the tab as soon as the page is read.
 import { type Browser, browser } from "wxt/browser";
 import { keptAwake } from "./awake";
+import { type Speed, speedOf } from "./full-speed";
 
 /** How long the tab is kept once no job has run or waited, in ms. */
 export const IDLE = 30_000;
@@ -84,10 +94,17 @@ export type HiddenJob<T> = Turn & {
   /** How long the page may take to begin loading, in ms. */
   come: number;
   /**
-   * How long the tab stays on the page once the work is through, before it
-   * moves on to the next job or closes, in ms: none unless it says so.
+   * Whether the page the tab is on goes to the job's page without a load, and
+   * is there: asked of a tab that a job before has worked in, whose page runs
+   * at full speed. Where it says no, the job's page is loaded.
    */
-  settle?: (value: T) => number;
+  within?: (tabId: number) => Promise<boolean>;
+  /**
+   * What the page is to be left alone for once the work is through, before
+   * another page is loaded in its place: nothing unless it says so. A job that
+   * goes on within the page does not wait for it.
+   */
+  settle?: (value: T, tabId: number) => Promise<unknown> | undefined;
   /** Whether the next job can count on the page as the work left it: yes unless it says no. */
   keeps?: (value: T) => boolean;
 };
@@ -98,23 +115,32 @@ export type InHiddenTab<T> = { value: T } | { notThere: true };
 /** A tab the extension made: its id, and whether Firefox hid it. */
 export type OwnTab = { id: number; hidden: boolean };
 
+/** The one tab, with what its jobs leave for the next. */
+type WorkTab = OwnTab & {
+  /** What has its page run at full speed while a job is under way. */
+  speed: Speed;
+  /** How many jobs have begun in it. */
+  jobs: number;
+  /** What the page it is on is left alone for still (`settle`), until it is over. */
+  settling: Promise<void> | null;
+};
+
 /** The tab, while there is one. */
-let tab: OwnTab | null = null;
-/** What the next job waits for: the jobs before it, their settling, a close. */
+let tab: WorkTab | null = null;
+/** What the next job waits for: the jobs before it, a close. */
 let line: Promise<void> = Promise.resolve();
-/** The jobs asked and not through, their settling included. */
+/** The jobs asked and not through. */
 let asked = 0;
 let idle: ReturnType<typeof setTimeout> | undefined;
 /** What lets Firefox stop the background script again, while it is kept awake. */
 let letGo: (() => void) | null = null;
 
-const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
-
 /**
- * Do `work` in the hidden tab, sent to `url`, once Firefox says it is loading
- * the job's page there, after every job asked before it. It is given the
- * tab's id, and its value comes back as soon as it is through; the tab stays
- * on the page for `settle` before the next job.
+ * Do `work` in the hidden tab, once its page is the job's, after every job
+ * asked before it: the page that the last job left goes there by itself where
+ * it can (`within`), else the tab is sent to `url`, and Firefox says that it is
+ * loading the job's page there. It is given the tab's id, and its value comes
+ * back as soon as it is through.
  */
 export function inHiddenTab<T>(
   url: string,
@@ -127,17 +153,11 @@ export function inHiddenTab<T>(
   idle = undefined;
   stayAwake();
   const done = line.then(() => run(url, work, job));
-  line = done
-    .then(
-      async (end) => {
-        if ("value" in end) await pause(job.settle?.(end.value) ?? 0);
-      },
-      () => undefined,
-    )
-    .then(() => {
-      asked--;
-      if (!asked) rest();
-    });
+  const through = () => {
+    asked--;
+    if (!asked) rest();
+  };
+  line = done.then(through, through);
   return done;
 }
 
@@ -146,13 +166,36 @@ async function run<T>(
   work: (tabId: number) => Promise<T>,
   job: HiddenJob<T>,
 ): Promise<InHiddenTab<T>> {
+  const own = await ownTab();
+  const { id, speed } = own;
+  const mine = ++own.jobs;
+  const within = mine > 1 ? job.within : undefined;
+  if (own.settling && !within) {
+    job.waiting?.();
+    await own.settling;
+  }
   job.begins?.();
-  const id = await ownTab();
   let keep = false;
   try {
-    if (!(await sendTo(id, url, job))) return { notThere: true };
+    const fast = speed.go(new URL(url).origin);
+    // A page that Firefox slows down still has its frames further apart the
+    // longer it is there: a new one is sooner through.
+    if (!(within && (await fast) && (await within(id)))) {
+      await own.settling;
+      if (!(await sendTo(id, url, job))) return { notThere: true };
+    }
     const value = await work(id);
     keep = job.keeps?.(value) ?? true;
+    const settled = Promise.resolve(job.settle?.(value, id)).then(
+      () => undefined,
+      () => undefined,
+    );
+    own.settling = settled;
+    void settled.then(() => {
+      if (own.settling === settled) own.settling = null;
+      // A job that has begun since has the page at full speed still.
+      if (own.jobs === mine) void speed.stop();
+    });
     return { value };
   } finally {
     if (!keep) await closeTab();
@@ -160,11 +203,12 @@ async function run<T>(
 }
 
 /** The tab, where it is still the extension's; else a new one, made and hidden. */
-async function ownTab(): Promise<number> {
-  if (tab && (await stillOwn(tab))) return tab.id;
+async function ownTab(): Promise<WorkTab> {
+  if (tab && (await stillOwn(tab))) return tab;
   tab = null;
-  tab = await openHidden(DEFAULT_STORE);
-  return tab.id;
+  const own = await openHidden(DEFAULT_STORE);
+  tab = { ...own, speed: speedOf(own.id), jobs: 0, settling: null };
+  return tab;
 }
 
 /**
@@ -211,7 +255,10 @@ async function stillOwn({ id, hidden }: OwnTab): Promise<boolean> {
 async function closeTab(): Promise<void> {
   const own = tab;
   tab = null;
-  if (own) await closeHidden(own);
+  if (!own) return;
+  // The owner's, where they showed it: as Firefox has it again.
+  await own.speed.stop();
+  await closeHidden(own);
 }
 
 /**
