@@ -5,8 +5,16 @@
 // names another Firefox than the installed one. It goes through the tests'
 // proxy (`proxy.ts`), which reaches the stand-ins at real sites' addresses
 // that a test names, and nothing of the internet.
-import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import {
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { Builder, type WebDriver } from "selenium-webdriver";
 import { Context, Options, ServiceBuilder } from "selenium-webdriver/firefox.js";
 import { proxyPreferences, type Sites, startProxy } from "./proxy.ts";
@@ -18,8 +26,10 @@ const BUILT = resolve(import.meta.dirname, "../../.output/firefox-mv3");
 // choose it themselves, so that they know the address of each page.
 const HOST = "6e1c3f6a-3c9e-4b7e-9d53-0a1f4d2b7c11";
 
-type Manifest = {
+export type Manifest = {
   version: string;
+  host_permissions: string[];
+  content_scripts: { matches: string[] }[];
   browser_specific_settings: { gecko: { id: string } };
 };
 
@@ -107,14 +117,19 @@ export function builtManifest(): Manifest {
  * Start Firefox and install the built extension into it, as a temporary add-on.
  * `preferences` are set in its profile, over the tests' own. `sites` are the
  * stand-ins at real addresses, by host, which the proxy hands that host's
- * requests to.
+ * requests to. With `updatedFrom`, the extension is there by an update: an
+ * older one is installed first, whose manifest is the built one's as
+ * `updatedFrom` changes it. Firefox gives the sites of the manifest as it
+ * installs an extension, and none that an update adds.
  */
 export async function startFirefox({
   preferences = {},
   sites = {},
+  updatedFrom,
 }: {
   preferences?: Record<string, string | number | boolean>;
   sites?: Sites;
+  updatedFrom?: (manifest: Manifest) => void;
 } = {}): Promise<Toolkit> {
   const id = builtManifest().browser_specific_settings.gecko.id;
   const proxy = await startProxy(sites);
@@ -154,6 +169,7 @@ export async function startFirefox({
     throw error;
   }
   try {
+    if (updatedFrom) await installOlder(driver, updatedFrom);
     await driver.installWebExtension(BUILT, { permanent: false });
     await privileged(driver, WATCH_BACKGROUND, id);
     await privileged(driver, WATCH_TABS);
@@ -191,6 +207,23 @@ export async function startFirefox({
       }
     },
   };
+}
+
+/** Install the built extension as an older version of it, with its manifest changed. */
+async function installOlder(
+  driver: FirefoxDriver,
+  change: (manifest: Manifest) => void,
+): Promise<void> {
+  const older = mkdtempSync(join(tmpdir(), "nicentras-toolkit-older-"));
+  try {
+    cpSync(BUILT, older, { recursive: true });
+    const manifest = { ...builtManifest(), version: "0.0.1" };
+    change(manifest);
+    writeFileSync(join(older, "manifest.json"), JSON.stringify(manifest));
+    await driver.installWebExtension(older, { permanent: false });
+  } finally {
+    rmSync(older, { recursive: true, force: true });
+  }
 }
 
 // Run on Firefox's own side: write down every change of the extension's

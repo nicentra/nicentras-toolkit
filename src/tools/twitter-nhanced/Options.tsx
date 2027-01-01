@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
-import { browser } from "wxt/browser";
-import { Button } from "@/ui/button";
+import { useState } from "react";
 import { FoundChoice, FoundFlag } from "@/ui/found-rows";
-import { Problem, Standing } from "@/ui/standing";
+import { LeavePart } from "@/ui/leave-part";
+import { Standing } from "@/ui/standing";
 import { ToolGroup } from "@/ui/tool-group";
 import { ToolPart, ToolSection } from "@/ui/tool-section";
+import { useLeave } from "@/ui/use-leave";
 import type { LinkHost } from "./link";
 import { SeenPosts } from "./SeenPosts";
 import type { Settings } from "./settings";
@@ -26,7 +26,7 @@ const LINK_HOSTS: Record<LinkHost, string> = {
  */
 export function TwitterNhancedOptions() {
   const { kept, change } = useSettings();
-  const [leave, askLeave] = useLeave();
+  const leave = useLeave(SITE_ORIGINS);
   const [failure, setFailure] = useState<string | null>(null);
 
   const keep = (values: Partial<Settings>) => {
@@ -36,17 +36,10 @@ export function TwitterNhancedOptions() {
 
   return (
     <ToolSection tool={TWITTER_NHANCED} ready={kept !== null}>
-      {leave === false && (
-        <ToolPart>
-          <Problem tone="warn">
-            Firefox does not let the extension into Twitter (x.com), so there is no
-            share button there: it was taken away in the extension's permissions.
-          </Problem>
-          <Button size="sm" onClick={askLeave}>
-            Allow it on Twitter
-          </Button>
-        </ToolPart>
-      )}
+      <LeavePart leave={leave} button="Allow it on Twitter">
+        Firefox does not let the extension into Twitter (x.com), so there is no share
+        button there.
+      </LeavePart>
       {kept ? (
         <ToolGroup
           id="share-button"
@@ -79,38 +72,4 @@ export function TwitterNhancedOptions() {
       </ToolPart>
     </ToolSection>
   );
-}
-
-/**
- * Whether Firefox lets the content script into Twitter, which the owner can take
- * away in `about:addons`, as it stands now; and what asks for it again, from
- * a click, before anything is awaited, as Firefox asks the owner only then.
- */
-function useLeave(): [boolean | null, () => void] {
-  const [leave, setLeave] = useState<boolean | null>(null);
-  useEffect(() => {
-    let gone = false;
-    const look = () => {
-      browser.permissions.contains({ origins: SITE_ORIGINS }).then(
-        (has) => {
-          if (!gone) setLeave(has);
-        },
-        () => undefined,
-      );
-    };
-    look();
-    browser.permissions.onAdded.addListener(look);
-    browser.permissions.onRemoved.addListener(look);
-    return () => {
-      gone = true;
-      browser.permissions.onAdded.removeListener(look);
-      browser.permissions.onRemoved.removeListener(look);
-    };
-  }, []);
-  const ask = () => {
-    browser.permissions
-      .request({ origins: SITE_ORIGINS })
-      .then(setLeave, () => undefined);
-  };
-  return [leave, ask];
 }

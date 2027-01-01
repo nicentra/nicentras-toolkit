@@ -23,13 +23,6 @@ import {
   speaksJsonRpc,
 } from "./transmission";
 
-/**
- * The leave to download from the tracker, which serves E-Hentai's torrents, a
- * host permission of the manifest. ExHentai serves its own, under the leave
- * the content script has there.
- */
-export const TRACKER_ORIGINS = ["https://ehtracker.org/*"];
-
 /** The cookie store of the tabs in no container and no private window. */
 export const DEFAULT_STORE = "firefox-default";
 

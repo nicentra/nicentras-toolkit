@@ -235,6 +235,25 @@ export const SHOKO_NHANCED_STATES: readonly State[] = [
       await says(scene, "Series you answered for");
     },
   },
+  // As an update that brings the tool leaves it: Firefox lets it into none of its sites.
+  {
+    tool,
+    name: "no-sites",
+    page: "options",
+    reach: async (scene) => {
+      await openOptions(scene);
+      await inExtension(
+        scene.driver,
+        `await browser.permissions.remove({
+           origins: [...browser.runtime.getManifest().content_scripts
+             .find(({ matches }) => matches.includes("https://anidb.net/*")).matches,
+             "https://graphql.anilist.co/*"],
+         });`,
+      );
+      await scene.waitFor(By.css("[role=alert]"), "What stands in the way");
+      await says(scene, "Series you answered for");
+    },
+  },
   {
     tool,
     name: "connected",

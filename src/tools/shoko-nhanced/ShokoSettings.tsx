@@ -25,9 +25,16 @@ async function keep(changes: Partial<Shoko>): Promise<void> {
  * The owner's Shoko: where it is and its API key, each kept on leaving its
  * field; the leave to reach its address where Firefox has not given it; the
  * test of the connection, which asks it for its series; and how many of them
- * are known, and since when.
+ * are known, and since when. That test, which sets the tool up, has Firefox
+ * ask for the `sites` it does not let the tool into yet, in the same question.
  */
-export function ShokoSettings({ onFailed }: { onFailed: (words: string) => void }) {
+export function ShokoSettings({
+  onFailed,
+  sites,
+}: {
+  onFailed: (words: string) => void;
+  sites: readonly string[];
+}) {
   const ids = useId();
   const server = useServer({
     name: "Shoko",
@@ -36,6 +43,7 @@ export function ShokoSettings({ onFailed }: { onFailed: (words: string) => void 
     keep,
     ask: () => ask("askLibrary"),
     onFailed,
+    alongside: sites,
   });
   const library = useKeptValue(LIBRARY);
   // What a page of a site had asked, where nobody asked here since.

@@ -108,8 +108,26 @@ describe("Shoko nHanced's page of the options page", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Firefox does not let the extension into hanime.tv and AniList's API",
     );
-    fireEvent.click(screen.getByRole("button", { name: "Allow it again" }));
+    fireEvent.click(screen.getByRole("button", { name: "Allow its sites" }));
     expect(request).toHaveBeenCalledWith({ origins: withdrawn });
     await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+  });
+
+  it("asks for the sites it lacks together with Shoko's address, as the connection is tested", async () => {
+    // As after the update that brought the tool, when Firefox asks for no site.
+    withdrawn = ["https://anidb.net/*", "https://shoko.example/*"];
+    const request = vi.spyOn(promised.permissions, "request").mockResolvedValue(true);
+    render(<ShokoNhancedOptions />);
+    await screen.findByText(/^Firefox does not let the extension into AniDB/);
+    fireEvent.change(screen.getByRole("textbox", { name: "Address" }), {
+      target: { value: "https://shoko.example" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Test connection" }));
+    // From the click itself, and in one question.
+    expect(request).toHaveBeenCalledExactlyOnceWith({
+      origins: ["https://shoko.example/*", "https://anidb.net/*"],
+    });
+    expect(await screen.findByText(/^Connected to Shoko/)).toBeVisible();
   });
 });

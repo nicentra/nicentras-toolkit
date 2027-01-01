@@ -53,7 +53,7 @@ Firefox slows a tab that is not shown down, so that a share on Twitter took 15 t
 
 Its settings are on the tool's page of the extension's options page, and a change there shows in an open Danbooru tab at once: which controls the filter bar shows and in which order, the tags' buttons on or off, the preview's and its videos' settings, whether a picture's text is shown among them (a share on Twitter goes by Twitter nHanced's settings, and one on pixiv by Pixiv nHanced's), and the saved searches, added, renamed, edited, duplicated, deleted, put in order, and exported or imported as the script's file of saved searches.
 
-Firefox asks for leave to run on danbooru.donmai.us when it installs the extension, or the update that brings this tool, and at the update that brings the share button to "Hide and show browser tabs", for the tab the share is done in. A share on pixiv, and the badge's heart, go through Pixiv nHanced and its leave to run on www.pixiv.net. Where the leave for Danbooru is taken back (in `about:addons`), the tool's page says so, and asks for it again from a button; where the one for pixiv is, a share on pixiv says so and does nothing there, and there is no badge.
+The tool needs Firefox's leave to run on danbooru.donmai.us (see [Updates and new sites](#updates-and-new-sites)). Firefox also asks, at the update that brings the share button, to "Hide and show browser tabs", for the tab the share is done in. A share on pixiv, and the badge's heart, go through Pixiv nHanced and its leave to run on www.pixiv.net. Without the one for Danbooru, the tool's page says so and asks for it from a button; without the one for pixiv, a share on pixiv says so and does nothing there, and there is no badge.
 
 The preview asks Danbooru itself, as its own page does, with your session there: for the posts with their notes and their artists' words, the artist once you open a card of them, your favourites and votes of them, and the favourite or the vote you give. The share button sends a post's or a work's number to Twitter or pixiv, as the address of the page it opens there, and the badge sends a work's number to pixiv, to ask whether it is bookmarked; the like, the retweet, the bookmark and the follow are those sites' own, made in their own pages.
 
@@ -110,7 +110,7 @@ Its settings are on the tool's page of the extension's options page, and a chang
 - **Transmission**: its RPC address (`http://localhost:9091/transmission/rpc` where it is left empty), the user name and password where its authentication is on, and the download folder, each kept as you leave its field. The password is kept unencrypted in the extension's storage, shown only as dots, and left out of exports. "Test connection" says the version of the Transmission it reached, and whether it speaks JSON-RPC or the older protocol, or what stood in the way. "Galleries you sent" says how many galleries it remembers for the marks, at most 10,000, and "Forget them" forgets them.
 - **LANraragi**: to have your library marked, type its address, such as `http://localhost:3000`, and its API key where it asks for one (it is in LANraragi's own settings), then click "Test connection", which says how many archives it has and of how many the gallery can be told. An archive's gallery is told by its tag, `source:e-hentai.org/g/…`, as LANraragi's E-Hentai plugin writes it, or else by its file's name, which has the gallery's number and token where you sent the torrent from here. LANraragi is asked again as you open a page of the site and the last answer is older than 15 minutes, or by "Ask again now"; where it does not answer, this group says so, and it is left alone for 5 minutes. Emptying the address forgets your library here. The key is kept as Transmission's password is, and neither it nor the address is ever put into the site's pages.
 
-Firefox asks for leave to run on e-hentai.org and exhentai.org, to reach api.e-hentai.org, and to download from ehtracker.org, where E-Hentai has its torrents (ExHentai has its own), when it installs the extension, or the update that brings this tool or its Transmission button. Where that leave is taken back (in `about:addons`), the tool's page says so, and asks for it again from a button.
+The tool needs Firefox's leave to run on e-hentai.org and exhentai.org, to reach api.e-hentai.org, and to download from ehtracker.org, where E-Hentai has its torrents (ExHentai has its own). Where one is missing, the tool's page says so, and asks for it from a button (see [Updates and new sites](#updates-and-new-sites)).
 
 Transmission at its default address, on this machine, needs no other leave. At any other address (a NAS, a seedbox), Firefox asks you for leave to reach its host the first time you click "Test connection", or "Allow it" in the Transmission settings; until then, a torrent's button says so and sends nothing. LANraragi's address is asked for in the same way.
 
@@ -139,7 +139,7 @@ A tool of the extension's own, on [Twitter](https://x.com):
 
 Its settings are on the tool's page of the extension's options page, and a change there shows in an open tab of Twitter at once: the link's address, and whether the poster is followed. Below them it says how many posts it remembers, with a button that forgets them all.
 
-Firefox asks for leave to run on x.com when it installs the extension, or the update that brings this tool. Where that leave is taken back (in `about:addons`), the tool's page says so, and asks for it again from a button.
+The tool needs Firefox's leave to run on x.com. Where it is missing, the tool's page says so, and asks for it from a button (see [Updates and new sites](#updates-and-new-sites)).
 
 The extension sends nothing of Twitter anywhere, but for the post's number in the address of the search on Danbooru that you choose: the buttons it clicks are Twitter's own, in Twitter's page, and what it remembers stays in the extension.
 
@@ -177,7 +177,7 @@ A tool of the extension's own, on [pixiv](https://www.pixiv.net):
 
 Its settings are on the tool's page of the extension's options page, and a change there shows in an open tab of pixiv at once: whether the preview opens and after how long, whether it goes on from page to page, how many artworks are loaded ahead and in which quality, whether its tags are shown in English, whether the feed shows where you left off, the link's address, and whether the artist is followed.
 
-Firefox asks for leave to run on www.pixiv.net when it installs the extension, or the update that brings this tool. Where that leave is taken back (in `about:addons`), the tool's page says so, and asks for it again from a button.
+The tool needs Firefox's leave to run on www.pixiv.net. Where it is missing, the tool's page says so, and asks for it from a button (see [Updates and new sites](#updates-and-new-sites)).
 
 The extension sends nothing of pixiv anywhere: the requests it makes are pixiv's own, in pixiv's page. The preview asks pixiv for the artwork it shows, for the five after it, the way you are going (or as many as the settings say), and for two at most the other way, each once while the page is open, and for none that you go past quickly; and, while the pointer rests on a thumbnail, for that artwork, so that it opens with its picture. Where pixiv refuses one of the questions it asks ahead, it asks nothing ahead for a minute.
 
@@ -215,7 +215,7 @@ A tool of the extension's own, for my [Shoko](https://shokoanime.com), the serve
 **Setting it up**, on the tool's page of the extension's options page:
 
 1. In Shoko, under Settings, API Keys, make a key.
-2. Give Shoko's address (`http://localhost:8111`, or wherever it is, with `https://` too) and that key, and click "Test connection". Firefox asks for leave to reach an address that is not on this machine. The page then says Shoko's version and how many series it has.
+2. Give Shoko's address (`http://localhost:8111`, or wherever it is, with `https://` too) and that key, and click "Test connection". Firefox asks for leave to run on the five sites, and to reach an address that is not on this machine. The page then says Shoko's version and how many series it has.
 
 **What the icon says** of the tab that is open, in words where the pointer rests on it:
 
@@ -239,7 +239,7 @@ The options page also says how many series are known and as of when, and forgets
 
 Shoko is only ever asked what it has: nothing is changed in it. The key goes to Shoko alone, and no site hears anything of it or of what it has. For a page of AniList, AniList's public API is asked once for the series' number on MyAnimeList, without your account. In a private window the icon goes by what is known already, and nothing is asked or kept.
 
-Firefox asks for leave to run on the five sites, and to reach AniList's API, at the update that brings this tool. Where one is taken back (in `about:addons`), the tool's page says which, and asks for it again from a button.
+The tool needs Firefox's leave to run on the five sites, and to reach AniList's API. Where one is missing, the tool's page says which, and asks for it from a button (see [Updates and new sites](#updates-and-new-sites)).
 
 It is built and tested against stand-ins of Shoko and of the five sites. It was also tried in Firefox with a real Shoko and a real collection, signed out of the sites: the address and the key, and series that are there, there in part and not there on AniList, MyAnimeList, hanime.tv and hstream.moe, from one series or episode to the next by the sites' own links, and Back. These are still to be tried:
 
@@ -316,6 +316,12 @@ A release is a tag `vX.Y.Z` and a GitHub Release with the extension attached. Th
 Mozilla signs a version once, so the run first asks Mozilla's add-on site, with the same key, whether it has the version already: where it has it signed, the run takes that signed build instead of sending the version again. Mozilla signs within a minute or two as a rule, but a version it reviews by hand may wait a day or longer. The run waits 25 minutes for it, then fails, and the release stays a draft. Once the version's page on the add-on site says "Approved" (Mozilla also sends an e-mail when it is signed), start the run again with "Re-run failed jobs" (not "Re-run all jobs"), within 30 days: it takes the signed build from Mozilla, attaches it all and publishes the release. A version that Mozilla refused is not signed: release the next one, with what it refused put right.
 
 The version and `CHANGELOG.md` are never edited by hand. `.github/workflows/release-please.yml` works both out from the commits on `main`: after every merge it updates one open pull request, `chore(main): release X.Y.Z`, and merging that one makes the release. A `fix` bumps the patch version, a `feat` the minor and a breaking change the major; any other change waits for the next of those. The version went to 1.0 once the user scripts were brought over.
+
+### Updates and new sites
+
+Firefox lets the extension into its tools' sites without a question as you first install it. Where an update brings a new site, it neither does nor asks. The tool is there, but it runs in a page of that site only once you click the toolbar's button over it, and in that page alone; Firefox shows a dot at the button over such a page.
+
+That is put right with one click, which has Firefox ask for all the sites of the tool: "Allow its sites" in the popup, over a page of the site, or the button at the top of the tool's page of the options page. "Test connection" of Shoko nHanced asks for them too. Pages that are open already need a reload then. You can take a site away again in `about:addons`, under the extension's permissions.
 
 ## Firefox for an agent
 

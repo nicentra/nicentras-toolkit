@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
-import { browser } from "wxt/browser";
-import { Button } from "@/ui/button";
+import { useCallback, useState } from "react";
 import { FoundFlag } from "@/ui/found-rows";
 
-import { Problem, Standing, type Tone } from "@/ui/standing";
+import { LeavePart } from "@/ui/leave-part";
+import { Standing, type Tone } from "@/ui/standing";
 import { ToolGroup } from "@/ui/tool-group";
 import { ToolPart, ToolSection } from "@/ui/tool-section";
+import { useLeave } from "@/ui/use-leave";
 import { BarControls } from "./BarControls";
 import type { How } from "./ImportFound";
 import { PreviewSettings } from "./PreviewSettings";
@@ -25,7 +25,7 @@ import { useSettings } from "./use-settings";
  */
 export function DanbooruNhancedOptions() {
   const { kept, change } = useSettings();
-  const [leave, askLeave] = useLeave();
+  const leave = useLeave(SITE_ORIGINS);
   const [said, setSaid] = useState<{ tone: Tone; words: string } | null>(null);
   const say: Say = useCallback((tone, words) => setSaid({ tone, words }), []);
 
@@ -52,17 +52,10 @@ export function DanbooruNhancedOptions() {
 
   return (
     <ToolSection tool={DANBOORU_NHANCED} ready={kept !== null}>
-      {leave === false && (
-        <ToolPart>
-          <Problem tone="warn">
-            Firefox does not let the extension into danbooru.donmai.us, so none of this
-            is there: it was taken away in the extension's permissions.
-          </Problem>
-          <Button size="sm" onClick={askLeave}>
-            Allow it on Danbooru
-          </Button>
-        </ToolPart>
-      )}
+      <LeavePart leave={leave} button="Allow it on Danbooru">
+        Firefox does not let the extension into danbooru.donmai.us, so none of this is
+        there.
+      </LeavePart>
       {kept ? (
         <>
           <BarControls
@@ -95,39 +88,4 @@ export function DanbooruNhancedOptions() {
       </ToolPart>
     </ToolSection>
   );
-}
-
-/**
- * Whether Firefox lets the content script into Danbooru, which the owner can
- * take away in `about:addons`, as it stands now; and what asks for it again,
- * from a click, before anything is awaited, as Firefox asks the owner only
- * then.
- */
-function useLeave(): [boolean | null, () => void] {
-  const [leave, setLeave] = useState<boolean | null>(null);
-  useEffect(() => {
-    let gone = false;
-    const look = () => {
-      browser.permissions.contains({ origins: SITE_ORIGINS }).then(
-        (has) => {
-          if (!gone) setLeave(has);
-        },
-        () => undefined,
-      );
-    };
-    look();
-    browser.permissions.onAdded.addListener(look);
-    browser.permissions.onRemoved.addListener(look);
-    return () => {
-      gone = true;
-      browser.permissions.onAdded.removeListener(look);
-      browser.permissions.onRemoved.removeListener(look);
-    };
-  }, []);
-  const ask = () => {
-    browser.permissions
-      .request({ origins: SITE_ORIGINS })
-      .then(setLeave, () => undefined);
-  };
-  return [leave, ask];
 }
