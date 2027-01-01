@@ -12,6 +12,7 @@ import {
   addressOf,
   GALLERY,
   LIST_VIEWS,
+  SINGLE,
   TORRENTS,
   torrentFile,
   UPDATED,
@@ -246,7 +247,7 @@ it("sends a gallery's one torrent from the search's list on a click, and no row 
   await sendTo(driver, older);
   const before = torrentsAsked();
   await driver.get(`https://${EHENTAI}/`);
-  const button = await sendButton(driver, UPDATED.title);
+  const button = await sendButton(driver, SINGLE.title);
   const places = () =>
     driver.executeScript<number[]>(
       "return [...document.querySelectorAll('.itg tr')].map((row) => row.getBoundingClientRect().top);",
@@ -257,13 +258,12 @@ it("sends a gallery's one torrent from the search's list on a click, and no row 
   await button.click();
 
   expect(await endIn(driver, ".nexh-row-status")).toBe(
-    `Added as "${UPDATED.title} [GID ${UPDATED.gid} GT ${UPDATED.token}].zip".`,
+    `Added as "${SINGLE.title} [GID ${SINGLE.gid} GT ${SINGLE.token}].zip".`,
   );
   expect(await places()).toEqual(rows);
   expect(torrentsAsked()).toBe(before + 1);
-  // The newest of the gallery's, whose address has its first version's number.
   expect(older.added.at(-1)?.metainfo).toBe(
-    Buffer.from(torrentFile(UPDATED.torrents[0].name)).toString("base64"),
+    Buffer.from(torrentFile(SINGLE.torrents[0].name)).toString("base64"),
   );
 });
 
@@ -272,12 +272,12 @@ it("sends a torrent that ExHentai serves itself, signed in there, from its list"
   await sendTo(driver, another);
   await driver.get(`https://${EXHENTAI}/?inline_set=dm_t`);
 
-  await (await sendButton(driver, UPDATED.title)).click();
+  await (await sendButton(driver, SINGLE.title)).click();
 
   expect(await endIn(driver, ".nexh-row-status")).toBe(
-    `Added as "${UPDATED.title} [GID ${UPDATED.gid} GT ${UPDATED.token}].zip".`,
+    `Added as "${SINGLE.title} [GID ${SINGLE.gid} GT ${SINGLE.token}].zip".`,
   );
-  const [torrent] = UPDATED.torrents;
+  const [torrent] = SINGLE.torrents;
   expect(ehentai.downloads.at(-1)).toEqual({
     host: EXHENTAI,
     path: new URL(addressOf(torrent, EXHENTAI)).pathname,
@@ -356,6 +356,26 @@ it.each([
     }
   },
 );
+
+it("asks in the pop-up of a list where an outdated torrent stands beside the one newer, and sends that one, which has its first version's number", async () => {
+  const { driver } = toolkit;
+  await sendTo(driver, older);
+  await driver.get(`https://${EXHENTAI}/?inline_set=dm_t`);
+  const sent = older.added.length;
+
+  await (await sendButton(driver, UPDATED.title)).click();
+
+  await picker(driver);
+  expect(older.added).toHaveLength(sent);
+  const [torrent] = UPDATED.torrents;
+  await (await sendButton(driver, torrent.name)).click();
+  expect(await endIn(driver, "#nexh_torrents")).toBe(
+    `Added as "${UPDATED.title} [GID ${UPDATED.gid} GT ${UPDATED.token}].zip".`,
+  );
+  expect(older.added.at(-1)?.metainfo).toBe(
+    Buffer.from(torrentFile(torrent.name)).toString("base64"),
+  );
+});
 
 it("asks in a pop-up which of a gallery's torrents to send, and gives the focus back to the list", async () => {
   const { driver } = toolkit;

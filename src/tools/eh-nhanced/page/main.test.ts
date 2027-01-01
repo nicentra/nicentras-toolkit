@@ -2,6 +2,7 @@ import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { promised } from "../../../test/browser";
 import {
+  GALLERIES,
   galleryPage,
   newsPage,
   searchPage,
@@ -54,7 +55,9 @@ describe("where the tool acts", () => {
 
     await start();
 
-    expect(screen.getAllByTitle("Send to Transmission")).toHaveLength(3);
+    expect(screen.getAllByTitle("Send to Transmission")).toHaveLength(
+      GALLERIES.filter(({ torrents }) => torrents.length).length,
+    );
     expect(
       screen.getByRole("button", { name: "EH nHanced settings" }),
     ).toBeInTheDocument();

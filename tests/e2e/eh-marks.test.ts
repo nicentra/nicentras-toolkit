@@ -11,6 +11,7 @@ import {
   GALLERIES,
   GALLERY,
   LIST_VIEWS,
+  SINGLE,
   UPDATED,
 } from "../../src/test/e-hentai.ts";
 import { archiveId } from "../../src/test/lanraragi.ts";
@@ -83,13 +84,13 @@ async function open(driver: WebDriver, address: string): Promise<string> {
   return driver.getWindowHandle();
 }
 
-/** What the mark before the title of the updated gallery says, once there is one. */
-const markOfUpdated = async (driver: WebDriver) =>
+/** What the mark before the title of the gallery with one torrent says, once there is one. */
+const markOfSingle = async (driver: WebDriver) =>
   (
     await driver.wait(
       until.elementLocated(
         By.xpath(
-          `//a[contains(@href, '/g/${UPDATED.gid}/')]/preceding-sibling::*[contains(@class, 'nexh-mark')]`,
+          `//a[contains(@href, '/g/${SINGLE.gid}/')]/preceding-sibling::*[contains(@class, 'nexh-mark')]`,
         ),
       ),
       20_000,
@@ -109,7 +110,7 @@ it("marks a gallery once its torrent is sent, in another tab too, and after a re
   const list = await open(driver, `https://${EHENTAI}/`);
   const button = await driver.wait(
     until.elementLocated(
-      By.css(`.nexh-send[aria-label="Send ${UPDATED.title} to Transmission"]`),
+      By.css(`.nexh-send[aria-label="Send ${SINGLE.title} to Transmission"]`),
     ),
     10_000,
   );
@@ -117,11 +118,11 @@ it("marks a gallery once its torrent is sent, in another tab too, and after a re
 
   await button.click();
 
-  expect(await markOfUpdated(driver)).toBe("Sent today");
+  expect(await markOfSingle(driver)).toBe("Sent today");
   await driver.switchTo().window(other);
-  expect(await markOfUpdated(driver)).toBe("Sent today");
+  expect(await markOfSingle(driver)).toBe("Sent today");
   await driver.navigate().refresh();
-  expect(await markOfUpdated(driver)).toBe("Sent today");
+  expect(await markOfSingle(driver)).toBe("Sent today");
   expect(await driver.findElements(By.css(".nexh-mark"))).toHaveLength(1);
   for (const tab of [other, list]) {
     await driver.switchTo().window(tab);
@@ -293,9 +294,7 @@ it("moves no row of any view for a mark that comes, and lays it over nothing of 
         await marksSay(driver, [
           "In your library",
           "Newer than yours",
-          "Sent yesterday",
-          "Sent yesterday",
-          "Sent yesterday",
+          ...GALLERIES.slice(2).map(() => "Sent yesterday"),
         ]);
         // The view is said with what is wrong in it.
         expect({ width, view, rows: await rowsOf(driver) }).toEqual({

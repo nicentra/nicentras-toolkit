@@ -139,6 +139,27 @@ export const UPDATED = {
   ],
 } as const satisfies StandInGallery;
 
+const SINGLE_TITLE = "[Paper Crane] A Field Guide to Kites [English]";
+
+/** A gallery with one torrent and no other: there is nothing to choose. */
+export const SINGLE = {
+  gid: 1300011,
+  token: "66778899aa",
+  title: SINGLE_TITLE,
+  torrents: [
+    {
+      name: `${SINGLE_TITLE}.zip`,
+      gid: 1300011,
+      key: "standinkey0006",
+      hash: "6d".repeat(20),
+      posted: "2026-12-19 08:45",
+      size: "88.4 MiB",
+      seeds: 5,
+      peers: 2,
+    },
+  ],
+} as const satisfies StandInGallery;
+
 const OLD_TITLE = "[Stand-in Studio] Train Stations of a Small Country";
 
 /** A gallery whose torrents are all of an older version of it. */
@@ -185,6 +206,7 @@ export const GALLERIES: readonly StandInGallery[] = [
   WITHOUT,
   OUTDATED,
   LONG,
+  SINGLE,
 ];
 
 /**
