@@ -74,6 +74,29 @@ export const fromXIn = (tabId: number, sender: Browser.runtime.MessageSender) =>
   URL.parse(sender.url ?? "")?.origin === SITE;
 
 /**
+ * Which post the element belongs to that Firefox's menu was opened on, by the
+ * number Firefox gives it (#100). The page answers the post's id, or null.
+ */
+export type PostAsk = { tool: typeof TOOL; ask: "postAt"; target: number };
+
+export function postAsk(target: number): PostAsk {
+  return { tool: TOOL, ask: "postAt", target };
+}
+
+/** Whether `message` asks for a post, field by field. */
+export function isPostAsk(message: unknown): message is PostAsk {
+  if (typeof message !== "object" || message === null || Array.isArray(message))
+    return false;
+  const { tool, ask, target, ...rest } = message as Record<string, unknown>;
+  return (
+    Object.keys(rest).length === 0 &&
+    tool === TOOL &&
+    ask === "postAt" &&
+    Number.isSafeInteger(target)
+  );
+}
+
+/**
  * Whether it came from this extension's background script: this extension,
  * a page of its own, and no tab, which a content script and a page have.
  */

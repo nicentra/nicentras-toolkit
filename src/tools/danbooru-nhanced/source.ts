@@ -10,6 +10,7 @@ import {
   type LinkHost as XLinkHost,
   postLink,
 } from "../twitter-nhanced/link";
+import { SITE } from "./site";
 
 /** Where a source is: a post on X (its poster, where the source names one), a work on pixiv, or elsewhere. */
 export type SourceKind =
@@ -67,4 +68,17 @@ export function shareLink(kind: SourceKind, hosts: LinkHosts, copied: string): s
   if (kind.kind === "x") return postLink(hosts.x, kind);
   if (kind.kind === "pixiv") return workLink(hosts.pixiv, kind.id);
   return copied;
+}
+
+/**
+ * Danbooru's search for the posts whose source is the post `id` on Twitter,
+ * which Twitter nHanced's right-click menu opens (#100). It goes by the
+ * post's number: Danbooru keeps the same kind of post at `x.com` and at
+ * `twitter.com`, some with `/photo/1` behind, and a search by a whole address
+ * finds only the one it names.
+ */
+export function searchOfXPost(id: string): string {
+  const url = new URL("/posts", SITE);
+  url.searchParams.set("tags", `source:*/status/${id}*`);
+  return url.href;
 }

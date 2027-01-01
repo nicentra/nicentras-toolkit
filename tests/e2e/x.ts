@@ -10,6 +10,7 @@
 import type { IncomingMessage, RequestListener, ServerResponse } from "node:http";
 import {
   X_PICTURE,
+  X_PICTURED,
   X_POSTS,
   type XAction,
   xArticle,
@@ -22,8 +23,17 @@ import {
   xPostPage,
   xScript,
 } from "../../src/test/x.ts";
+import { png } from "./media.ts";
 
 export const X = "x.com";
+/** Where X keeps the posts' pictures and the posters'. */
+export const X_FILES = "pbs.twimg.com";
+
+/** What answers X's host of files: a picture of one colour for each. */
+export const xFiles: RequestListener = (_request, response) => {
+  response.writeHead(200, { "Content-Type": "image/png" });
+  response.end(png(60, 40, [47, 72, 88]));
+};
 
 /** A page that was asked for, by its path. */
 export type XVisit = { path: string };
@@ -139,10 +149,12 @@ export function standInX({ following = [] }: { following?: string[] } = {}): XSt
     visited: [],
     done: [],
     posts: new Map(
-      [...Object.values(X_POSTS), X_PICTURE.post, ...X_PICTURE.replies].map((post) => [
-        post.id,
-        { ...post },
-      ]),
+      [
+        ...Object.values(X_POSTS),
+        X_PICTURE.post,
+        ...X_PICTURE.replies,
+        ...Object.values(X_PICTURED),
+      ].map((post) => [post.id, { ...post }]),
     ),
     following: new Set(following),
     signedOut: false,
@@ -200,6 +212,8 @@ export function standInX({ following = [] }: { following?: string[] } = {}): XSt
       });
     else if (pathname === "/home" && !signedOut)
       html = xListPage(now(Object.values(X_POSTS)), { accent, script });
+    else if (asked.pathname === "/pictures" && !signedOut)
+      html = xListPage(now(Object.values(X_PICTURED)), { accent, script });
     if (!html) {
       send(response, 404, "text/plain", "Not Found");
       return;

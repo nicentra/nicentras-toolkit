@@ -33,6 +33,10 @@ export type XPost = {
   withoutGrok?: boolean;
   /** The counts its bar shows, as X writes them ("1.3K"), where they are not the stand-in's own few. */
   counts?: { reply: string; retweet: string; like: string; bookmark?: string };
+  /** Its picture: in a link to it (`linked`), or in none (`alone`), as a video is. */
+  picture?: "linked" | "alone";
+  /** Who retweeted it into the list. */
+  retweetedBy?: string;
 };
 
 /** The made-up posts of the stand-in. */
@@ -89,6 +93,7 @@ export const X_PICTURE = {
       name: "First Reply",
       text: "What a garden.",
       counts: { reply: "", retweet: "", like: "1" },
+      picture: "linked",
     },
     {
       id: "1870000000000000007",
@@ -106,6 +111,62 @@ export const X_PICTURE = {
     },
   ],
 } as const satisfies { post: XPost; replies: readonly XPost[] };
+
+/**
+ * The made-up posts with pictures (#100): one, one retweeted, one whose
+ * picture is in no link, and two that quote another with a picture, which is
+ * in a link to it or in none. The list of them is at `/pictures`.
+ */
+export const X_PICTURED = {
+  own: {
+    id: "1870000000000000021",
+    user: "made_up_artist",
+    name: "Made-up Artist",
+    text: "A picture of a bridge.",
+    picture: "linked",
+  },
+  retweeted: {
+    id: "1870000000000000022",
+    user: "another_artist",
+    name: "Another Artist",
+    text: "A picture of a mill.",
+    picture: "linked",
+    retweetedBy: "stand_in_poster",
+  },
+  alone: {
+    id: "1870000000000000023",
+    user: "made_up_artist",
+    name: "Made-up Artist",
+    text: "A picture of a tram.",
+    picture: "alone",
+  },
+  quoting: {
+    id: "1870000000000000024",
+    user: "stand_in_poster",
+    name: "Stand-in Poster",
+    text: "Look at this picture.",
+    quotes: {
+      id: "1870000000000000025",
+      user: "quoted_artist",
+      name: "Quoted Artist",
+      text: "A picture of a ferry.",
+      picture: "linked",
+    },
+  },
+  quotingAlone: {
+    id: "1870000000000000026",
+    user: "stand_in_poster",
+    name: "Stand-in Poster",
+    text: "And at this one.",
+    quotes: {
+      id: "1870000000000000027",
+      user: "quoted_artist",
+      name: "Quoted Artist",
+      text: "A picture of a kite.",
+      picture: "alone",
+    },
+  },
+} as const satisfies Record<string, XPost>;
 
 /** What X's page did on a click: the action, and the post or the poster it was done to. */
 export type XDone =
@@ -258,9 +319,31 @@ function userName(post: XPost, time: string | null): string {
 const timeLink = (post: XPost, when: string) =>
   `<a href="/${escape(post.user)}/status/${post.id}" aria-label="7:22 AM · Dec 22, 2026" role="link" class="css-146c3p1 r-1loqt21"><time datetime="2026-12-22T15:22:00.000Z">${when}</time></a>`;
 
+/** A file of X's: a post's picture, or a poster's. */
+const file = (kind: "media" | "profile_images", name: string) =>
+  `https://pbs.twimg.com/${kind}/${escape(name)}?format=png&amp;name=small`;
+
+/**
+ * A post's picture, in a link to it, which names the picture, or in none.
+ * The classic client as it has long been: no capture of it has a picture.
+ */
+function photo(post: XPost): string {
+  if (!post.picture) return "";
+  const picture = `<div aria-label="Image" data-testid="tweetPhoto" class="css-175oi2r"><img alt="Image" draggable="true" src="${file("media", post.id)}" class="css-9pa8cd"></div>`;
+  return post.picture === "alone"
+    ? picture
+    : `<a href="/${escape(post.user)}/status/${post.id}/photo/1" role="link" class="css-175oi2r">${picture}</a>`;
+}
+
+/** A post's avatar in a list: an empty circle, or beside a picture a picture too, in a link to the poster. */
+const avatar = (post: XPost) =>
+  post.picture
+    ? `<a href="/${escape(post.user)}" role="link" class="stand-in-avatar"><img alt="" src="${file("profile_images", post.user)}" class="css-9pa8cd"></a>`
+    : '<div class="stand-in-avatar"></div>';
+
 /** A post it quotes: a block of its own, which is a link but holds no link to the post. */
 function quoted(post: XPost): string {
-  return `<div class="css-175oi2r r-adacv"><span class="css-1jxf684 r-1loqt21">Quote</span><div role="link" tabindex="0" class="css-175oi2r r-1udh08x r-g6ijar">${userName(post, `<span class="css-1jxf684"> · </span><time datetime="2026-12-22T13:00:00.000Z">2h</time>`)}<div data-testid="tweetText" lang="en" dir="auto" class="css-146c3p1"><span class="css-1jxf684">${escape(post.text)}</span></div></div></div>`;
+  return `<div class="css-175oi2r r-adacv"><span class="css-1jxf684 r-1loqt21">Quote</span><div role="link" tabindex="0" class="css-175oi2r r-1udh08x r-g6ijar">${userName(post, `<span class="css-1jxf684"> · </span><time datetime="2026-12-22T13:00:00.000Z">2h</time>`)}<div data-testid="tweetText" lang="en" dir="auto" class="css-146c3p1"><span class="css-1jxf684">${escape(post.text)}</span></div>${photo(post)}</div></div>`;
 }
 
 /**
@@ -277,10 +360,13 @@ export function xArticle(
   const quote = post.quotes ? quoted(post.quotes) : "";
   const more = `<div class="css-175oi2r r-18u37iz r-1h0z5md"><button aria-label="Grok actions" role="button" class="css-175oi2r r-1777fci" type="button"><div dir="ltr" class="css-146c3p1" style="color: ${GREY};"><div class="css-175oi2r r-xoduu5">${icon("caret")}</div></div></button><button data-testid="caret" aria-label="More" aria-haspopup="menu" aria-expanded="false" role="button" class="css-175oi2r r-1777fci" type="button"><div dir="ltr" class="css-146c3p1" style="color: ${GREY};"><div class="css-175oi2r r-xoduu5">${icon("caret")}</div></div></button></div>`;
   const head = `<div class="css-175oi2r r-18u37iz r-1wtj0ep stand-in-head">${userName(post, current ? null : `<span class="css-1jxf684"> · </span>${timeLink(post, "19h")}`)}${more}</div>`;
+  const retweet = post.retweetedBy
+    ? `<a href="/${escape(post.retweetedBy)}" role="link" class="css-175oi2r"><span data-testid="socialContext" class="css-1jxf684">${escape(post.retweetedBy)} reposted</span></a>`
+    : "";
   const time = current
     ? `<div class="css-175oi2r r-18u37iz r-1q142lx">${timeLink(post, "7:22 AM · Dec 22, 2026")}<span class="css-1jxf684"> · </span><a href="/${escape(post.user)}/status/${post.id}/analytics" role="link" class="css-175oi2r"><span class="css-1jxf684">99 Views</span></a></div>`
     : "";
-  return `<article role="article" tabindex="0" data-testid="tweet" class="css-175oi2r r-18u37iz r-1udh08x" data-stand-in-id="${post.id}" data-stand-in-user="${escape(post.user)}">${current ? "" : '<div class="stand-in-avatar"></div>'}<div class="css-175oi2r r-eqz5dr r-16y2uox r-1wbh5a2">${head}${text}${quote}${time}${bar(post, current ? "page" : panel ? "panel" : "list")}</div></article>`;
+  return `<article role="article" tabindex="0" data-testid="tweet" class="css-175oi2r r-18u37iz r-1udh08x" data-stand-in-id="${post.id}" data-stand-in-user="${escape(post.user)}">${current ? "" : avatar(post)}<div class="css-175oi2r r-eqz5dr r-16y2uox r-1wbh5a2">${retweet}${head}${text}${photo(post)}${quote}${time}${bar(post, current ? "page" : panel ? "panel" : "list")}</div></article>`;
 }
 
 /**
@@ -322,6 +408,8 @@ const STYLE = `<style>
   .stand-in-picture { flex: 1; display: flex; flex-direction: column; min-width: 0; } .stand-in-picture > div:first-child { flex: 1; background: linear-gradient(#2f4858, #86bbd8); }
   .stand-in-picture > [role="group"] { align-self: center; width: 600px; margin: 12px; }
   .stand-in-panel { flex: none; box-sizing: border-box; width: 349px; border-left: 1px solid #2f3336; overflow-y: auto; scrollbar-width: none; }
+  .stand-in-avatar { overflow: hidden; } img.css-9pa8cd { display: block; width: 100%; height: 100%; object-fit: cover; }
+  [data-testid="tweetPhoto"] { height: 120px; margin-top: 8px; } .stand-in-picture > div:first-child { min-height: 0; }
   .r-b88u0q { font-weight: 700; } .r-1jxf684, .css-1jxf684 { color: inherit; }
   [data-testid="User-Name"] { gap: 4px; color: #71767b; } [data-testid="User-Name"] a:first-child { color: #e7e9ea; }
   [data-testid="tweetText"] { display: block; margin: 4px 0; }
@@ -431,7 +519,7 @@ export function xPicturePage(
   replies: readonly XPost[],
   { accent, script = "" }: { accent?: string; script?: string } = {},
 ): string {
-  const view = `<div class="stand-in-picture"><div></div>${bar(post, "panel")}</div><div class="stand-in-panel">${[
+  const view = `<div class="stand-in-picture"><div><img alt="Image" draggable="true" src="${file("media", post.id)}" class="css-9pa8cd"></div>${bar(post, "panel")}</div><div class="stand-in-panel">${[
     xArticle(post, { current: true }),
     ...replies.map((reply) => xArticle(reply, { panel: true })),
   ].join("")}</div>`;

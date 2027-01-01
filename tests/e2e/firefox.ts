@@ -74,6 +74,16 @@ export type Toolkit = {
   tabChanges(): Promise<TabChange[]>;
   /** The addresses of the tabs the tab strip shows, the hidden ones left out. */
   shownTabs(): Promise<string[]>;
+  /**
+   * The items of Firefox's own right-click menu, as the menu that is open
+   * shows them: their words, one in a submenu after those of the item it is
+   * in ("Search on > Danbooru"). Waits for it to open.
+   */
+  menuItems(): Promise<string[]>;
+  /** Choose the item of that menu that says `words`, as `menuItems` has them, as a click does, which closes it. */
+  chooseFromMenu(words: string): Promise<void>;
+  /** Close that menu with nothing chosen. */
+  closeMenu(): Promise<void>;
   /** What the proxy refused, as `host:port` or an address. */
   refused: string[];
   quit(): Promise<void>;
@@ -155,6 +165,17 @@ export async function startFirefox({
     stopBackground: () => privileged(driver, STOP_BACKGROUND, id),
     tabChanges: () => privileged(driver, READ_TABS),
     shownTabs: () => privileged(driver, SHOWN_TABS),
+    menuItems: async () => {
+      let items: string[] | null = null;
+      await driver.wait(
+        async () => (items = await privileged(driver, MENU_ITEMS)) !== null,
+        10_000,
+        "Firefox's right-click menu did not open.",
+      );
+      return items ?? [];
+    },
+    chooseFromMenu: (words) => privileged(driver, CHOOSE_FROM_MENU, words),
+    closeMenu: () => privileged(driver, CLOSE_MENU),
     refused: proxy.refused,
     quit: async () => {
       try {
@@ -242,6 +263,52 @@ const SHOWN_TABS = `
   return Services.wm
     .getMostRecentWindow("navigator:browser")
     .gBrowser.visibleTabs.map((tab) => tab.linkedBrowser.currentURI.spec);
+`;
+
+// Firefox's own right-click menu of a page, which no WebDriver command
+// reaches: it is an element of the window.
+const MENU_ITEMS = `
+  const menu = Services.wm
+    .getMostRecentWindow("navigator:browser")
+    .document.getElementById("contentAreaContextMenu");
+  if (menu.state !== "open") return null;
+  const words = (item) => {
+    const outer = item.parentElement.closest("menu");
+    return (outer ? words(outer) + " > " : "") + item.label;
+  };
+  return [...menu.querySelectorAll("menuitem, menu")]
+    .filter((item) => !item.hidden)
+    .map(words);
+`;
+
+const CHOOSE_FROM_MENU = `
+  return (async (path) => {
+    let menu = Services.wm
+      .getMostRecentWindow("navigator:browser")
+      .document.getElementById("contentAreaContextMenu");
+    for (const [at, words] of path.entries()) {
+      const item = [...menu.children].find((each) => !each.hidden && each.label === words);
+      if (!item)
+        throw new Error("The menu has no item " + path.slice(0, at + 1).join(" > "));
+      if (at === path.length - 1) return menu.activateItem(item);
+      // A submenu's items can be chosen once it is open.
+      menu = item.menupopup;
+      const shown = new Promise((done) =>
+        menu.addEventListener("popupshown", done, { once: true }));
+      item.openMenu(true);
+      await shown;
+    }
+  })(arguments[0].split(" > "));
+`;
+
+const CLOSE_MENU = `
+  const win = Services.wm.getMostRecentWindow("navigator:browser");
+  const menu = win.document.getElementById("contentAreaContextMenu");
+  if (menu.state === "closed") return;
+  const closed = new Promise((done) =>
+    menu.addEventListener("popuphidden", done, { once: true }));
+  menu.hidePopup();
+  return closed;
 `;
 
 /** Run a script on Firefox's privileged side, and come back to the pages. */
