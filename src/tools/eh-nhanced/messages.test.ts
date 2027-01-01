@@ -4,6 +4,7 @@ import { fakeBrowser } from "wxt/testing/fake-browser";
 import contentScript from "../../entrypoints/eh-nhanced.content";
 import { promised } from "../../test/browser";
 import {
+  addressOf,
   GALLERY,
   gdataAnswer,
   TORRENTS,
@@ -161,7 +162,7 @@ describe("the artists in the API's answer", () => {
 });
 
 const [TORRENT] = TORRENTS;
-const ADDRESS = `https://ehtracker.org/get/${GALLERY.gid}/${TORRENT.key}/${TORRENT.hash}.torrent`;
+const ADDRESS = addressOf(TORRENT);
 const SEND = {
   tool: "eh-nhanced",
   ask: "sendTorrent",

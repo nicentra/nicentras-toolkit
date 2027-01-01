@@ -6,8 +6,9 @@
 // `search_presubmit`, a made-up gallery and made-up torrents. The API
 // answers `tagsuggest` and `gdata` in their real shape (see
 // eh-real/NOTES.md), with made-up artists whose ids are not in the order of
-// its ranking, and the gallery's made-up titles. The tracker serves a
-// made-up torrent only to a browser signed in to it.
+// its ranking, and the gallery's made-up titles. E-Hentai's torrents are the
+// tracker's, and ExHentai's its own: either serves a made-up torrent only to
+// a browser signed in to it.
 import type { IncomingMessage, RequestListener, ServerResponse } from "node:http";
 import {
   addressOf,
@@ -26,14 +27,14 @@ export const EXHENTAI = "exhentai.org";
 export const EH_API = "api.e-hentai.org";
 export const TRACKER = "ehtracker.org";
 
-/** The tracker's cookie of a signed-in browser, which a test puts into the browser. */
+/** The cookie of a signed-in browser, the tracker's and ExHentai's, which a test puts into the browser. */
 export const TRACKER_COOKIE = {
   name: "stand_in_member",
   value: "signed-in-for-the-test",
 };
 
-/** A download the tracker was asked for: which torrent, and whether the browser was signed in. */
-export type Download = { path: string; signedIn: boolean };
+/** A download that was asked for: of which host, which torrent, and whether the browser was signed in. */
+export type Download = { host: string; path: string; signedIn: boolean };
 
 /** A page that was asked for: its host and path, and what it searched, if anything. */
 export type Visit = { host: EHentaiHost; path: string; search: string | null };
@@ -58,7 +59,7 @@ export type EHentaiStandIn = {
   visited: Visit[];
   /** Every request the API had, in the order it came. */
   asked: ApiAsk[];
-  /** Every torrent the tracker was asked for, in the order it was. */
+  /** Every torrent that was asked for, in the order it was. */
   downloads: Download[];
 };
 
@@ -71,10 +72,18 @@ function send(response: ServerResponse, status: number, type: string, body: stri
 const named = (number: string | null | undefined) =>
   GALLERIES.find(({ gid }) => String(gid) === number);
 
-/** What answers a host of the two sites: its search, a gallery's torrents, a gallery. */
-function site(host: EHentaiHost, visited: Visit[]): RequestListener {
+/** What answers a host of the two sites: its search, a gallery's torrents, a gallery, and ExHentai's torrents. */
+function site(
+  host: EHentaiHost,
+  visited: Visit[],
+  torrents: RequestListener,
+): RequestListener {
   return (request, response) => {
     const asked = new URL(request.url ?? "/", `https://${host}`);
+    if (host === EXHENTAI && asked.pathname.startsWith("/torrent/")) {
+      torrents(request, response);
+      return;
+    }
     let html: string | null = null;
     if (asked.pathname === "/")
       html = searchPage({
@@ -153,16 +162,20 @@ function api(asked: ApiAsk[]): RequestListener {
 }
 
 /**
- * What answers the tracker: a torrent of a made-up gallery, at
- * `/get/<gid>/<key>/<hash>.torrent`, to a browser that sends its cookie of
- * the sign-in; to any other, a page that is no torrent, as a site answers
- * one that is not signed in.
+ * What serves the torrents of a site, as `host`: a torrent of a made-up
+ * gallery, at the address the link of a signed-in account goes to, to a
+ * browser that sends its cookie of the sign-in; to any other, a page that is
+ * no torrent, as a site answers one that is not signed in.
  */
-function tracker(downloads: Download[]): RequestListener {
+function torrentsOf(
+  of: EHentaiHost,
+  host: string,
+  downloads: Download[],
+): RequestListener {
   return (request, response) => {
-    const path = new URL(request.url ?? "/", `https://${TRACKER}`).pathname;
+    const path = new URL(request.url ?? "/", `https://${host}`).pathname;
     const torrent = GALLERIES.flatMap(({ torrents }) => torrents).find(
-      (one) => addressOf(one) === `https://${TRACKER}${path}`,
+      (one) => addressOf(one, of) === `https://${host}${path}`,
     );
     if (!torrent) {
       send(response, 404, "text/plain", "Not Found");
@@ -171,7 +184,7 @@ function tracker(downloads: Download[]): RequestListener {
     const signedIn = (request.headers.cookie ?? "")
       .split(/;\s*/)
       .includes(`${TRACKER_COOKIE.name}=${TRACKER_COOKIE.value}`);
-    downloads.push({ path, signedIn });
+    downloads.push({ host, path, signedIn });
     if (!signedIn) {
       send(response, 200, "text/html", "<html><body>Please log in.</body></html>");
       return;
@@ -185,12 +198,13 @@ export function standInEHentai(): EHentaiStandIn {
   const visited: Visit[] = [];
   const asked: ApiAsk[] = [];
   const downloads: Download[] = [];
+  const tracker = torrentsOf(EHENTAI, TRACKER, downloads);
   return {
     sites: {
-      [EHENTAI]: site(EHENTAI, visited),
-      [EXHENTAI]: site(EXHENTAI, visited),
+      [EHENTAI]: site(EHENTAI, visited, tracker),
+      [EXHENTAI]: site(EXHENTAI, visited, torrentsOf(EXHENTAI, EXHENTAI, downloads)),
       [EH_API]: api(asked),
-      [TRACKER]: tracker(downloads),
+      [TRACKER]: tracker,
     },
     visited,
     asked,

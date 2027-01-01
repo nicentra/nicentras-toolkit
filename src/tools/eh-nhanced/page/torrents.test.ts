@@ -6,6 +6,7 @@ import {
   addressOf,
   GALLERY,
   gdataAnswer,
+  hrefOf,
   OUTDATED,
   searchPage,
   type StandInGallery,
@@ -73,39 +74,38 @@ describe("the buttons of a gallery's torrents", () => {
     expect(screen.queryAllByRole("button", { name: /to Transmission$/ })).toEqual([]);
   });
 
-  it("ask for the address of the link's onclick, which the site gives a signed-in account, with the gallery and the heading", () => {
-    shown();
-    const [first, second] = TORRENTS;
-    const personal = `https://ehtracker.org/get/${GALLERY.gid}/personalkey/${first.hash}.torrent`;
-    const link = [...document.querySelectorAll("#torrentinfo a")].find(
-      (a) => a.textContent === first.name,
-    );
-    link?.setAttribute("onclick", `document.location='${personal}'; return false`);
-    // The second's link has no onclick: its href is the address.
-    [...document.querySelectorAll("#torrentinfo a")]
-      .find((a) => a.textContent === second.name)
-      ?.removeAttribute("onclick");
-    const send = vi.fn((_ask: TorrentAsk) => new Promise<string>(() => undefined));
-    installTorrentButtons(send);
+  it.each(["e-hentai.org", "exhentai.org"] as const)(
+    "ask for the address of the link's onclick on %s, which the site gives a signed-in account, with the gallery and the heading",
+    (host) => {
+      history.replaceState(null, "", PAGE);
+      showPage(torrentsPage({ host }));
+      const [first, second] = TORRENTS;
+      // The second's link has no onclick: its href is the address.
+      [...document.querySelectorAll("#torrentinfo a")]
+        .find((a) => a.textContent === second.name)
+        ?.removeAttribute("onclick");
+      const send = vi.fn((_ask: TorrentAsk) => new Promise<string>(() => undefined));
+      installTorrentButtons(send);
 
-    fireEvent.click(buttonOf(first));
-    fireEvent.click(buttonOf(second));
+      fireEvent.click(buttonOf(first));
+      fireEvent.click(buttonOf(second));
 
-    expect(send.mock.calls.map(([ask]) => ask)).toEqual([
-      {
-        url: personal,
-        gid: String(GALLERY.gid),
-        token: GALLERY.token,
-        heading: GALLERY.title,
-      },
-      {
-        url: addressOf(second),
-        gid: String(GALLERY.gid),
-        token: GALLERY.token,
-        heading: GALLERY.title,
-      },
-    ]);
-  });
+      expect(send.mock.calls.map(([ask]) => ask)).toEqual([
+        {
+          url: addressOf(first, host),
+          gid: String(GALLERY.gid),
+          token: GALLERY.token,
+          heading: GALLERY.title,
+        },
+        {
+          url: hrefOf(second, host),
+          gid: String(GALLERY.gid),
+          token: GALLERY.token,
+          heading: GALLERY.title,
+        },
+      ]);
+    },
+  );
 
   it("are off while the sending is under way, and the line says each step, then what came of it", async () => {
     shown();
@@ -166,7 +166,7 @@ describe("the buttons of a gallery's torrents", () => {
       );
     linkOf(first)?.setAttribute(
       "onclick",
-      `document.location='https://exhentai.org/torrent/${GALLERY.gid}/${first.hash}.torrent?p=accountkey'; return false`,
+      `document.location='https://exhentai.org/archive/${GALLERY.gid}/${first.hash}.torrent?p=accountkey'; return false`,
     );
     // The tracker's, and no torrent's.
     linkOf(second)?.setAttribute(
@@ -181,7 +181,7 @@ describe("the buttons of a gallery's torrents", () => {
 
     expect(send).not.toHaveBeenCalled();
     expect(lineOf(first)).toHaveTextContent(
-      "Not sent: the extension sends only a torrent of ehtracker.org/get/, and this link goes to exhentai.org/torrent/…?….",
+      "Not sent: the extension sends only a torrent of ehtracker.org/get/ or exhentai.org/torrent/, and this link goes to exhentai.org/archive/…?….",
     );
     expect(lineOf(first)).not.toHaveTextContent("accountkey");
     expect(lineOf(first)).toHaveClass("error");
