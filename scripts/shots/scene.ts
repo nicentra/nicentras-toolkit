@@ -24,6 +24,7 @@ import { inExtension } from "../../tests/e2e/pages.ts";
 import {
   PIXIV,
   PIXIV_FILES,
+  type PixivFileServer,
   type PixivServer,
   standInPixivFiles,
   standInPixivServer,
@@ -51,6 +52,8 @@ export type Scene = {
   x: XStandIn;
   /** The stand-in pixiv, at its own address: signed in once a state puts its cookie in. */
   pixiv: PixivServer;
+  /** pixiv's picture server, at its own address. */
+  pixivFiles: PixivFileServer;
   /** Start a stand-in Transmission on 127.0.0.1, closed with the scene. */
   transmission: (options?: TransmissionOptions) => Promise<TransmissionServer>;
   /**
@@ -96,6 +99,7 @@ export async function openScene(): Promise<Scene & { close(): Promise<void> }> {
     const ehentai = standInEHentai();
     const x = standInX();
     const pixiv = standInPixivServer();
+    const pixivFiles = standInPixivFiles();
     const toolkit: Toolkit = await startFirefox({
       sites: {
         [DANBOORU]: danbooru.answer,
@@ -103,7 +107,7 @@ export async function openScene(): Promise<Scene & { close(): Promise<void> }> {
         ...ehentai.sites,
         [X]: x.answer,
         [PIXIV]: pixiv.listener,
-        [PIXIV_FILES]: standInPixivFiles().answer,
+        [PIXIV_FILES]: pixivFiles.answer,
         ...madeUpSites(),
       },
       preferences: {
@@ -137,6 +141,7 @@ export async function openScene(): Promise<Scene & { close(): Promise<void> }> {
       ehentai,
       x,
       pixiv,
+      pixivFiles,
       transmission: async (options) => {
         const server = await standInTransmission(options);
         closing.push(server.close);

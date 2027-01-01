@@ -3,7 +3,9 @@
 // with the share button as it is, the same page once the button was clicked
 // (pressed, with the toast saying what came of it); and on its followed feed,
 // the preview of a work of one image, of one of several with its strip, at
-// one of them that is very tall, of one shared, and with the tags open.
+// one of them that is very tall, of one shared, and with the tags open; and
+// of a work that pixiv has not answered for yet, of one whose picture is
+// still to come, and of one that pixiv does not give.
 import { By, Key } from "selenium-webdriver";
 import { PIXIV_FEED_PATH, PIXIV_WORK } from "../../src/test/pixiv.ts";
 import { PIXIV, signInToPixiv } from "../../tests/e2e/pixiv.ts";
@@ -19,8 +21,8 @@ async function artwork(scene: Scene): Promise<void> {
   await scene.waitFor(BUTTON, "The share button");
 }
 
-/** The preview of a work of the feed, signed in, at its image `at`, loaded. */
-async function preview(scene: Scene, id: number, at = 0): Promise<void> {
+/** The preview of a work of the feed, signed in, as it opens. */
+async function opened(scene: Scene, id: number): Promise<void> {
   const { driver } = scene;
   await signInToPixiv(scene);
   await driver.get(`https://${PIXIV}${PIXIV_FEED_PATH}`);
@@ -29,6 +31,13 @@ async function preview(scene: Scene, id: number, at = 0): Promise<void> {
     .actions()
     .move({ origin: driver.findElement(By.css(`a[href$="/${id}"] img`)) })
     .perform();
+  await scene.waitFor(By.css(".pnx-lb.pnx-open"), "The preview");
+}
+
+/** The preview of a work of the feed, signed in, at its image `at`, loaded. */
+async function preview(scene: Scene, id: number, at = 0): Promise<void> {
+  const { driver } = scene;
+  await opened(scene, id);
   await shown(scene, id, 0);
   if (!at) return;
   for (let step = 0; step < at; step++)
@@ -135,6 +144,43 @@ export const PIXIV_NHANCED_STATES: State[] = [
       await preview(scene, 9102);
       await scene.driver.actions().sendKeys("t").perform();
       await scene.waitFor(By.css(".pnx-lb-tags:not([hidden])"), "The tags");
+    },
+  },
+  {
+    tool,
+    name: "preview-loading",
+    page: "site",
+    reach: async (scene) => {
+      scene.pixiv.unanswered = (path) => path.startsWith("/ajax/illust/9102");
+      await opened(scene, 9102);
+      await scene.waitFor(
+        By.css(".pnx-lb-frame .pnx-lb-placeholder[src]"),
+        "The thumbnail alone",
+      );
+    },
+  },
+  {
+    tool,
+    name: "preview-loading-picture",
+    page: "site",
+    reach: async (scene) => {
+      scene.pixivFiles.unanswered = (path) => path.endsWith("/9102_p0_master1200.jpg");
+      await opened(scene, 9102);
+      await scene.waitFor(By.css(".pnx-lb-thumb img[src]"), "The strip");
+    },
+  },
+  {
+    tool,
+    name: "preview-failed",
+    page: "site",
+    reach: async (scene) => {
+      const { answer } = scene.pixiv;
+      scene.pixiv.answer = (request) =>
+        request.path.startsWith("/ajax/illust/9102")
+          ? { status: 404, type: "text/plain", body: "Not Found" }
+          : answer(request);
+      await opened(scene, 9102);
+      await scene.waitFor(By.css(".pnx-lb-frame.pnx-failed"), "The failure");
     },
   },
 ];

@@ -42,6 +42,8 @@ export type PixivServer = PixivStandIn & {
   listener: RequestListener;
   /** Every page and request asked for, by its method and path. */
   visited: string[];
+  /** Which requests get no answer, by their path: none unless a test says so. */
+  unanswered: (path: string) => boolean;
 };
 
 async function bodyOf(request: IncomingMessage): Promise<string> {
@@ -66,6 +68,7 @@ export function standInPixivServer(
         const method = request.method ?? "GET";
         const path = request.url ?? "/";
         visited.push(`${method} ${path}`);
+        if (server.unanswered(path)) return;
         const headers = Object.fromEntries(
           Object.entries(request.headers).flatMap(([name, value]) =>
             typeof value === "string" ? [[name.toLowerCase(), value]] : [],
@@ -81,7 +84,12 @@ export function standInPixivServer(
       },
     );
   };
-  return Object.assign(standIn, { listener, visited });
+  const server: PixivServer = Object.assign(standIn, {
+    listener,
+    visited,
+    unanswered: () => false,
+  });
+  return server;
 }
 
 /**
@@ -114,6 +122,8 @@ export type PixivFileServer = {
   asked: string[];
   /** The files refused, as the request did not come from a page of pixiv's. */
   refused: string[];
+  /** Which files get no answer, by their path: none unless a test says so. */
+  unanswered: (path: string) => boolean;
 };
 
 /** The drawing that a work's image is: of a ugoira's, the frame `at`. */
@@ -174,6 +184,7 @@ export function standInPixivFiles(
       response.end("403 Forbidden");
       return;
     }
+    if (server.unanswered(pathname)) return;
     const file = made.get(pathname) ?? fileAt(pathname, works);
     if (!file) {
       response.writeHead(404, { "Content-Type": "text/html" });
@@ -189,5 +200,6 @@ export function standInPixivFiles(
     });
     response.end(file.body);
   };
-  return { answer, asked, refused };
+  const server: PixivFileServer = { answer, asked, refused, unanswered: () => false };
+  return server;
 }
