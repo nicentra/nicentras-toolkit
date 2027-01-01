@@ -3,9 +3,18 @@
 // builder, the artists the site's API suggests, and a gallery's torrents with
 // a line of each kind: a step under way, an end, and what stood in the way;
 // the search's list in its views, with what its rows say, and the pop-up of a
-// gallery's torrents, from the list and on the gallery's page.
+// gallery's torrents, from the list and on the gallery's page; and the marks
+// of the galleries that were sent, in every view and on a gallery's page.
 import { By, Key } from "selenium-webdriver";
-import { GALLERY, type ListView, OUTDATED, UPDATED } from "../../src/test/e-hentai.ts";
+import {
+  GALLERY,
+  LIST_VIEWS,
+  type ListView,
+  LONG,
+  OUTDATED,
+  type StandInGallery,
+  UPDATED,
+} from "../../src/test/e-hentai.ts";
 import { EHENTAI, EXHENTAI, TRACKER_COOKIE } from "../../tests/e2e/e-hentai.ts";
 import { inExtension, type } from "../../tests/e2e/pages.ts";
 import type { Scene, State } from "./scene.ts";
@@ -84,7 +93,11 @@ async function signIn({ driver, page }: Scene): Promise<void> {
 }
 
 /** The list of a search in a view of the site's, with its buttons drawn. */
-async function list(scene: Scene, view: ListView, host = EHENTAI): Promise<void> {
+async function list(
+  scene: Scene,
+  view: ListView,
+  host: string = EHENTAI,
+): Promise<void> {
   await scene.driver.get(`https://${host}/?inline_set=dm_${view}`);
   await scene.waitFor(By.css(".itg .nexh-send"), "The buttons of the list");
 }
@@ -139,6 +152,61 @@ async function listSaying(scene: Scene, view: ListView, host = EHENTAI): Promise
   await says(scene, "#nexh_torrents", /^Could not reach Transmission\.$/);
   await scene.driver.switchTo().activeElement().sendKeys(Key.ESCAPE);
 }
+
+const DAY = 86_400_000;
+
+/** What is remembered of the galleries that were sent: today, yesterday, days ago, and long ago. */
+const SENT = Object.fromEntries(
+  (
+    [
+      [GALLERY, 0],
+      [UPDATED, 1],
+      [OUTDATED, 3],
+      [LONG, 40],
+    ] as [StandInGallery, number][]
+  ).map(([{ gid }, days]) => [
+    `ehNhanced.sent.${gid}`,
+    { at: Date.now() - days * DAY },
+  ]),
+);
+
+/** The marks of the galleries that were sent, in the list. */
+async function marks(scene: Scene, view: ListView, host: string): Promise<void> {
+  await list(scene, view, host);
+  await scene.keep(SENT);
+  await scene.waitUntil(
+    async () =>
+      (await scene.driver.findElements(By.css(".nexh-mark"))).length ===
+      Object.keys(SENT).length,
+    "The marks",
+  );
+}
+
+/** The mark beside the title of a gallery's own page. */
+async function markOfGallery(
+  scene: Scene,
+  host: string,
+  { gid, token }: StandInGallery,
+): Promise<void> {
+  await scene.driver.get(`https://${host}/g/${gid}/${token}/`);
+  await scene.keep(SENT);
+  await scene.waitFor(By.css(".nexh-mark"), "The gallery's mark");
+}
+
+/** The sites, and what a state's name ends in on each. */
+const SITES = [
+  [EHENTAI, ""],
+  [EXHENTAI, "-exhentai"],
+] as const;
+
+/** The views, as the site names them. */
+const VIEW_NAMES: Record<ListView, string> = {
+  m: "minimal",
+  p: "minimal-plus",
+  l: "compact",
+  e: "extended",
+  t: "thumbnail",
+};
 
 /** The pop-up of a gallery with several torrents, opened from its row. */
 async function pickerOfList(scene: Scene, host = EHENTAI): Promise<void> {
@@ -223,6 +291,7 @@ async function optionsPage(scene: Scene): Promise<void> {
   await scene.keep({
     ...KEPT,
     ...transmissionAt("http://127.0.0.1:9091/transmission/rpc"),
+    ...SENT,
   });
   await scene.driver.navigate().refresh();
   await scene.waitFor(
@@ -332,6 +401,21 @@ export const EH_NHANCED_STATES: State[] = [
     page: "site",
     reach: (scene) => listSaying(scene, view, host),
   })),
+  // The marks, in every view and on a gallery's page, on both sites.
+  ...SITES.flatMap(([host, at]): State[] => [
+    ...LIST_VIEWS.map((view): State => ({
+      tool,
+      name: `marks-${VIEW_NAMES[view]}${at}`,
+      page: "site",
+      reach: (scene) => marks(scene, view, host),
+    })),
+    {
+      tool,
+      name: `marks-gallery${at}`,
+      page: "site",
+      reach: (scene) => markOfGallery(scene, host, UPDATED),
+    },
+  ]),
   {
     tool,
     name: "picker-list",
