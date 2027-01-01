@@ -23,10 +23,10 @@ const TITLE = "Search on Danbooru";
  * - On a picture or a link, by its address: a post's pictures and the stills
  *   of its videos, and the addresses of posts. An avatar, a banner and an
  *   emoji have others.
- * - On a video, by the page alone: Twitter streams most, and Firefox then
- *   gives the video no address. An item that goes by addresses throws inside
- *   Firefox there, and takes every extension's items out of that menu
- *   (`enabledForContext`, Firefox 162).
+ * - On a video, by the page alone: Firefox gives no address for one that is
+ *   streamed. An item that goes by addresses throws inside Firefox there, and
+ *   takes every extension's items out of that menu (`enabledForContext`,
+ *   Firefox 162).
  */
 const ITEMS = [
   {
