@@ -7,7 +7,7 @@ import { By, Key, until } from "selenium-webdriver";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { PIXIV_FEED_PATH, type PixivWork, pixivWorks } from "../../src/test/pixiv.ts";
 import { startFirefox, type Toolkit } from "./firefox.ts";
-import { inExtension } from "./pages.ts";
+import { contrastOf, inExtension } from "./pages.ts";
 import {
   PIXIV,
   PIXIV_FILES,
@@ -129,6 +129,8 @@ it("has seen what was in the window, and shows it a day later, however pixiv dra
     [8_100, expect.stringMatching(/^"You were here yesterday at \d\d:\d\d"$/)],
   ]);
   expect(now.count).toBe("2 new since yesterday");
+  const count = await driver.findElement(By.css(".pnx-new"));
+  expect(await contrastOf(driver, count)).toBeGreaterThanOrEqual(4.5);
 
   // A dimmed work is whole again under the pointer.
   const block = await driver.findElement(By.css(".sc-item:nth-child(3)"));

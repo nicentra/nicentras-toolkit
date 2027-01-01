@@ -1,4 +1,3 @@
-import { browser } from "wxt/browser";
 // What Pixiv nHanced remembers of the feed of followed artists (#108), to
 // show where the owner left off: each work that was seen there, with the
 // visit it was first seen in, and the visit under way, with the end of the
@@ -15,6 +14,7 @@ import { browser } from "wxt/browser";
 // record has one per post: a page reads the works it lists alone, writes those
 // it sees alone, and two tabs lose nothing of each other's. Each value is read
 // through its rule, and one the rule refuses counts as not kept.
+import { browser } from "wxt/browser";
 import { storage } from "#imports";
 import { isWorkId } from "./link";
 

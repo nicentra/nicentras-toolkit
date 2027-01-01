@@ -168,7 +168,8 @@ html.pnx-ui {
     margin-left: 12px;
     padding: 2px 12px;
     border-radius: 999px;
-    background: #0096fa;
+    /* pixiv's blue, as much darker as white words on it need (4.5:1). */
+    background: #0078c8;
     color: #fff;
     font-size: 13px;
     font-weight: bold;
