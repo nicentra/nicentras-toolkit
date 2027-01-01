@@ -15,8 +15,8 @@ export function button(driver: WebDriver, name: string): WebElement {
 
 /**
  * Open the popup at `address` in the current tab, and wait until it shows its
- * blocks: until it knows which are there, they take room and are not seen, so
- * that none jumps, and have no text to read and nothing to click.
+ * blocks: until it knows which are there, they take room and nothing else, so
+ * that none jumps: there is no text to read and nothing to click.
  */
 export async function openPopup(driver: WebDriver, address: string): Promise<void> {
   await driver.get(address);

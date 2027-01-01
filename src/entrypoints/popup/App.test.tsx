@@ -36,8 +36,9 @@ it("shows the tools' blocks once it is known whether Shoko's is among them, abov
 
   render(<App />);
   const mediaToolkit = screen.getByText("Media Toolkit");
-  const blocks = mediaToolkit.closest(".invisible");
-  expect(blocks).not.toBeNull();
+  // Until then nothing of them can be seen, pressed or reached with the keys.
+  const blocks = mediaToolkit.closest("[inert]");
+  expect(blocks).toHaveClass("opacity-0");
 
   shoko.resolve({
     site: "hstream.moe",
@@ -48,7 +49,8 @@ it("shows the tools' blocks once it is known whether Shoko's is among them, abov
     isPrivate: false,
   });
   const first = await screen.findByRole("region", { name: "Shoko nHanced" });
-  expect(blocks).not.toHaveClass("invisible");
+  expect(blocks).not.toHaveAttribute("inert");
+  expect(blocks).not.toHaveClass("opacity-0");
   expect(
     first.compareDocumentPosition(mediaToolkit) & Node.DOCUMENT_POSITION_FOLLOWING,
   ).not.toBe(0);
