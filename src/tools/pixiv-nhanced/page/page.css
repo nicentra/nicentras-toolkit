@@ -349,6 +349,7 @@ html.pnx-ui {
   .pnx-lb-known {
     flex: 1;
     min-width: 0;
+    overflow-x: clip;
     display: flex;
     align-items: center;
     gap: 12px;
@@ -360,17 +361,16 @@ html.pnx-ui {
   .pnx-lb-quiet {
     color: var(--pnx-quiet);
   }
-  /* The title gives way first, then the artist. */
+  /* The title gives way, and the artist is cut only where the name takes more than its share. */
   .pnx-lb-known > .pnx-lb-title {
-    flex: 0 4 auto;
+    flex: 0 1 auto;
     min-width: 48px;
     overflow: hidden;
     text-overflow: ellipsis;
     font-weight: bold;
   }
   .pnx-lb-known > .pnx-lb-artist {
-    flex: 0 1 auto;
-    min-width: 48px;
+    max-width: 40%;
     overflow: hidden;
     text-overflow: ellipsis;
     color: rgb(255 255 255 / 0.76);

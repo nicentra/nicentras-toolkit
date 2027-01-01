@@ -49,7 +49,7 @@ export function PreviewSettings({
       />
       <FoundNumberRow
         label="Preload"
-        help="The works around the one shown are loaded ahead, so that they show at once. Each one asks pixiv once or twice."
+        help="The works around the one shown are loaded ahead, so that they show at once. Each one asks pixiv for the work and its first image."
         value={kept.preloadRange}
         min={0}
         max={10}
