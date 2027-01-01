@@ -6,6 +6,7 @@ import { EH_NHANCED_STATES } from "./eh-nhanced.ts";
 import { MEDIA_TOOLKIT_STATES } from "./media-toolkit.ts";
 import { PIXIV_NHANCED_STATES } from "./pixiv-nhanced.ts";
 import type { State } from "./scene.ts";
+import { SHOKO_NHANCED_STATES } from "./shoko-nhanced.ts";
 import { TWITTER_NHANCED_STATES } from "./twitter-nhanced.ts";
 
 export const STATES: readonly State[] = [
@@ -14,4 +15,5 @@ export const STATES: readonly State[] = [
   ...EH_NHANCED_STATES,
   ...TWITTER_NHANCED_STATES,
   ...PIXIV_NHANCED_STATES,
+  ...SHOKO_NHANCED_STATES,
 ];

@@ -295,17 +295,23 @@ export async function standInLanraragi(
   return Object.assign(lanraragi, await listen(server, "127.0.0.1"));
 }
 
-export type ShokoServer = StandIn & ShokoStandIn;
+export type ShokoServer = StandIn &
+  ShokoStandIn & {
+    /** How long an answer takes, in ms, from now on. */
+    answerAfter: number;
+  };
 
 /** Shoko on 127.0.0.1, as the unit tests' stand-in answers it (`src/test/shoko.ts`). */
 export async function standInShoko(options: ShokoOptions = {}): Promise<ShokoServer> {
-  const shoko = shokoAnswering(options);
-  const server = createServer((request, response) => {
+  const shoko = Object.assign(shokoAnswering(options), { answerAfter: 0 });
+  const server = createServer(async (request, response) => {
     const { method = "GET", url = "/", headers } = request;
     const { status, type, body } = shoko.answer(method, url, (name) => {
       const value = headers[name.toLowerCase()];
       return typeof value === "string" ? value : null;
     });
+    if (shoko.answerAfter) await new Promise((go) => setTimeout(go, shoko.answerAfter));
+    if (response.destroyed) return;
     response.writeHead(status, { "Content-Type": type });
     response.end(body);
   });

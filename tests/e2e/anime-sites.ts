@@ -39,6 +39,7 @@ export const PAGES = {
 /** The series of hstream.moe and hanime.tv, by the name in their addresses. */
 const SERIES: Readonly<Record<string, readonly [title: string, japanese: string]>> = {
   "neko-to-denchi": ["Neko to Denchi", "猫と電池"],
+  "neko-to-denchi-s3": ["Neko to Denchi 3", "猫と電池3"],
   "yukidaruma-koujou": ["Yukidaruma Koujou", "雪だるま工場"],
   "hoshi-no-mise": ["Hoshi no Mise", "星の店"],
 };

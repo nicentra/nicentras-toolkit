@@ -40,6 +40,13 @@ export function countOf({ told, episodes }: Seen): Count | null {
 /** What the toolbar's icon says of a tab, and its tip in words. */
 export type Badge = { text: string; tone: "ok" | "warn"; tip: string };
 
+/**
+ * How many letters fit into the badge: Firefox cuts it at 20 pixels, in which
+ * "2/3" has room and "12/24" has not. Such a one says how many are there, in
+ * amber as well, and its tip says it all.
+ */
+const BADGE = 3;
+
 /** What the icon says of a page; null where it says nothing. */
 export function badgeOf(seen: Seen): Badge | null {
   if (seen.told.is === "maybe")
@@ -51,25 +58,22 @@ export function badgeOf(seen: Seen): Badge | null {
     return { text: "✓", tone: "ok", tip: "In your Shoko" };
   // One that Shoko does not know to have come out, and the page is of.
   const of = Math.max(out, episode?.number ?? 0);
+  const text = `${here}/${of}`;
   return {
-    text: `${here}/${of}`,
+    text: text.length > BADGE ? `${here}` : text,
     tone: "warn",
     tip: `In your Shoko: ${here} of ${of} ${of === 1 ? "episode" : "episodes"}`,
   };
 }
 
-/** The most ranges that are said one by one: more would not fit into a line. */
-const MOST_RANGES = 3;
-
-/** Numbers in words, in ranges: "1–3, 5 and 7"; null where there are too many. */
-export function rangesOf(numbers: readonly number[]): string | null {
+/** Numbers in words, in ranges: "1–3, 5 and 7". */
+export function rangesOf(numbers: readonly number[]): string {
   const ranges: [number, number][] = [];
   for (const number of numbers) {
     const last = ranges.at(-1);
     if (last?.[1] === number - 1) last[1] = number;
     else ranges.push([number, number]);
   }
-  if (ranges.length > MOST_RANGES) return null;
   const said = ranges.flatMap(([from, to]) =>
     from === to
       ? [`${from}`]
@@ -81,6 +85,12 @@ export function rangesOf(numbers: readonly number[]): string | null {
   return said.length ? `${said.join(", ")} and ${last}` : `${last}`;
 }
 
+/**
+ * How many letters stand in one line of the popup. The line is there before
+ * the episodes are known, and what is below it would jump if it became two.
+ */
+const LINE = 41;
+
 /** Which episodes of a series are there: "You have episodes 1 and 2 of 3." */
 export function episodesWords({ here, out, more, numbers }: Count): string {
   const soFar = more ? " so far" : "";
@@ -91,10 +101,14 @@ export function episodesWords({ here, out, more, numbers }: Count): string {
       ? `You have its ${more ? "first" : "one"} episode${soFar}.`
       : `You have all ${out} episodes${soFar}.`;
   if (!here) return `You have none of its ${out} episodes${soFar}.`;
-  const ranges = numbers && rangesOf(numbers);
-  return ranges
-    ? `You have ${here === 1 ? "episode" : "episodes"} ${ranges} of ${out}${soFar}.`
-    : `You have ${here} of ${out} episodes${soFar}.`;
+  const which = numbers && `${rangesOf(numbers)} of ${out}${soFar}.`;
+  return (
+    [
+      which && `You have ${here === 1 ? "episode" : "episodes"} ${which}`,
+      which && `You have ${which}`,
+    ].find((words) => words && words.length <= LINE) ||
+    `You have ${here} of ${out} episodes${soFar}.`
+  );
 }
 
 /** Whether the page's episode is there. */

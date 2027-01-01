@@ -49,6 +49,15 @@ describe("the toolbar's icon", () => {
     );
   });
 
+  it("says how many are there alone where Firefox would cut the rest off", () => {
+    expect(says(there({ here: 7, missing: 5, total: 12 }))).toBe(
+      "7 warn: In your Shoko: 7 of 12 episodes",
+    );
+    expect(says(there({ here: 7, missing: 2, total: 12 }))).toBe(
+      "7/9 warn: In your Shoko: 7 of 9 episodes",
+    );
+  });
+
   it("goes by the episode on an episode's page", () => {
     const asked = { here: [1, 2], out: [1, 2, 3] };
     expect(says(there({}, 2, asked))).toBe("✓ ok: In your Shoko");
@@ -108,13 +117,18 @@ describe("the episodes in words", () => {
 
   it("has many in ranges, and counts them where there are too many of those", () => {
     expect(rangesOf([1, 2, 3, 5, 7, 8])).toBe("1–3, 5, 7 and 8");
-    expect(rangesOf([1, 3, 5, 7])).toBeNull();
     expect(rangesOf([4])).toBe("4");
-    const every2nd = [1, 3, 5, 7, 9, 11];
-    const out = Array.from({ length: 12 }, (_, at) => at + 1);
-    expect(
-      words({ here: 6, missing: 6, total: 12 }, null, { here: every2nd, out }),
-    ).toBe("You have 6 of 12 episodes.");
+
+    const out = Array.from({ length: 24 }, (_, at) => at + 1);
+    const some = (total: number, ...missing: number[]) => {
+      const here = out.filter((number) => !missing.includes(number));
+      const numbers = { here: here.length, missing: missing.length, total };
+      return words(numbers, null, { here, out });
+    };
+    expect(some(24, 10, 11, 12)).toBe("You have episodes 1–9 and 13–24 of 24.");
+    expect(some(26, 10, 11, 12)).toBe("You have 1–9 and 13–24 of 24 so far.");
+    // In one line of the popup, whichever they are.
+    expect(some(24, 2, 5, 8, 11, 14, 17, 20)).toBe("You have 17 of 24 episodes.");
   });
 
   it("says whether the page's episode is there, or that it is not known", () => {

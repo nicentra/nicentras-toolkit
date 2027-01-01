@@ -109,7 +109,7 @@ async function popupOver(driver: WebDriver): Promise<void> {
 /** Wait for what the popup says, and press a button of it: its tab is behind, where no pointer reaches it. */
 const says = (driver: WebDriver, words: string) =>
   driver.wait(
-    until.elementLocated(By.xpath(`//*[normalize-space(text()) = "${words}"]`)),
+    until.elementLocated(By.xpath(`//*[normalize-space() = "${words}"]`)),
     15_000,
     `The popup does not say "${words}".`,
   );

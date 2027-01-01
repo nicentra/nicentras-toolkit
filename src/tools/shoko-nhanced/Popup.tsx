@@ -195,7 +195,7 @@ function Told({
   if (told.is === "there")
     return (
       <There told={told} asking={asking}>
-        {told.said && <TakeBack tell={tell}>You said that this is it.</TakeBack>}
+        {told.said && <TakeBack tell={tell}>You said: this one.</TakeBack>}
       </There>
     );
   if (told.is === "maybe")
@@ -230,7 +230,7 @@ function Told({
       <Standing as="output" tone="quiet">
         Not in your Shoko.
       </Standing>
-      {told.said && <TakeBack tell={tell}>You said that it is none of yours.</TakeBack>}
+      {told.said && <TakeBack tell={tell}>You said: none of these.</TakeBack>}
     </>
   );
 }
