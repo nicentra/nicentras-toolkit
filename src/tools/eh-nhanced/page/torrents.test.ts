@@ -2,8 +2,17 @@ import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { fakeBrowser } from "wxt/testing/fake-browser";
 import { promised } from "../../../test/browser";
-import { GALLERY, gdataAnswer, TORRENTS, torrentFile } from "../../../test/e-hentai";
-import { torrentsPage } from "../../../test/e-hentai";
+import {
+  addressOf,
+  GALLERY,
+  gdataAnswer,
+  type StandInGallery,
+  type StandInTorrent,
+  TORRENTS,
+  torrentFile,
+  torrentsPage,
+  UPDATED,
+} from "../../../test/e-hentai";
 import { fakeTransmission } from "../../../test/fake-transmission";
 import { fakePorts } from "../../../test/ports";
 import { showPage } from "../../../test/show-page";
@@ -14,23 +23,21 @@ import { start } from "./main";
 import { installTorrentButtons } from "./torrents";
 
 const PAGE = `/gallerytorrents.php?gid=${GALLERY.gid}&t=${GALLERY.token}`;
-const address = (torrent: (typeof TORRENTS)[number]) =>
-  `https://ehtracker.org/get/${GALLERY.gid}/${torrent.key}/${torrent.hash}.torrent`;
 
 /** Show the gallery's torrents at `path`, as the content script meets them. */
-function shown(path = PAGE) {
+function shown(path = PAGE, gallery: StandInGallery = GALLERY) {
   history.replaceState(null, "", path);
-  showPage(torrentsPage());
+  showPage(torrentsPage({ gallery }));
 }
 
 /** The button of a torrent, by its file's name. */
-const buttonOf = (torrent: (typeof TORRENTS)[number]) =>
+const buttonOf = (torrent: StandInTorrent) =>
   screen.getByRole<HTMLInputElement>("button", {
     name: `Send ${torrent.name} to Transmission`,
   });
 
 /** The line under a torrent's link, which says how its sending goes. */
-const lineOf = (torrent: (typeof TORRENTS)[number]) =>
+const lineOf = (torrent: StandInTorrent) =>
   buttonOf(torrent).parentElement?.querySelector(".nexh-tr-status");
 
 describe("the buttons of a gallery's torrents", () => {
@@ -89,7 +96,7 @@ describe("the buttons of a gallery's torrents", () => {
         heading: GALLERY.title,
       },
       {
-        url: address(second),
+        url: addressOf(second),
         gid: String(GALLERY.gid),
         token: GALLERY.token,
         heading: GALLERY.title,
@@ -145,7 +152,7 @@ describe("the buttons of a gallery's torrents", () => {
   it("say where a link goes that the extension does not send, and ask nothing, the rest of its address left out", async () => {
     shown();
     const [first, second] = TORRENTS;
-    const linkOf = (torrent: (typeof TORRENTS)[number]) =>
+    const linkOf = (torrent: StandInTorrent) =>
       [...document.querySelectorAll("#torrentinfo a")].find(
         (a) => a.textContent === torrent.name,
       );
@@ -153,10 +160,10 @@ describe("the buttons of a gallery's torrents", () => {
       "onclick",
       `document.location='https://exhentai.org/torrent/${GALLERY.gid}/${first.hash}.torrent?p=accountkey'; return false`,
     );
-    // Another gallery's torrent of the tracker.
+    // The tracker's, and no torrent's.
     linkOf(second)?.setAttribute(
       "onclick",
-      `document.location='https://ehtracker.org/get/7654321/${second.key}/${second.hash}.torrent'; return false`,
+      `document.location='https://ehtracker.org/get/${GALLERY.gid}/accountkey'; return false`,
     );
     const send = vi.fn(() => Promise.resolve("sent"));
     installTorrentButtons(send);
@@ -166,12 +173,24 @@ describe("the buttons of a gallery's torrents", () => {
 
     expect(send).not.toHaveBeenCalled();
     expect(lineOf(first)).toHaveTextContent(
-      "Not sent: the extension sends only a torrent of ehtracker.org/get/ of this gallery, and this link goes to exhentai.org/torrent/…?….",
+      "Not sent: the extension sends only a torrent of ehtracker.org/get/, and this link goes to exhentai.org/torrent/…?….",
     );
     expect(lineOf(first)).not.toHaveTextContent("accountkey");
     expect(lineOf(first)).toHaveClass("error");
     expect(lineOf(second)).toHaveTextContent("this link goes to ehtracker.org/get/….");
     expect(buttonOf(first)).toBeEnabled();
+  });
+
+  it("ask for a torrent with the number of the gallery's first version, which the background script looks into", () => {
+    shown(`/gallerytorrents.php?gid=${UPDATED.gid}&t=${UPDATED.token}`, UPDATED);
+    const send = vi.fn((_ask: TorrentAsk) => new Promise<string>(() => undefined));
+    installTorrentButtons(send);
+
+    for (const torrent of UPDATED.torrents) fireEvent.click(buttonOf(torrent));
+
+    expect(send.mock.calls.map(([ask]) => [ask.url, ask.gid])).toEqual(
+      UPDATED.torrents.map((torrent) => [addressOf(torrent), String(UPDATED.gid)]),
+    );
   });
 
   it("say so where the page's address names no gallery as the site writes one", () => {
@@ -194,7 +213,7 @@ describe("the buttons of a gallery's torrents", () => {
     vi.spyOn(promised.permissions, "contains").mockResolvedValue(true);
     const [torrent] = TORRENTS;
     const transmission = fakeTransmission(url, {}, (asked) =>
-      asked === address(torrent)
+      asked === addressOf(torrent)
         ? new Response(torrentFile(torrent.name))
         : new Response(gdataAnswer(GALLERY.gid, GALLERY.token)),
     );

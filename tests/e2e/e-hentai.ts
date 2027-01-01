@@ -10,12 +10,12 @@
 // made-up torrent only to a browser signed in to it.
 import type { IncomingMessage, RequestListener, ServerResponse } from "node:http";
 import {
+  addressOf,
   type EHentaiHost,
-  GALLERY,
+  GALLERIES,
   galleryPage,
   gdataAnswer,
   searchPage,
-  TORRENTS,
   torrentFile,
   torrentsPage,
 } from "../../src/test/e-hentai.ts";
@@ -73,7 +73,13 @@ function site(host: EHentaiHost, visited: Visit[]): RequestListener {
     let html: string | null = null;
     if (asked.pathname === "/")
       html = searchPage({ host, query: asked.searchParams.get("f_search") ?? "" });
-    else if (asked.pathname === "/gallerytorrents.php") html = torrentsPage({ host });
+    else if (asked.pathname === "/gallerytorrents.php")
+      html = torrentsPage({
+        host,
+        gallery: GALLERIES.find(
+          ({ gid }) => String(gid) === asked.searchParams.get("gid"),
+        ),
+      });
     else if (asked.pathname.startsWith("/g/")) html = galleryPage({ host });
     // Only its pages are written down: not the icon Firefox asks for.
     if (!html) {
@@ -137,7 +143,7 @@ function api(asked: ApiAsk[]): RequestListener {
 }
 
 /**
- * What answers the tracker: a torrent of the gallery, at
+ * What answers the tracker: a torrent of a made-up gallery, at
  * `/get/<gid>/<key>/<hash>.torrent`, to a browser that sends its cookie of
  * the sign-in; to any other, a page that is no torrent, as a site answers
  * one that is not signed in.
@@ -145,8 +151,8 @@ function api(asked: ApiAsk[]): RequestListener {
 function tracker(downloads: Download[]): RequestListener {
   return (request, response) => {
     const path = new URL(request.url ?? "/", `https://${TRACKER}`).pathname;
-    const torrent = TORRENTS.find(
-      ({ key, hash }) => path === `/get/${GALLERY.gid}/${key}/${hash}.torrent`,
+    const torrent = GALLERIES.flatMap(({ torrents }) => torrents).find(
+      (one) => addressOf(one) === `https://${TRACKER}${path}`,
     );
     if (!torrent) {
       send(response, 404, "text/plain", "Not Found");

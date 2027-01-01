@@ -9,18 +9,80 @@
 /** The two sites, by their hosts. */
 export type EHentaiHost = "e-hentai.org" | "exhentai.org";
 
+/** A made-up torrent: its file's name, and where the tracker has it. */
+export type StandInTorrent = {
+  readonly name: string;
+  /** The gallery's number in its address. */
+  readonly gid: number;
+  readonly key: string;
+  readonly hash: string;
+  /** Whether it is of an older version of the gallery: "Outdated Torrents:". */
+  readonly outdated?: true;
+};
+
+/** A made-up gallery: its number, its token, its title and its torrents. */
+export type StandInGallery = {
+  readonly gid: number;
+  readonly token: string;
+  readonly title: string;
+  readonly torrents: readonly StandInTorrent[];
+};
+
+/** The torrent's address, as the site links it. */
+export const addressOf = ({ gid, key, hash }: StandInTorrent): string =>
+  `https://ehtracker.org/get/${gid}/${key}/${hash}.torrent`;
+
+const TITLE = "[Stand-in Circle (Made-up Artist)] A Gallery of the Tests [English]";
+
 /** The made-up gallery the search finds, and whose torrents page there is. */
 export const GALLERY = {
   gid: 1234567,
   token: "0a1b2c3d4e",
-  title: "[Stand-in Circle (Made-up Artist)] A Gallery of the Tests [English]",
-} as const;
+  title: TITLE,
+  torrents: [
+    { name: `${TITLE}.zip`, gid: 1234567, key: "standinkey0001", hash: "1".repeat(40) },
+    {
+      name: `${TITLE}-1280x.zip`,
+      gid: 1234567,
+      key: "standinkey0002",
+      hash: "2".repeat(40),
+    },
+  ],
+} as const satisfies StandInGallery;
 
-/** The made-up torrents of the gallery: their files' names, and where each is. */
-export const TORRENTS = [
-  { name: `${GALLERY.title}.zip`, key: "standinkey0001", hash: "1".repeat(40) },
-  { name: `${GALLERY.title}-1280x.zip`, key: "standinkey0002", hash: "2".repeat(40) },
-] as const;
+/** The torrents of that gallery. */
+export const TORRENTS = GALLERY.torrents;
+
+const UPDATED_TITLE = "[Paper Crane] Landscapes Vol. 3";
+
+/**
+ * A gallery that replaced an older one, as gallery 4445917 did (#103, seen
+ * 2027-01-01): the addresses of its torrents, the newest one's too, have the
+ * number of its first version.
+ */
+export const UPDATED = {
+  gid: 1300002,
+  token: "5e6f708192",
+  title: UPDATED_TITLE,
+  torrents: [
+    {
+      name: `${UPDATED_TITLE} (new).zip`,
+      gid: 1300001,
+      key: "standinkey0003",
+      hash: "3a".repeat(20),
+    },
+    {
+      name: `${UPDATED_TITLE} (first).zip`,
+      gid: 1300001,
+      key: "standinkey0004",
+      hash: "4b".repeat(20),
+      outdated: true,
+    },
+  ],
+} as const satisfies StandInGallery;
+
+/** Every made-up gallery: what the API answers of, and the tracker has the torrents of. */
+export const GALLERIES: readonly StandInGallery[] = [GALLERY, UPDATED];
 
 /**
  * The made-up gallery's titles as the site's API gives them (`gdata`), with
@@ -39,31 +101,38 @@ export const DECODED_TITLE_JPN =
   '[スタンドイン・サークル (架空の作家)] テストの画廊: "第1/2部" & その他? ★\'';
 
 /**
- * The site's API's answer to `gdata` of the made-up gallery, in its real
+ * The site's API's answer to `gdata` of a made-up gallery, in its real
  * shape (eh-real/api.json), its letters beyond ASCII and its slashes escaped
  * as the real one escapes them; or the API's own error where the token is
- * not the gallery's.
+ * not the gallery's. Its `torrents` are all of the gallery's, the outdated
+ * ones too.
  */
 export function gdataAnswer(gid: number, token: string): string {
-  const gallery =
-    gid === GALLERY.gid && token === GALLERY.token
-      ? {
-          gid,
-          token,
-          ...API_TITLES,
-          category: "Doujinshi",
-          thumb: "https://ehgt.org/w/00/000/00000-standin.webp",
-          uploader: "stand-in",
-          posted: "1797768000",
-          filecount: "24",
-          filesize: 53_687_091,
-          expunged: false,
-          rating: "4.50",
-          torrentcount: String(TORRENTS.length),
-          torrents: [],
-          tags: ["language:english", "artist:made-up artist"],
-        }
-      : { gid, error: "Key missing, or incorrect key provided." };
+  const found = GALLERIES.find((one) => one.gid === gid && one.token === token);
+  const gallery = found
+    ? {
+        gid,
+        token,
+        ...(found === GALLERY ? API_TITLES : { title: found.title, title_jpn: "" }),
+        category: "Doujinshi",
+        thumb: "https://ehgt.org/w/00/000/00000-standin.webp",
+        uploader: "stand-in",
+        posted: "1797768000",
+        filecount: "24",
+        filesize: 53_687_091,
+        expunged: false,
+        rating: "4.50",
+        torrentcount: String(found.torrents.length),
+        torrents: found.torrents.map(({ hash, name }) => ({
+          hash,
+          added: "1797768000",
+          name,
+          tsize: "12345",
+          fsize: "53687091",
+        })),
+        tags: ["language:english", "artist:made-up artist"],
+      }
+    : { gid, error: "Key missing, or incorrect key provided." };
   return JSON.stringify({ gmetadata: [gallery] })
     .replaceAll("/", "\\/")
     .replace(
@@ -153,10 +222,11 @@ export function searchPage({
 /** A gallery's torrents page, `/gallerytorrents.php?gid=…&t=…`: a form of each torrent. */
 export function torrentsPage({
   host = "e-hentai.org",
-}: { host?: EHentaiHost } = {}): string {
-  const action = `https://${host}/gallerytorrents.php?gid=${GALLERY.gid}&amp;t=${GALLERY.token}`;
-  const forms = TORRENTS.map((torrent, at) => {
-    const address = `https://ehtracker.org/get/${GALLERY.gid}/${torrent.key}/${torrent.hash}.torrent`;
+  gallery = GALLERY,
+}: { host?: EHentaiHost; gallery?: StandInGallery } = {}): string {
+  const action = `https://${host}/gallerytorrents.php?gid=${gallery.gid}&amp;t=${gallery.token}`;
+  const form = (torrent: StandInTorrent, at: number) => {
+    const address = addressOf(torrent);
     return `<form method="post" action="${action}">
 <div style="margin:10px 5px; padding:3px; border:1px solid #C7B5A3">
 <input type="hidden" name="gtid" value="${1000 + at}">
@@ -167,14 +237,22 @@ export function torrentsPage({
 </tbody></table>
 </div>
 </form>`;
-  }).join("\n");
+  };
+  const current = gallery.torrents.filter((torrent) => !torrent.outdated);
+  const outdated = gallery.torrents.filter((torrent) => torrent.outdated);
+  const forms = [
+    current.map(form).join("\n"),
+    outdated.length
+      ? `<p style="font-weight:bold; text-align:center">Outdated Torrents:</p>\n${outdated.map((torrent, at) => form(torrent, current.length + at)).join("\n")}`
+      : "",
+  ].join("");
   return page(
     host,
-    `Torrents for ${GALLERY.title} - E-Hentai Galleries`,
+    `Torrents for ${gallery.title} - E-Hentai Galleries`,
     `<div class="stuffbox" style="width:584px; height:554px; margin:3px auto; text-align:left; padding:8px; font-size:8pt">
 <div id="torrentinfo" style="height:535px; width:100%; overflow:auto">
 <div style="height:450px; overflow:auto; margin:auto">
-<h1 style="font-size:10pt; font-weight:bold; margin:3px; text-align:center">${escape(GALLERY.title)}</h1>
+<h1 style="font-size:10pt; font-weight:bold; margin:3px; text-align:center">${escape(gallery.title)}</h1>
 ${forms}
 </div>
 </div>
