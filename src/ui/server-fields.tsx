@@ -43,6 +43,11 @@ export type ServerOptions = {
   ask: () => Promise<Said>;
   /** Where a change that could not be kept is said. */
   onFailed: (words: string) => void;
+  /**
+   * Origins that the tool lacks Firefox's leave for, beside the server's: the
+   * test of the connection asks for them in the same question.
+   */
+  alongside?: readonly string[];
 };
 
 /** The server's settings and its asking, for `ServerFields` and what else asks it. */
@@ -53,6 +58,7 @@ export function useServer({
   keep,
   ask,
   onFailed,
+  alongside = [],
 }: ServerOptions) {
   const { kept, drafts, setDrafts } = useDrafts<ServerSettings>(store);
   const [refusal, setRefusal] = useState("");
@@ -86,22 +92,21 @@ export function useServer({
   /**
    * Have the server asked now, with the fields as they stand. The leave to
    * reach its address is asked first, from the click itself, where it is not
-   * known to be given: Firefox asks the owner only for a request that a click
-   * made, and nothing may be awaited before it.
+   * known to be given, and that for `others` with it: Firefox asks the owner
+   * only for a request that a click made, and nothing may be awaited before it.
    */
-  function askNow() {
+  function askFor(others: readonly string[]) {
     if (!drafts) return;
     const address = taken(drafts.url);
     if (!address.ok || !address.url) {
       setRefusal(address.ok ? `Give ${name}'s address first.` : address.reason);
       return;
     }
-    const origins = leaveFor(address.url);
     const given = reach.url === address.url && reach.granted === true;
-    const leave =
-      origins && !given
-        ? browser.permissions.request({ origins }).catch(() => false)
-        : Promise.resolve(true);
+    const origins = [...(given ? [] : (leaveFor(address.url) ?? [])), ...others];
+    const leave = origins.length
+      ? browser.permissions.request({ origins }).catch(() => false)
+      : Promise.resolve(true);
     setRefusal("");
     setAnswer(null);
     setAsking(true);
@@ -132,7 +137,10 @@ export function useServer({
     askReach,
     asking,
     answer,
-    askNow,
+    /** Ask it again, as what is known of it is old. */
+    askNow: () => askFor([]),
+    /** Test the connection, as the tool is set up. */
+    test: () => askFor(alongside),
   };
 }
 
@@ -242,7 +250,7 @@ export function ServerFields({
             standing && <Standing tone={standing.tone}>{standing.words}</Standing>
           )}
         </div>
-        <Button variant="outline" disabled={asking} onClick={server.askNow}>
+        <Button variant="outline" disabled={asking} onClick={server.test}>
           <Plug />
           Test connection
         </Button>

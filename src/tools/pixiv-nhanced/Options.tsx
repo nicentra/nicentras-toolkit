@@ -1,10 +1,10 @@
-import { useEffect, useState } from "react";
-import { browser } from "wxt/browser";
-import { Button } from "@/ui/button";
+import { useState } from "react";
 import { FoundChoice, FoundFlag } from "@/ui/found-rows";
-import { Problem, Standing } from "@/ui/standing";
+import { LeavePart } from "@/ui/leave-part";
+import { Standing } from "@/ui/standing";
 import { ToolGroup } from "@/ui/tool-group";
 import { ToolPart, ToolSection } from "@/ui/tool-section";
+import { useLeave } from "@/ui/use-leave";
 import { LeftOff } from "./LeftOff";
 import type { LinkHost } from "./link";
 import { PreviewSettings } from "./PreviewSettings";
@@ -26,7 +26,7 @@ const LINK_HOSTS: Record<LinkHost, string> = {
  */
 export function PixivNhancedOptions() {
   const { kept, change } = useSettings();
-  const [leave, askLeave] = useLeave();
+  const leave = useLeave(SITE_ORIGINS);
   const [failure, setFailure] = useState<string | null>(null);
 
   const keep = (values: Partial<Settings>) => {
@@ -36,19 +36,11 @@ export function PixivNhancedOptions() {
 
   return (
     <ToolSection tool={PIXIV_NHANCED} ready={kept !== null}>
-      {leave === false && (
-        <ToolPart>
-          <Problem tone="warn">
-            Firefox does not let the extension into pixiv (www.pixiv.net), so there is
-            neither the preview nor the share button there, and Danbooru nHanced's
-            preview can neither share a work there nor say whether it is bookmarked: it
-            was taken away in the extension's permissions.
-          </Problem>
-          <Button size="sm" onClick={askLeave}>
-            Allow it on pixiv
-          </Button>
-        </ToolPart>
-      )}
+      <LeavePart leave={leave} button="Allow it on pixiv">
+        Firefox does not let the extension into pixiv (www.pixiv.net), so there is
+        neither the preview nor the share button there, and Danbooru nHanced's preview
+        can neither share a work there nor say whether it is bookmarked.
+      </LeavePart>
       {kept ? (
         <>
           <PreviewSettings kept={kept} keep={keep} />
@@ -84,38 +76,4 @@ export function PixivNhancedOptions() {
       </ToolPart>
     </ToolSection>
   );
-}
-
-/**
- * Whether Firefox lets the extension into pixiv, which the owner can take
- * away in `about:addons`, as it stands now; and what asks for it again, from
- * a click, before anything is awaited, as Firefox asks the owner only then.
- */
-function useLeave(): [boolean | null, () => void] {
-  const [leave, setLeave] = useState<boolean | null>(null);
-  useEffect(() => {
-    let gone = false;
-    const look = () => {
-      browser.permissions.contains({ origins: SITE_ORIGINS }).then(
-        (has) => {
-          if (!gone) setLeave(has);
-        },
-        () => undefined,
-      );
-    };
-    look();
-    browser.permissions.onAdded.addListener(look);
-    browser.permissions.onRemoved.addListener(look);
-    return () => {
-      gone = true;
-      browser.permissions.onAdded.removeListener(look);
-      browser.permissions.onRemoved.removeListener(look);
-    };
-  }, []);
-  const ask = () => {
-    browser.permissions
-      .request({ origins: SITE_ORIGINS })
-      .then(setLeave, () => undefined);
-  };
-  return [leave, ask];
 }

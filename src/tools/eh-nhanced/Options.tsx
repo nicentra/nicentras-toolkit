@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
-import { browser } from "wxt/browser";
-import { Button } from "@/ui/button";
+import { useCallback, useState } from "react";
 import { FoundFlag } from "@/ui/found-rows";
 
-import { Problem, Standing, type Tone } from "@/ui/standing";
+import { LeavePart } from "@/ui/leave-part";
+import { Standing, type Tone } from "@/ui/standing";
 import { ToolGroup } from "@/ui/tool-group";
 import { ToolPart, ToolSection } from "@/ui/tool-section";
+import { useLeave } from "@/ui/use-leave";
 import { LibrarySettings } from "./LibrarySettings";
 import {
   exportFile,
@@ -16,19 +16,11 @@ import {
 } from "./script-values";
 import { ScriptImport } from "./ScriptImport";
 import { getTransmission, type Settings, setTransmission } from "./settings";
-import { API_ORIGINS, SITE_ORIGINS } from "./site";
+import { ORIGINS } from "./site";
 import { type Say, TagLists } from "./TagLists";
 import { EH_NHANCED } from "./tool";
-import { TRACKER_ORIGINS } from "./torrent";
 import { TransmissionSettings } from "./TransmissionSettings";
 import { useSettings } from "./use-settings";
-
-/**
- * Where the tool needs Firefox's leave: the two sites, the API that suggests
- * artists and gives a gallery's title, and the tracker the torrents are
- * downloaded from.
- */
-const ORIGINS = [...SITE_ORIGINS, ...API_ORIGINS, ...TRACKER_ORIGINS];
 
 /**
  * EH nHanced's section of the options page: the query builder's option,
@@ -38,7 +30,7 @@ const ORIGINS = [...SITE_ORIGINS, ...API_ORIGINS, ...TRACKER_ORIGINS];
  */
 export function EhNhancedOptions() {
   const { kept, change } = useSettings();
-  const [leave, askLeave] = useLeave();
+  const leave = useLeave(ORIGINS);
   const [said, setSaid] = useState<{ tone: Tone; words: string } | null>(null);
   const say: Say = useCallback((tone, words) => setSaid({ tone, words }), []);
 
@@ -80,19 +72,11 @@ export function EhNhancedOptions() {
 
   return (
     <ToolSection tool={EH_NHANCED} ready={kept !== null}>
-      {leave === false && (
-        <ToolPart>
-          <Problem tone="warn">
-            Firefox does not let the extension into e-hentai.org and exhentai.org, to
-            the site's API that suggests artists, or to its tracker that serves the
-            torrents, so not all of this is there: it was taken away in the extension's
-            permissions.
-          </Problem>
-          <Button size="sm" onClick={askLeave}>
-            Allow it on E-Hentai
-          </Button>
-        </ToolPart>
-      )}
+      <LeavePart leave={leave} button="Allow it on E-Hentai">
+        Firefox does not let the extension into e-hentai.org and exhentai.org, to the
+        site's API that suggests artists, or to its tracker that serves the torrents, so
+        not all of this is there.
+      </LeavePart>
       {kept ? (
         <>
           <ToolGroup id="search" title="Search">
@@ -120,37 +104,4 @@ export function EhNhancedOptions() {
       </ToolPart>
     </ToolSection>
   );
-}
-
-/**
- * Whether Firefox lets the tool into the sites and to their API, which the
- * owner can take away in `about:addons`, as it stands now; and what asks for
- * it again, from a click, before anything is awaited, as Firefox asks the
- * owner only then.
- */
-function useLeave(): [boolean | null, () => void] {
-  const [leave, setLeave] = useState<boolean | null>(null);
-  useEffect(() => {
-    let gone = false;
-    const look = () => {
-      browser.permissions.contains({ origins: ORIGINS }).then(
-        (has) => {
-          if (!gone) setLeave(has);
-        },
-        () => undefined,
-      );
-    };
-    look();
-    browser.permissions.onAdded.addListener(look);
-    browser.permissions.onRemoved.addListener(look);
-    return () => {
-      gone = true;
-      browser.permissions.onAdded.removeListener(look);
-      browser.permissions.onRemoved.removeListener(look);
-    };
-  }, []);
-  const ask = () => {
-    browser.permissions.request({ origins: ORIGINS }).then(setLeave, () => undefined);
-  };
-  return [leave, ask];
 }
