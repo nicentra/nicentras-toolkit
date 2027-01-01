@@ -222,6 +222,54 @@ html.nexh-ui {
     overflow-wrap: anywhere;
   }
 
+  /* ---- The marks before the titles ------------------------------------------ */
+  /*
+   * Out of the flow, where it would stand before the title; the code moves it
+   * onto the title's first line, whose words make room for it. In Minimal the
+   * site has the title at 99.
+   */
+  .nexh-mark {
+    position: absolute;
+    z-index: 100;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 1px 7px;
+    border: 0;
+    border-radius: 4px;
+    color: #fff;
+    font:
+      bold 12px/16px Arial,
+      Helvetica,
+      sans-serif;
+    text-indent: 0;
+    white-space: nowrap;
+  }
+  .nexh-mark .nexh-icon {
+    width: 13px;
+    height: 13px;
+  }
+  .nexh-mark-sent {
+    background: #5c0d11;
+  }
+  /* No higher than the one line of a row there. */
+  .gltm .nexh-mark {
+    padding: 0 6px;
+    font-size: 11px;
+    line-height: 16px;
+  }
+  .nexh-marked {
+    text-indent: var(--nexh-room);
+  }
+  .nexh-cut {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: var(--nexh-lines);
+  }
+
   /* ---- A gallery's page ----------------------------------------------------- */
   .nexh-gallery-status {
     text-align: left;

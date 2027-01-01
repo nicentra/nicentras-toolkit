@@ -3,8 +3,8 @@
 // Where the page has the site's search (`#f_search` in a form): the submit
 // hook and the "Query Builder" button. Where it has a list of galleries, a
 // button of each that sends its torrent to Transmission; on a gallery's page,
-// the pop-up of its torrents; on a gallery's torrents page, a button of each
-// torrent. Wherever it acts, the gear that opens the tool's settings.
+// the pop-up of its torrents; on both, the marks of the galleries that were
+// sent; on a gallery's torrents page, a button of each torrent. Wherever it acts, the gear that opens the tool's settings.
 import { Settings as Gear } from "lucide";
 import { h } from "@/page/h";
 import { counted } from "../lists";
@@ -15,6 +15,7 @@ import { openQueryBuilder } from "./builder";
 import { installGalleryLink } from "./gallery";
 import { type Kept, readKept } from "./kept";
 import { installListButtons } from "./list";
+import { installMarks } from "./marks";
 import { icon, say, siteButton } from "./parts";
 import { installTorrentButtons } from "./torrents";
 
@@ -25,10 +26,11 @@ export async function start(): Promise<void> {
     installGear();
     return;
   }
-  // These read nothing that is kept, and wait for nothing.
+  // Nothing waits for these: the marks come once what is kept is read.
   const hasList = installListButtons();
   const hasGallery = installGalleryLink();
-  if (hasList || hasGallery) {
+  const hasMarks = installMarks();
+  if (hasList || hasGallery || hasMarks) {
     document.documentElement.classList.add("nexh-ui");
     installGear();
   }
