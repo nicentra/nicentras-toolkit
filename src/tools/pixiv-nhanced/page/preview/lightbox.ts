@@ -669,6 +669,10 @@ export function createLightbox({
         // Held down, it would turn and turn.
         if (!event.repeat) void toggleBookmark();
         break;
+      case "share":
+        // Held down, it would share, and then take the share back.
+        if (!event.repeat) share.button.click();
+        break;
     }
   }
 

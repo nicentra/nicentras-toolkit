@@ -24,7 +24,7 @@ export function PreviewSettings({
     <ToolGroup
       id="preview"
       title="Preview"
-      blurb="A work over the whole page, from its thumbnail anywhere pixiv lists works: ← and → go from work to work, ↓, ↑ and the wheel from image to image, and Esc closes it. Its share button goes by the settings below."
+      blurb="A work over the whole page, from its thumbnail anywhere pixiv lists works: ← and →, or A and D, go from work to work; ↑ and ↓, or W and S, and the wheel from image to image; and Esc closes it. Its share button, or E, goes by the settings below."
     >
       <FoundFlag
         label="Open when hovering over a thumbnail"
