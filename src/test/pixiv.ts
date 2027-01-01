@@ -169,6 +169,11 @@ ${script}
 export type PixivBehaviour = {
   /** How long, in ms, the page's code takes no click: it is not running yet. */
   readyAfter?: number;
+  /**
+   * Whether the page's code waits for a timer and a frame before it asks
+   * whether the artist is followed, and before it draws Follow.
+   */
+  waits?: boolean;
 };
 
 /**
@@ -179,8 +184,12 @@ export type PixivBehaviour = {
  */
 export function pixivScript(
   document: Document,
-  { readyAfter = 0 }: PixivBehaviour = {},
+  { readyAfter = 0, waits = false }: PixivBehaviour = {},
 ): () => void {
+  const later = (go: () => void) => {
+    if (waits) setTimeout(() => requestAnimationFrame(() => go()), 0);
+    else go();
+  };
   const ready = Date.now() + readyAfter;
   const words =
     document.documentElement.lang === "ja"
@@ -222,7 +231,7 @@ export function pixivScript(
         .then(
           (response) => response.json() as Promise<{ body?: { isFollowed?: boolean } }>,
         )
-        .then((answer) => draw(button, answer.body?.isFollowed === true));
+        .then((answer) => later(() => draw(button, answer.body?.isFollowed === true)));
     }
   };
 
@@ -259,7 +268,7 @@ export function pixivScript(
                 format: "json",
               }).toString(),
             ).then((answer) => Array.isArray(answer) && answer.length === 0)
-      ).then((took) => draw(follow, took ? !followed : followed));
+      ).then((took) => later(() => draw(follow, took ? !followed : followed)));
       return;
     }
     const heart = target.closest("button.gtm-main-bookmark");
@@ -300,7 +309,7 @@ export function pixivScript(
     }
   };
   document.addEventListener("click", onClick);
-  learn();
+  later(learn);
   return () => document.removeEventListener("click", onClick);
 }
 

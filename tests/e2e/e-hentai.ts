@@ -10,12 +10,13 @@
 // made-up torrent only to a browser signed in to it.
 import type { IncomingMessage, RequestListener, ServerResponse } from "node:http";
 import {
+  addressOf,
   type EHentaiHost,
-  GALLERY,
+  GALLERIES,
   galleryPage,
   gdataAnswer,
+  LIST_VIEWS,
   searchPage,
-  TORRENTS,
   torrentFile,
   torrentsPage,
 } from "../../src/test/e-hentai.ts";
@@ -66,15 +67,31 @@ function send(response: ServerResponse, status: number, type: string, body: stri
   response.end(body);
 }
 
+/** The made-up gallery of a number. */
+const named = (number: string | null | undefined) =>
+  GALLERIES.find(({ gid }) => String(gid) === number);
+
 /** What answers a host of the two sites: its search, a gallery's torrents, a gallery. */
 function site(host: EHentaiHost, visited: Visit[]): RequestListener {
   return (request, response) => {
     const asked = new URL(request.url ?? "/", `https://${host}`);
     let html: string | null = null;
     if (asked.pathname === "/")
-      html = searchPage({ host, query: asked.searchParams.get("f_search") ?? "" });
-    else if (asked.pathname === "/gallerytorrents.php") html = torrentsPage({ host });
-    else if (asked.pathname.startsWith("/g/")) html = galleryPage({ host });
+      html = searchPage({
+        host,
+        query: asked.searchParams.get("f_search") ?? "",
+        // The site's own address of a view: `/?inline_set=dm_e`.
+        view: LIST_VIEWS.find(
+          (view) => asked.searchParams.get("inline_set") === `dm_${view}`,
+        ),
+      });
+    else if (asked.pathname === "/gallerytorrents.php")
+      html = torrentsPage({
+        host,
+        gallery: named(asked.searchParams.get("gid")),
+      });
+    else if (asked.pathname.startsWith("/g/"))
+      html = galleryPage({ host, gallery: named(asked.pathname.split("/")[2]) });
     // Only its pages are written down: not the icon Firefox asks for.
     if (!html) {
       send(response, 404, "text/plain", "Not Found");
@@ -137,7 +154,7 @@ function api(asked: ApiAsk[]): RequestListener {
 }
 
 /**
- * What answers the tracker: a torrent of the gallery, at
+ * What answers the tracker: a torrent of a made-up gallery, at
  * `/get/<gid>/<key>/<hash>.torrent`, to a browser that sends its cookie of
  * the sign-in; to any other, a page that is no torrent, as a site answers
  * one that is not signed in.
@@ -145,8 +162,8 @@ function api(asked: ApiAsk[]): RequestListener {
 function tracker(downloads: Download[]): RequestListener {
   return (request, response) => {
     const path = new URL(request.url ?? "/", `https://${TRACKER}`).pathname;
-    const torrent = TORRENTS.find(
-      ({ key, hash }) => path === `/get/${GALLERY.gid}/${key}/${hash}.torrent`,
+    const torrent = GALLERIES.flatMap(({ torrents }) => torrents).find(
+      (one) => addressOf(one) === `https://${TRACKER}${path}`,
     );
     if (!torrent) {
       send(response, 404, "text/plain", "Not Found");

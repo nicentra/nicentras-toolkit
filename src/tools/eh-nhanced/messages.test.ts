@@ -3,7 +3,13 @@ import { browser } from "wxt/browser";
 import { fakeBrowser } from "wxt/testing/fake-browser";
 import contentScript from "../../entrypoints/eh-nhanced.content";
 import { promised } from "../../test/browser";
-import { GALLERY, gdataAnswer, TORRENTS, torrentFile } from "../../test/e-hentai";
+import {
+  GALLERY,
+  gdataAnswer,
+  TORRENTS,
+  torrentFile,
+  UPDATED,
+} from "../../test/e-hentai";
 import { fakeTransmission } from "../../test/fake-transmission";
 import { fakePorts } from "../../test/ports";
 import {
@@ -178,10 +184,17 @@ async function standIns() {
   const url = "http://localhost:9091/transmission/rpc";
   await settings.setTransmission({ url, username: "owner", password: PASSWORD });
   vi.spyOn(promised.permissions, "contains").mockResolvedValue(true);
-  return fakeTransmission(url, { username: "owner", password: PASSWORD }, (address) => {
-    if (address === ADDRESS) return new Response(torrentFile(TORRENT.name));
-    return new Response(gdataAnswer(GALLERY.gid, GALLERY.token));
-  });
+  return fakeTransmission(
+    url,
+    { username: "owner", password: PASSWORD },
+    (address, init) => {
+      if (address === ADDRESS) return new Response(torrentFile(TORRENT.name));
+      const { gidlist } = JSON.parse(init.body as string) as {
+        gidlist: [[number, string]];
+      };
+      return new Response(gdataAnswer(...gidlist[0]));
+    },
+  );
 }
 
 /**
@@ -249,6 +262,24 @@ describe("a torrent sent over a port", () => {
     ]);
   });
 
+  it("is not sent where it is another gallery's, whatever gallery the page names", async () => {
+    const transmission = await standIns();
+
+    const { heard } = await overPort({
+      ...SEND,
+      gid: String(UPDATED.gid),
+      token: UPDATED.token,
+    });
+
+    expect(heard.at(-1)).toEqual({
+      failed:
+        "Not sent: this is a torrent of another gallery. The site's API does not list it for this one.",
+    });
+    expect(transmission.requests.map(({ address }) => address)).toEqual([
+      "https://api.e-hentai.org/api.php",
+    ]);
+  });
+
   it("is said to the page as the steps come, and ends with what came of it", async () => {
     await standIns();
     listen();
@@ -292,7 +323,6 @@ describe("a torrent sent over a port", () => {
       "an address that is no torrent",
       { ...SEND, url: ADDRESS.replace(".torrent", ".zip") },
     ],
-    ["a torrent of another gallery", { ...SEND, gid: "7654321" }],
     ["a gallery that is no number", { ...SEND, gid: "1234567x" }],
     ["a token of another form", { ...SEND, token: "0A1B2C3D4E" }],
     ["a token too long", { ...SEND, token: `${GALLERY.token}0` }],
