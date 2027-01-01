@@ -129,7 +129,7 @@ It is built and tested against a stand-in of Twitter, made after Twitter's page 
 3. The three addresses of the link, each pasted into Discord: x.com, fixupx.com and fixvx.com.
 4. A post in the timeline, and one that quotes another: the link is the post's own.
 5. The bar's buttons stand where they stand with the extension turned off, in the timeline and on a post's own page, and the share button is between Like and what comes after it. Where they stand in the timeline was measured in a picture, and how Twitter's page is built there is inferred.
-6. The button under the pointer, pressed or with the focus, and the note, have the colour you chose for Twitter (its "Customize your view"), also once you choose another without loading the page again. That the page shows that colour was seen in a picture, and where it says it is inferred: where the tool does not find it, they are Twitter's blue.
+6. The button under the pointer, pressed or with the focus, and the note, have the colour you chose for Twitter, also once you choose another without loading the page again. That the page shows that colour was seen in a picture, and where it says it is inferred: where the tool does not find it, they are Twitter's blue.
 
 Danbooru nHanced's share button has Twitter nHanced share a post on Twitter too, by its settings, in the extension's hidden tab: see "Danbooru nHanced".
 
