@@ -6,12 +6,15 @@ import {
   addressOf,
   GALLERY,
   gdataAnswer,
+  OUTDATED,
+  searchPage,
   type StandInGallery,
   type StandInTorrent,
   TORRENTS,
   torrentFile,
   torrentsPage,
   UPDATED,
+  WITHOUT,
 } from "../../../test/e-hentai";
 import { fakeTransmission } from "../../../test/fake-transmission";
 import { fakePorts } from "../../../test/ports";
@@ -20,7 +23,7 @@ import { listen } from "../messages";
 import * as settings from "../settings";
 import type { TorrentAsk } from "../torrent";
 import { start } from "./main";
-import { installTorrentButtons } from "./torrents";
+import { askTorrents, installTorrentButtons, readTorrents } from "./torrents";
 
 const PAGE = `/gallerytorrents.php?gid=${GALLERY.gid}&t=${GALLERY.token}`;
 
@@ -108,26 +111,31 @@ describe("the buttons of a gallery's torrents", () => {
     shown();
     let steps: (words: string) => void = () => undefined;
     let end: (words: string) => void = () => undefined;
-    installTorrentButtons(
-      (_ask, onStep) =>
+    const asked = vi.fn(
+      (_ask: TorrentAsk, onStep: (words: string) => void) =>
         new Promise<string>((resolve) => {
           steps = onStep;
           end = resolve;
         }),
     );
+    installTorrentButtons(asked);
     const [torrent] = TORRENTS;
 
     fireEvent.click(buttonOf(torrent));
     steps("Downloading torrent…");
 
-    expect(buttonOf(torrent)).toBeDisabled();
+    expect(buttonOf(torrent)).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(buttonOf(torrent));
+    expect(asked).toHaveBeenCalledTimes(1);
     expect(lineOf(torrent)).toHaveTextContent("Downloading torrent…");
     expect(lineOf(torrent)).not.toHaveClass("done");
     expect(lineOf(torrent)).toHaveAttribute("role", "status");
 
     end('Added as "the name".');
 
-    await vi.waitFor(() => expect(buttonOf(torrent)).toBeEnabled());
+    await vi.waitFor(() =>
+      expect(buttonOf(torrent)).toHaveAttribute("aria-disabled", "false"),
+    );
     expect(lineOf(torrent)).toHaveTextContent('Added as "the name".');
     expect(lineOf(torrent)).toHaveClass("done");
     expect(lineOf(torrent)).not.toHaveClass("error");
@@ -146,7 +154,7 @@ describe("the buttons of a gallery's torrents", () => {
       expect(lineOf(torrent)).toHaveTextContent("Torrent download failed (HTTP 404)."),
     );
     expect(lineOf(torrent)).toHaveClass("error");
-    expect(buttonOf(torrent)).toBeEnabled();
+    expect(buttonOf(torrent)).toHaveAttribute("aria-disabled", "false");
   });
 
   it("say where a link goes that the extension does not send, and ask nothing, the rest of its address left out", async () => {
@@ -178,7 +186,7 @@ describe("the buttons of a gallery's torrents", () => {
     expect(lineOf(first)).not.toHaveTextContent("accountkey");
     expect(lineOf(first)).toHaveClass("error");
     expect(lineOf(second)).toHaveTextContent("this link goes to ehtracker.org/get/….");
-    expect(buttonOf(first)).toBeEnabled();
+    expect(buttonOf(first)).toHaveAttribute("aria-disabled", "false");
   });
 
   it("ask for a torrent with the number of the gallery's first version, which the background script looks into", () => {
@@ -237,5 +245,87 @@ describe("the buttons of a gallery's torrents", () => {
     expect(transmission.added).toEqual([
       { metainfo: expect.any(String), downloadDir: "/downloads" },
     ]);
+  });
+});
+
+describe("a gallery's torrents, read from the site's page of them", () => {
+  const read = (html: string) =>
+    readTorrents(new DOMParser().parseFromString(html, "text/html"));
+
+  it("are each with what the site says of it, the outdated ones told from the others", () => {
+    expect(read(torrentsPage({ gallery: UPDATED }))).toEqual({
+      heading: UPDATED.title,
+      torrents: [
+        expect.objectContaining({
+          name: "[Paper Crane] Landscapes Vol. 3 (new).zip",
+          url: addressOf(UPDATED.torrents[0]),
+          posted: "2026-12-31 17:02",
+          size: "348.9 MiB",
+          seeds: "2",
+          peers: "12",
+          outdated: false,
+        }),
+        expect.objectContaining({
+          name: "[Paper Crane] Landscapes Vol. 3 (first).zip",
+          url: addressOf(UPDATED.torrents[1]),
+          outdated: true,
+        }),
+      ],
+    });
+  });
+
+  it("are several, one that is outdated, or none", () => {
+    const outdated = (gallery: StandInGallery) =>
+      read(torrentsPage({ gallery }))?.torrents.map((torrent) => torrent.outdated);
+
+    expect(outdated(GALLERY)).toEqual([false, false]);
+    expect(outdated(OUTDATED)).toEqual([true]);
+    expect(outdated(WITHOUT)).toEqual([]);
+  });
+
+  it.each([
+    ["a login", "<html><body><form><input name='UserName'></form></body></html>"],
+    ["the search", searchPage()],
+    ["an empty answer", ""],
+  ])("are not read from %s", (_, html) => {
+    expect(read(html)).toBeNull();
+  });
+
+  it("are asked for at the site one is on, with its session, and read", async () => {
+    const asked = vi.fn(async (_address: string, _init?: RequestInit) =>
+      Promise.resolve(new Response(torrentsPage())),
+    );
+    vi.stubGlobal("fetch", asked);
+
+    const { torrents } = await askTorrents({
+      gid: String(GALLERY.gid),
+      token: GALLERY.token,
+    });
+
+    expect(torrents).toHaveLength(2);
+    expect(asked.mock.calls).toEqual([
+      [
+        `${location.origin}${PAGE}`,
+        expect.objectContaining({ credentials: "same-origin" }),
+      ],
+    ]);
+  });
+
+  it.each([
+    ["the site did not answer.", () => Promise.reject(new TypeError("NetworkError"))],
+    [
+      "the site answered with an error (HTTP 503).",
+      () => Promise.resolve(new Response("", { status: 503 })),
+    ],
+    [
+      "the site answered with another page.",
+      () => Promise.resolve(new Response("<html>Please log in.</html>")),
+    ],
+  ])("say that they could not be read: %s", async (why, answer) => {
+    vi.stubGlobal("fetch", answer);
+
+    await expect(askTorrents({ gid: "1", token: GALLERY.token })).rejects.toThrow(
+      `The gallery's torrents could not be read: ${why}`,
+    );
   });
 });

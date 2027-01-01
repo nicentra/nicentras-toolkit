@@ -32,6 +32,7 @@ import {
 import { autocomplete, type Suggestion } from "./autocomplete";
 import type { Kept } from "./kept";
 import {
+  dress,
   flashInvalid,
   say,
   section,
@@ -117,7 +118,6 @@ export function openQueryBuilder({ field, form, kept, suggest }: BuilderParts): 
     for (const part of parts) part.render();
   });
 
-  const cs = getComputedStyle(document.body);
   const modal = openModal({
     className: "nexh-dialog",
     label: "nexh_title",
@@ -149,9 +149,7 @@ export function openQueryBuilder({ field, form, kept, suggest }: BuilderParts): 
     onClose: stop,
   });
   modal.dialog.id = "nexh_panel";
-  modal.dialog.style.background = cs.backgroundColor || "#fff";
-  modal.dialog.style.color = cs.color || "#000";
-  modal.dialog.style.border = `1px solid ${cs.color || "#000"}`;
+  dress(modal.dialog);
 
   notify();
 }

@@ -16,6 +16,10 @@ export type StandInTorrent = {
   readonly gid: number;
   readonly key: string;
   readonly hash: string;
+  readonly posted: string;
+  readonly size: string;
+  readonly seeds: number;
+  readonly peers: number;
   /** Whether it is of an older version of the gallery: "Outdated Torrents:". */
   readonly outdated?: true;
 };
@@ -40,12 +44,25 @@ export const GALLERY = {
   token: "0a1b2c3d4e",
   title: TITLE,
   torrents: [
-    { name: `${TITLE}.zip`, gid: 1234567, key: "standinkey0001", hash: "1".repeat(40) },
+    {
+      name: `${TITLE}.zip`,
+      gid: 1234567,
+      key: "standinkey0001",
+      hash: "1".repeat(40),
+      posted: "2026-12-20 12:00",
+      size: "51.20 MiB",
+      seeds: 3,
+      peers: 1,
+    },
     {
       name: `${TITLE}-1280x.zip`,
       gid: 1234567,
       key: "standinkey0002",
       hash: "2".repeat(40),
+      posted: "2026-12-20 12:30",
+      size: "14.06 MiB",
+      seeds: 12,
+      peers: 0,
     },
   ],
 } as const satisfies StandInGallery;
@@ -70,19 +87,62 @@ export const UPDATED = {
       gid: 1300001,
       key: "standinkey0003",
       hash: "3a".repeat(20),
+      posted: "2026-12-31 17:02",
+      size: "348.9 MiB",
+      seeds: 2,
+      peers: 12,
     },
     {
       name: `${UPDATED_TITLE} (first).zip`,
       gid: 1300001,
       key: "standinkey0004",
       hash: "4b".repeat(20),
+      posted: "2026-08-02 09:12",
+      size: "321.3 MiB",
+      seeds: 1,
+      peers: 0,
       outdated: true,
     },
   ],
 } as const satisfies StandInGallery;
 
-/** Every made-up gallery: what the API answers of, and the tracker has the torrents of. */
-export const GALLERIES: readonly StandInGallery[] = [GALLERY, UPDATED];
+const OLD_TITLE = "[Stand-in Studio] Train Stations of a Small Country";
+
+/** A gallery whose torrents are all of an older version of it. */
+export const OUTDATED = {
+  gid: 1300005,
+  token: "a1b2c3d4e5",
+  title: OLD_TITLE,
+  torrents: [
+    {
+      name: `${OLD_TITLE}.zip`,
+      gid: 1300004,
+      key: "standinkey0005",
+      hash: "5c".repeat(20),
+      posted: "2026-07-14 20:15",
+      size: "310.4 MiB",
+      seeds: 4,
+      peers: 1,
+      outdated: true,
+    },
+  ],
+} as const satisfies StandInGallery;
+
+/** A gallery without a torrent: its arrow is grey, and no link. */
+export const WITHOUT = {
+  gid: 1300007,
+  token: "99887766aa",
+  title: "[Example Inkwell] How to Draw Clouds [English]",
+  torrents: [],
+} as const satisfies StandInGallery;
+
+/** Every made-up gallery, in the list's order: what the API answers of, and the tracker has the torrents of. */
+export const GALLERIES: readonly StandInGallery[] = [
+  GALLERY,
+  UPDATED,
+  WITHOUT,
+  OUTDATED,
+];
 
 /**
  * The made-up gallery's titles as the site's API gives them (`gdata`), with
@@ -169,6 +229,52 @@ function popUp(URL,w,h) {
 function search_presubmit(){var a=document.getElementById("f_search");a.value||a.setAttribute("disabled",1);}
 </script>`;
 
+/**
+ * The list in its views, and a gallery's head: Compact as measured in a
+ * picture of the real one (2027-01-01), and the others as they are remembered,
+ * but for what of the site's style sheet the tool has to get past: in Minimal,
+ * the arrow's cell with its width and its `!important`, and the title above
+ * what else is in its cell.
+ */
+const LIST_STYLE = `
+  .itg { box-sizing: border-box; width: 100%; margin: 10px auto; }
+  table.itg { border: 2px solid; border-collapse: collapse; }
+  .itg a { text-decoration: none; }
+  .itg th { padding: 3px 4px; text-align: left; }
+  .itg > tbody > tr > td { padding: 2px 4px; border-top: 1px solid #8884; }
+  .itg > tbody > tr:nth-child(odd) > td { background: #8881; }
+  .glthumb, .glcut { display: none; }
+  .cn, .cs { width: 100px; margin: auto; border-radius: 3px; background: #0bb6c6; color: #fff; font-weight: bold; line-height: 20px; }
+  .cn { line-height: 35px; }
+  .ir { display: inline-block; width: 80px; height: 16px; background: linear-gradient(90deg, #d9a200 80%, #8886 80%); }
+  .gldown { display: inline-block; width: 16px; height: 16px; margin-left: 8px; }
+  .gldown img { width: 16px; height: 16px; }
+  .glink { font-size: 11pt; }
+  .glname { text-align: left; }
+  .gt, .gtl { display: inline-block; margin: 2px 4px 2px 0; padding: 0 4px; border: 1px solid; border-radius: 5px; font-weight: bold; }
+  .gl2c { width: 125px; line-height: 20px; }
+  .gl6m { width: 15px; padding: 0 5px !important; }
+  .gl6m .gldown { width: 15px; height: 15px; margin: 0; }
+  .gl3m > a > div { position: relative; z-index: 99; }
+  .gltm .glink { max-height: 17px; overflow: hidden; }
+  .gltm td { white-space: nowrap; }
+  .gltm .gl3m { width: 100%; white-space: normal; }
+  .gl1e > div, .gl3t { position: relative; overflow: hidden; margin: auto; background: #8883; }
+  .gl2e > div { display: flex; text-align: left; }
+  .gl3e { width: 120px; flex-shrink: 0; text-align: center; }
+  .gl3e > div { margin: 0 auto 8px; }
+  .gl3e > .gldown { display: block; }
+  .gl4e { padding-left: 12px; }
+  .gld { display: grid; grid-template-columns: repeat(4, 1fr); }
+  .gl1t { padding: 4px 0; border: 1px solid #8884; }
+  .gl4t { height: 34px; overflow: hidden; text-align: center; }
+  .gl5t { width: 250px; margin: 4px auto; }
+  .gl5t > div { display: flex; justify-content: space-between; align-items: center; margin-top: 4px; }
+  .gm { display: flex; width: 98%; margin: 10px auto; padding: 10px 0; }
+  .gm h1 { flex: 1; font-size: 12pt; }
+  #gd5 { width: 170px; text-align: left; }
+  #gd5 p { margin: 8px 4px; }`;
+
 /** The few colours of each site that the tool takes from the page, and stands on. */
 function style(host: EHentaiHost): string {
   // `ground` is the page's over the body's, as both sites' searches have it.
@@ -181,7 +287,8 @@ function style(host: EHentaiHost): string {
   a { color: ${text}; }
   input[type="text"], input[type="button"], input[type="submit"], select { background: ${field}; color: ${text}; border: 1px solid ${text}; border-radius: 3px; margin: 3px 1px; padding: 1px 3px; font-size: 9pt; }
   .ido { width: 98%; margin: 0 auto; }
-  .ido, .stuffbox { background: ${ground}; }
+  .ido, .stuffbox, .gm { background: ${ground}; }
+${LIST_STYLE}
 </style>`;
 }
 
@@ -198,22 +305,92 @@ ${body}
 </body></html>`;
 }
 
+/** The views of the list, as the site names them in its address (`inline_set=dm_l`): Minimal, Minimal+, Compact, Extended, Thumbnail. */
+export const LIST_VIEWS = ["m", "p", "l", "e", "t"] as const;
+export type ListView = (typeof LIST_VIEWS)[number];
+
+const drawn = (svg: string) =>
+  `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">${svg}</svg>`)}`;
+const arrowIn = (colour: string) =>
+  drawn(
+    `<circle cx="8" cy="8" r="8" fill="${colour}"/><path d="M8 4v8M5 9l3 3 3-3" stroke="#fff" fill="none"/>`,
+  );
+
+/**
+ * The galleries as the site lists them in a view, built after the real
+ * markup (signed out, 2027-01-01): a table, or in Thumbnail a box of boxes.
+ */
+function listOf(host: EHentaiHost, view: ListView): string {
+  const site = `https://${host}`;
+  const row = ({ gid, token, title, torrents }: StandInGallery) => {
+    const window = `${site}/gallerytorrents.php?gid=${gid}&amp;t=${token}`;
+    const gallery = `${site}/g/${gid}/${token}/`;
+    const arrow = `<div class="gldown">${
+      torrents.length
+        ? `<a href="${window}" onclick="return popUp('${window}', 610, 590)" rel="nofollow"><img src="${arrowIn("#4c9a00")}" alt="T" title="Show torrents"></a>`
+        : `<img src="${arrowIn("#aaa")}" alt="T" title="No torrents available">`
+    }</div>`;
+    const category = (size: "cn" | "cs") => `<div class="${size} ct9">Non-H</div>`;
+    const posted = `<div id="posted_${gid}">2026-12-20 12:00</div>`;
+    const stars = `<div class="ir" style="opacity:1"></div>`;
+    const pages = "<div>24 pages</div>";
+    const uploader = `<div><a href="${site}/uploader/example">example</a></div>`;
+    const name = `<div class="glink">${escape(title)}</div>`;
+    const tags = (className: string) =>
+      ["english", "artbook", "full color"]
+        .map((tag) => `<div class="${className}" title="other:${tag}">${tag}</div>`)
+        .join("");
+    const picture = `<a href="${gallery}"><img style="height:354px;width:250px;top:-7px" alt="" src="${drawn("")}"></a>`;
+    if (view === "t")
+      return `<div class="gl1t"><a href="${gallery}"><div class="gl4t glname glink">${escape(title)}</div></a><div class="gl3t" style="height:340px;width:250px">${picture}</div><div class="gl5t"><div>${category("cs")}${posted}</div><div>${stars}${pages}${arrow}</div></div></div>`;
+    if (view === "e")
+      return `<tr><td class="gl1e" style="width:250px"><div style="height:340px;width:250px">${picture}</div></td><td class="gl2e"><div><div class="gl3e">${category("cn")}${posted}${stars}${uploader}${pages}${arrow}</div><a href="${gallery}"><div class="gl4e glname" style="min-height:348px">${name}<div><table><tbody><tr><td class="tc">other:</td><td>${tags("gtl")}</td></tr></tbody></table></div></div></a></div></td></tr>`;
+    if (view === "l")
+      return `<tr><td class="gl1c glcat">${category("cn")}</td><td class="gl2c"><div class="glcut"></div><div class="glthumb"></div><div>${posted}${stars}${arrow}</div></td><td class="gl3c glname"><a href="${gallery}">${name}<div>${tags("gt")}</div></a></td><td class="gl4c glhide">${uploader}${pages}</td></tr>`;
+    return `<tr><td class="gl1m glcat">${category("cs")}</td><td class="gl2m"><div class="glcut"></div><div class="glthumb"></div>${posted}</td><td class="gl6m">${arrow}</td><td class="gl3m glname"><a href="${gallery}">${name}</a></td><td class="gl4m">${stars}</td><td class="gl5m glhide">${uploader}</td></tr>`;
+  };
+  const rows = GALLERIES.map(row).join("");
+  if (view === "t") return `<div class="itg gld">${rows}</div>`;
+  const [name, heads] = {
+    m: ["gltm", ["", "Published", "", "Title", "", "Uploader"]],
+    p: ["gltm", ["", "Published", "", "Title", "", "Uploader"]],
+    l: ["gltc", ["", "Published", "Title", "Uploader"]],
+    e: ["glte", []],
+  }[view] as [string, string[]];
+  const head = heads.length
+    ? `<tr>${heads.map((words) => `<th>${words}</th>`).join("")}</tr>`
+    : "";
+  return `<table class="itg ${name}"><tbody>${head}${rows}</tbody></table>`;
+}
+
 /** The search page, `/?f_search=…`: the form, what it found, and a link to the next page. */
 export function searchPage({
   host = "e-hentai.org",
   query = "",
-}: { host?: EHentaiHost; query?: string } = {}): string {
+  view = "l",
+  search = true,
+}: {
+  host?: EHentaiHost;
+  query?: string;
+  view?: ListView;
+  /** Whether the page has the search, which a page such as the popular ones' has not. */
+  search?: boolean;
+} = {}): string {
   const site = `https://${host}`;
   const next = `${site}/?f_search=${encodeURIComponent(query)}&amp;next=${GALLERY.gid}`;
   return page(
     host,
     "E-Hentai Galleries - The Free Hentai Doujinshi, Manga and Image Gallery System",
     `<div class="ido">
-<div id="toppane">
+${
+  search
+    ? `<div id="toppane">
 <h1 class="ih">E-Hentai Galleries: The Free Hentai Doujinshi, Manga and Image Gallery System</h1><div id="searchbox" class="idi"><form action="${site}/" method="get" style="margin:0px; padding:0px"><input type="hidden" id="f_cats" name="f_cats" value="0" disabled="disabled"><div><input type="text" id="f_search" name="f_search" placeholder="Search Keywords" value="${escape(query)}" size="90" maxlength="200"><input type="submit" value="Search" onclick="search_presubmit()"><input type="button" value="Clear" onclick="top.location.href='${site}/'; return false"></div></form></div>
-</div>
-<div class="searchtext"><p>Found 1 result. </p></div>
-<table class="itg gltc"><tbody><tr><th></th><th>Published</th><th>Title</th></tr><tr><td class="gl1c glcat"><div class="cn ct2">Doujinshi</div></td><td class="gl2c"><div id="posted_${GALLERY.gid}">2026-12-20 12:00</div></td><td class="gl3c glname"><a href="${site}/g/${GALLERY.gid}/${GALLERY.token}/"><div class="glink">${escape(GALLERY.title)}</div></a></td></tr></tbody></table>
+</div>`
+    : ""
+}
+<div class="searchtext"><p>Found ${GALLERIES.length} results. </p></div>
+${listOf(host, view)}
 <div class="searchnav"><div><a id="dnext" href="${next}">Next &gt;</a></div></div>
 </div>`,
   );
@@ -231,7 +408,7 @@ export function torrentsPage({
 <div style="margin:10px 5px; padding:3px; border:1px solid #C7B5A3">
 <input type="hidden" name="gtid" value="${1000 + at}">
 <table style="width:99%"><tbody>
-<tr><td style="width:180px"><span style="font-weight:bold">Posted:</span> <span>2026-12-20 12:00</span></td><td style="width:150px"><span style="font-weight:bold">Size:</span> 51.20 MiB</td><td></td><td style="width:80px"><span style="font-weight:bold">Seeds:</span> 1</td><td style="width:80px"><span style="font-weight:bold">Peers:</span> 0</td><td style="width:100px; text-align:center"><span style="font-weight:bold">Downloads:</span> 9</td></tr>
+<tr><td style="width:180px"><span style="font-weight:bold">Posted:</span> <span${torrent.outdated ? ' style="color:red"' : ""}>${torrent.posted}</span></td><td style="width:150px"><span style="font-weight:bold">Size:</span> ${torrent.size}</td><td></td><td style="width:80px"><span style="font-weight:bold">Seeds:</span> ${torrent.seeds}</td><td style="width:80px"><span style="font-weight:bold">Peers:</span> ${torrent.peers}</td><td style="width:100px; text-align:center"><span style="font-weight:bold">Downloads:</span> 9</td></tr>
 <tr><td colspan="5"><span style="font-weight:bold">Uploader:</span> stand-in</td><td rowspan="2" style="width:100px; text-align:center"><input type="submit" name="torrent_info" value="Information" style="width:80px"></td></tr>
 <tr><td colspan="5"> &nbsp; <a href="${address}" onclick="document.location='${address}'; return false">${escape(torrent.name)}</a></td></tr>
 </tbody></table>
@@ -240,12 +417,14 @@ export function torrentsPage({
   };
   const current = gallery.torrents.filter((torrent) => !torrent.outdated);
   const outdated = gallery.torrents.filter((torrent) => torrent.outdated);
-  const forms = [
-    current.map(form).join("\n"),
-    outdated.length
-      ? `<p style="font-weight:bold; text-align:center">Outdated Torrents:</p>\n${outdated.map((torrent, at) => form(torrent, current.length + at)).join("\n")}`
-      : "",
-  ].join("");
+  const forms = !gallery.torrents.length
+    ? `<p style="font-style:italic; text-align:center; padding:10px">There are no torrents for this gallery.</p>`
+    : [
+        current.map(form).join("\n"),
+        outdated.length
+          ? `<p style="font-weight:bold; text-align:center">Outdated Torrents:</p>\n${outdated.map((torrent, at) => form(torrent, current.length + at)).join("\n")}`
+          : "",
+      ].join("");
   return page(
     host,
     `Torrents for ${gallery.title} - E-Hentai Galleries`,
@@ -260,13 +439,48 @@ ${forms}
   );
 }
 
-/** A page of the site where the tool does nothing: a gallery, which has no search. */
+/** A gallery's page, `/g/<gid>/<token>/`: its title, and the links at the right of its head. */
 export function galleryPage({
   host = "e-hentai.org",
-}: { host?: EHentaiHost } = {}): string {
+  gallery = GALLERY,
+}: { host?: EHentaiHost; gallery?: StandInGallery } = {}): string {
+  const { gid, token, title, torrents } = gallery;
+  const site = `https://${host}`;
+  const link = (className: string, attributes: string, words: string) =>
+    `<p class="${className}"><img src="${drawn('<path d="M4 2l8 6-8 6z"/>')}" width="8" alt=""> <a ${attributes}>${words}</a></p>`;
+  const opens = (address: string, size: string) =>
+    `href="#" onclick="return popUp('${site}/${address}',${size})"`;
   return page(
     host,
-    `${GALLERY.title} - E-Hentai Galleries`,
-    `<div class="gm"><h1 id="gn">${escape(GALLERY.title)}</h1></div>`,
+    `${title} - E-Hentai Galleries`,
+    `<div class="gm"><h1 id="gn">${escape(title)}</h1><div id="gd5">${[
+      link(
+        "g3 gsp",
+        `href="${site}/g/${gid}/${token}/?report=select"`,
+        "Report Gallery",
+      ),
+      link(
+        "g2 gsp",
+        opens(`archiver.php?gid=${gid}&amp;token=${token}`, "480,320"),
+        "Archive Download",
+      ),
+      link(
+        "g2",
+        opens(`gallerytorrents.php?gid=${gid}&amp;t=${token}`, "610,590"),
+        `Torrent Download (${torrents.length})`,
+      ),
+      link(
+        "g2 gsp",
+        `href="${site}/g/${gid}/${token}/?act=expunge"`,
+        "Petition to Expunge",
+      ),
+    ].join("")}</div></div>`,
   );
+}
+
+/** A page of the site where the tool does nothing: one that has no gallery. */
+export function newsPage({
+  host = "e-hentai.org",
+}: { host?: EHentaiHost } = {}): string {
+  return page(host, "E-Hentai News", '<div class="ido"><h1>News</h1></div>');
 }
