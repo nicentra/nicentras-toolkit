@@ -1,7 +1,12 @@
 import { fireEvent, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { promised } from "../../../test/browser";
-import { galleryPage, searchPage, torrentsPage } from "../../../test/e-hentai";
+import {
+  galleryPage,
+  newsPage,
+  searchPage,
+  torrentsPage,
+} from "../../../test/e-hentai";
 import { showPage } from "../../../test/show-page";
 import * as settings from "../settings";
 import { start } from "./main";
@@ -44,8 +49,30 @@ describe("where the tool acts", () => {
     expect(read).not.toHaveBeenCalled();
   });
 
-  it("does nothing on a page without the search", async () => {
+  it("shows the buttons of a list and the gear where the page has no search", async () => {
+    at("/popular", searchPage({ search: false }));
+
+    await start();
+
+    expect(screen.getAllByTitle("Send to Transmission")).toHaveLength(3);
+    expect(
+      screen.getByRole("button", { name: "EH nHanced settings" }),
+    ).toBeInTheDocument();
+    expect(document.documentElement).toHaveClass("nexh-ui");
+  });
+
+  it("shows the gear on a gallery's page", async () => {
     at("/g/1234567/0a1b2c3d4e/", galleryPage());
+
+    await start();
+
+    expect(
+      screen.getByRole("button", { name: "EH nHanced settings" }),
+    ).toBeInTheDocument();
+  });
+
+  it("does nothing on any other page", async () => {
+    at("/news.php", newsPage());
 
     await start();
 

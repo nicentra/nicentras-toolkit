@@ -85,7 +85,7 @@ html.nexh-ui {
     line-height: 16px;
     cursor: pointer;
   }
-  #torrentinfo input.nexh-tr-btn:disabled {
+  #torrentinfo input.nexh-tr-btn[aria-disabled="true"] {
     cursor: progress;
     opacity: 0.5;
   }
@@ -110,10 +110,125 @@ html.nexh-ui {
     font-weight: bold;
   }
 
-  /* ---- The query builder -------------------------------------------------- */
-  dialog#nexh_panel {
+  /* ---- The button that sends a torrent, in a list and in the pop-up --------- */
+  .nexh-send {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     box-sizing: border-box;
-    width: min(1000px, 94vw);
+    flex-shrink: 0;
+    width: 24px;
+    height: 20px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid currentColor;
+    border-radius: 3px;
+    background: transparent;
+    color: inherit;
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .nexh-send:hover {
+    background: color-mix(in srgb, currentcolor 18%, transparent);
+  }
+  .nexh-send[aria-disabled="true"] {
+    cursor: progress;
+    opacity: 0.5;
+  }
+  .nexh-send:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 1px;
+  }
+
+  /* ---- A list of galleries -------------------------------------------------- */
+  /*
+   * The button is in the arrow's own box and takes no room there: as high as
+   * the arrow (16px), and its width taken back at its right. So the arrow stays
+   * where the site puts it, and the room is the cell's.
+   */
+  .itg .gldown {
+    overflow: visible;
+    white-space: nowrap;
+  }
+  .itg .gldown .nexh-send {
+    margin: -2px -29px -2px 5px;
+    vertical-align: top;
+  }
+  /* The same in every row, so that the arrows stay one below the other. */
+  .itg td:is(.gl2c, .gl6m) {
+    padding-right: 32px;
+  }
+  /* Under a picture the arrow may be the last before the edge: the box grows. */
+  .itg .gl5t .gldown {
+    width: auto;
+  }
+  .itg .gl5t .gldown .nexh-send {
+    margin-right: 0;
+  }
+
+  /*
+   * What a row says, over the page and taking no room, so that no row moves.
+   * Its ground is the row's, which the code sets.
+   */
+  .itg td.glname,
+  .itg :is(.gl3t, .gl1e > div) {
+    position: relative;
+  }
+  .nexh-row-status {
+    position: absolute;
+    z-index: 2;
+    box-sizing: border-box;
+    text-align: left;
+    font-size: 12px;
+    line-height: 16px;
+  }
+  .nexh-row-status:empty {
+    display: none;
+  }
+  .nexh-row-status .nexh-tr-status {
+    margin: 0;
+  }
+  .nexh-row-status.after-names {
+    max-width: calc(100% - 4px);
+    overflow: hidden;
+    transform: translateY(-50%);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .nexh-row-status.after-names .nexh-tr-status {
+    display: inline;
+  }
+  .nexh-row-status.after-names .nexh-tr-status + .nexh-tr-status {
+    margin-left: 10px;
+  }
+  /* Whole under the pointer. */
+  .nexh-row-status.after-names:hover {
+    z-index: 3;
+    white-space: normal;
+  }
+  .nexh-row-status.over-picture {
+    right: 0;
+    bottom: 0;
+    left: 0;
+    max-height: 100%;
+    overflow-y: auto;
+    padding: 4px 6px;
+    overflow-wrap: anywhere;
+  }
+
+  /* ---- A gallery's page ----------------------------------------------------- */
+  .nexh-gallery-status {
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  .nexh-gallery-status .nexh-tr-status {
+    margin: 6px 4px 0;
+  }
+
+  /* ---- The dialogs --------------------------------------------------------- */
+  dialog.nexh-dialog {
+    box-sizing: border-box;
     max-width: none;
     max-height: 92vh;
     margin: auto;
@@ -125,12 +240,81 @@ html.nexh-ui {
     font-size: 12px;
     line-height: 1.4;
   }
-  dialog#nexh_panel::backdrop {
+  dialog.nexh-dialog::backdrop {
     background: rgba(0, 0, 0, 0.55);
   }
-  #nexh_panel h2 {
+  .nexh-dialog h2 {
     margin: 0 0 10px;
     font-size: 15px;
+  }
+  .nexh-dialog .nexh-footer-btns {
+    display: flex;
+    justify-content: flex-end;
+    gap: 6px;
+    margin-top: 10px;
+  }
+  .nexh-dialog .nexh-hint {
+    font-size: 11px;
+    opacity: 0.75;
+    margin-top: 4px;
+  }
+
+  /* ---- The pop-up of a gallery's torrents ------------------------------------ */
+  dialog#nexh_torrents {
+    width: min(660px, 94vw);
+    text-align: left;
+  }
+  #nexh_torrents ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  #nexh_torrents li {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    padding: 8px 0;
+    border-top: 1px solid color-mix(in srgb, currentcolor 25%, transparent);
+  }
+  #nexh_torrents .nexh-torrent {
+    flex: 1;
+    min-width: 0;
+    line-height: 20px;
+    overflow-wrap: anywhere;
+  }
+  #nexh_torrents .nexh-torrent .nexh-hint {
+    margin-top: 0;
+    line-height: 16px;
+  }
+  #nexh_torrents .nexh-tr-status {
+    margin: 2px 0 0;
+    line-height: 16px;
+  }
+  #nexh_torrents .nexh-torrent-facts {
+    display: flex;
+    flex-shrink: 0;
+    gap: 10px;
+    line-height: 20px;
+  }
+  #nexh_torrents h3 {
+    margin: 12px 0 0;
+    font-size: 12px;
+  }
+  #nexh_torrents h3 + .nexh-hint {
+    margin: 0 0 6px;
+  }
+  #nexh_torrents .nexh-error {
+    color: var(--nexh-red);
+    font-weight: bold;
+  }
+  #nexh_torrents .nexh-footer-btns {
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  /* ---- The query builder -------------------------------------------------- */
+  dialog#nexh_panel {
+    width: min(1000px, 94vw);
   }
   #nexh_panel h3 {
     margin: 0 0 6px;
@@ -266,12 +450,6 @@ html.nexh-ui {
     color: var(--nexh-red);
     font-weight: bold;
   }
-  #nexh_panel .nexh-footer-btns {
-    display: flex;
-    justify-content: flex-end;
-    gap: 6px;
-    margin-top: 10px;
-  }
   #nexh_panel .nexh-filter-row {
     display: flex;
     gap: 6px;
@@ -287,11 +465,6 @@ html.nexh-ui {
     gap: 6px;
     align-items: center;
     justify-content: center;
-  }
-  #nexh_panel .nexh-hint {
-    font-size: 11px;
-    opacity: 0.75;
-    margin-top: 4px;
   }
   #nexh_panel .nexh-artist-input {
     width: 220px;

@@ -15,6 +15,7 @@ import {
   GALLERIES,
   galleryPage,
   gdataAnswer,
+  LIST_VIEWS,
   searchPage,
   torrentFile,
   torrentsPage,
@@ -66,21 +67,31 @@ function send(response: ServerResponse, status: number, type: string, body: stri
   response.end(body);
 }
 
+/** The made-up gallery of a number. */
+const named = (number: string | null | undefined) =>
+  GALLERIES.find(({ gid }) => String(gid) === number);
+
 /** What answers a host of the two sites: its search, a gallery's torrents, a gallery. */
 function site(host: EHentaiHost, visited: Visit[]): RequestListener {
   return (request, response) => {
     const asked = new URL(request.url ?? "/", `https://${host}`);
     let html: string | null = null;
     if (asked.pathname === "/")
-      html = searchPage({ host, query: asked.searchParams.get("f_search") ?? "" });
+      html = searchPage({
+        host,
+        query: asked.searchParams.get("f_search") ?? "",
+        // The site's own address of a view: `/?inline_set=dm_e`.
+        view: LIST_VIEWS.find(
+          (view) => asked.searchParams.get("inline_set") === `dm_${view}`,
+        ),
+      });
     else if (asked.pathname === "/gallerytorrents.php")
       html = torrentsPage({
         host,
-        gallery: GALLERIES.find(
-          ({ gid }) => String(gid) === asked.searchParams.get("gid"),
-        ),
+        gallery: named(asked.searchParams.get("gid")),
       });
-    else if (asked.pathname.startsWith("/g/")) html = galleryPage({ host });
+    else if (asked.pathname.startsWith("/g/"))
+      html = galleryPage({ host, gallery: named(asked.pathname.split("/")[2]) });
     // Only its pages are written down: not the icon Firefox asks for.
     if (!html) {
       send(response, 404, "text/plain", "Not Found");

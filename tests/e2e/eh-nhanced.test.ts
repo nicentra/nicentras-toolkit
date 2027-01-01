@@ -1,6 +1,6 @@
 import { By, Key, until, type WebDriver } from "selenium-webdriver";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { GALLERY } from "../../src/test/e-hentai.ts";
+import { GALLERY, UPDATED } from "../../src/test/e-hentai.ts";
 import {
   EHENTAI,
   type EHentaiStandIn,
@@ -129,6 +129,19 @@ it.each([EHENTAI, EXHENTAI])(
     const over = await driver.findElement(By.css(".nexh-counter.warn"));
     expect(await over.getText()).toBe("inclusions 6/5");
     expect(await contrastOf(driver, over)).toBeGreaterThan(4.5);
+
+    // A torrent sent from the list, as the rows say it.
+    await openSearch(driver, host);
+    await driver
+      .findElement(
+        By.css(`.nexh-send[aria-label="Send ${UPDATED.title} to Transmission"]`),
+      )
+      .click();
+    const inRow = await driver.wait(
+      until.elementLocated(By.css(".nexh-row-status .error")),
+      20_000,
+    );
+    expect(await contrastOf(driver, inRow)).toBeGreaterThan(4.5);
 
     await driver.get(
       `https://${host}/gallerytorrents.php?gid=${GALLERY.gid}&t=${GALLERY.token}`,
