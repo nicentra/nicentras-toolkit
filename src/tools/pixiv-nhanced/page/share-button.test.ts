@@ -20,7 +20,7 @@ afterEach(() => {
 function onPixiv(
   pixiv: PixivStandIn = standInPixiv(),
   {
-    kept = DEFAULTS,
+    kept = { ...DEFAULTS },
     signedIn = true,
     path,
     behaviour = {},
@@ -258,7 +258,7 @@ describe("the share button", () => {
     expect(pixiv.done).toEqual([]);
   });
 
-  it("does not reach pixiv's page, which would take the click as its own", () => {
+  it("does not reach pixiv's page, which would take the click as its own", async () => {
     onPixiv();
     const heard = vi.fn();
     document.addEventListener("click", heard);
@@ -267,5 +267,7 @@ describe("the share button", () => {
 
     document.removeEventListener("click", heard);
     expect(heard).not.toHaveBeenCalled();
+    // Until the share is through, which would go on in the next test.
+    await says("Copied the link, bookmarked");
   });
 });

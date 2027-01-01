@@ -228,6 +228,8 @@ describe("the preview's share button", () => {
     expect(writeText).toHaveBeenCalledExactlyOnceWith(
       `https://fixvx.com/made_up_artist/status/${X_POST}`,
     );
+    // Until the share is through, which would go on in the next test.
+    await said("Copied the link, liked and retweeted on Twitter");
   });
 
   it("copies a work on pixiv, then bookmarks it and follows its artist", async () => {
