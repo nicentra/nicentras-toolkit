@@ -58,9 +58,11 @@ export function readArtists(value: unknown): Artist[] | null {
 
 /** The artist's other names as they are read, each once, without the one the card is headed with. */
 export function otherNamesOf(artist: Artist): string[] {
-  const own = spaced(artist.name).toLowerCase();
+  const own = spaced(artist.name).trim().toLowerCase();
   const names = new Map(
-    artist.otherNames.map((name) => [spaced(name).toLowerCase(), spaced(name)]),
+    artist.otherNames
+      .map((name) => spaced(name).trim())
+      .map((name) => [name.toLowerCase(), name]),
   );
   names.delete(own);
   return [...names.values()];
@@ -141,7 +143,9 @@ function onFanbox(url: URL): Named | null {
 
 /** What stands before an account's name in the addresses of some sites. */
 const BEFORE_NAME = new Set(
-  "c channel cw fanclubs i ja en p profile u user users".split(" "),
+  "a accounts blog c channel community cw en fanclubs i id illust ja mylist n p portfolio profile u uid user users view web".split(
+    " ",
+  ),
 );
 
 /**
@@ -199,7 +203,7 @@ const OTHERS: readonly Other[] = [
   { domain: "linktr.ee", name: "Linktree" },
   { domain: "lofter.com", name: "Lofter", ownHosts: true },
   { domain: "misskey.io", name: "Misskey" },
-  { domain: "newgrounds.com", name: "Newgrounds" },
+  { domain: "newgrounds.com", name: "Newgrounds", ownHosts: true },
   { domain: "nicovideo.jp", name: "Niconico" },
   { domain: "nijie.info", name: "Nijie" },
   { domain: "patreon.com", name: "Patreon" },
@@ -207,6 +211,8 @@ const OTHERS: readonly Other[] = [
   { domain: "piapro.jp", name: "Piapro" },
   { domain: "poipiku.com", name: "Poipiku" },
   { domain: "skeb.jp", name: "Skeb" },
+  { domain: "sketch.pixiv.net", name: "pixiv Sketch" },
+  { domain: "threads.com", name: "Threads" },
   { domain: "tumblr.com", name: "Tumblr", ownHosts: true },
   { domain: "twitch.tv", name: "Twitch" },
   { domain: "weibo.com", name: "Weibo" },
