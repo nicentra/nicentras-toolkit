@@ -136,9 +136,10 @@ Danbooru nHanced's share button has Twitter nHanced share a post on Twitter too,
 A tool of the extension's own, on [pixiv](https://www.pixiv.net):
 
 - **The preview**: rest the pointer on an artwork's thumbnail (a second, by default), on any page of pixiv that lists artworks, such as the newest of the artists you follow, an artist's page, a search or the ranking, and the artwork is shown over the page.
-  - ← and → go from artwork to artwork, as do the arrows and a sideways swipe. ↓ and ↑ and the wheel go through an artwork's images, and past the last one on to the next artwork, so that ↓ alone goes through everything. An artwork of several images has a strip of them at the right: click one to go to it.
+  - ← and → go from artwork to artwork, as do the arrows and a sideways swipe. ↓ and ↑ and the wheel go through an artwork's images, and past the last one on to the next artwork, so that ↓ alone goes through everything. An artwork of several images has a strip of them at the right: click one to go to it, or the arrows at the strip's ends, which do what ↓ and ↑ do.
   - At the end of a page pixiv goes on to the next one behind the preview, which stays open; at its start, back to the one before.
-  - F bookmarks the artwork, or takes the bookmark back; T shows its tags, each a link to its search; Enter opens its page; Space plays or pauses a ugoira, pixiv's animation. Esc, the close button or a click beside the picture closes the preview, with the artwork you were at in sight on the page behind.
+  - F bookmarks the artwork, or takes the bookmark back; T shows its tags; Enter opens its page; Space plays or pauses a ugoira, pixiv's animation. Esc, the close button or a click beside the picture closes the preview, with the artwork you were at in sight on the page behind.
+  - Each tag is a link to its search, with its English beside it where pixiv has one, also where your pixiv is in Japanese; the settings turn the English off. The small book after a tag opens its entry in [pixiv's dictionary](https://dic.pixiv.net), which is in Japanese, in a new tab.
   - The bar at its foot says the artwork's place on the page, its title, its artist, R-18 and AI where pixiv does, its size and which of its images is shown, and has buttons for the bookmark, the tags, the artwork's page, its link and the share.
   - The larger original is shown where the window has room for more detail than pixiv's picture of 1200 pixels has, or always, as the settings say.
 - **The share button**, in the preview, and on an artwork's page right after the bookmark's heart. One click copies the artwork's link, bookmarks it (publicly, as pixiv's heart does) and follows the artist, each where it is not done already; a note at the foot of the page, or above the preview's bar, says what came of it, and which step was not done and why. A second click, on the button shown pressed, takes the bookmark back; the follow stays. The button is shown pressed wherever pixiv says the work is bookmarked, also where you did that by hand.
@@ -147,11 +148,11 @@ A tool of the extension's own, on [pixiv](https://www.pixiv.net):
 - **The link** is the artwork's page at www.pixiv.net, or at www.phixiv.net, which Discord shows with the artwork.
 - It reads what pixiv says of a work and an artist, not the page's words, so pixiv in Japanese or another language is the same. Signed out, a click copies the link and does nothing else.
 
-Its settings are on the tool's page of the extension's options page, and a change there shows in an open tab of pixiv at once: whether the preview opens and after how long, whether it goes on from page to page, how many artworks are loaded ahead and in which quality, the link's address, and whether the artist is followed.
+Its settings are on the tool's page of the extension's options page, and a change there shows in an open tab of pixiv at once: whether the preview opens and after how long, whether it goes on from page to page, how many artworks are loaded ahead and in which quality, whether its tags are shown in English, the link's address, and whether the artist is followed.
 
 Firefox asks for leave to run on www.pixiv.net when it installs the extension, or the update that brings this tool. Where that leave is taken back (in `about:addons`), the tool's page says so, and asks for it again from a button.
 
-The extension sends nothing of pixiv anywhere: the requests it makes are pixiv's own, in pixiv's page. The preview asks pixiv for the artwork it shows and the two before and after it (or as many as the settings say), each once while the page is open, and for none that you go past quickly.
+The extension sends nothing of pixiv anywhere: the requests it makes are pixiv's own, in pixiv's page. The preview asks pixiv for the artwork it shows, for the five after it, the way you are going (or as many as the settings say), and for two at most the other way, each once while the page is open, and for none that you go past quickly; and, while the pointer rests on a thumbnail, for that artwork, so that it opens with its picture. Where pixiv refuses one of the questions it asks ahead, it asks nothing ahead for a minute.
 
 It is built and tested against a stand-in of pixiv, made after pixiv's page as it was seen signed out and after pixiv's own code for what it shows signed in, which was not seen. On pixiv itself, signed in, these are still to be tried:
 
@@ -166,6 +167,9 @@ It is built and tested against a stand-in of pixiv, made after pixiv's page as i
 9. The preview's share button, on an artwork of an artist you follow, and of one you do not (from a search or the ranking): the note's words, and the follow on pixiv.
 10. A ugoira plays, and Space pauses it.
 11. The preview on an artist's page, a search, the ranking, your bookmarks, pixiv's home page and the related works under an artwork.
+12. T, with your pixiv in Japanese: the English beside the tags that have one, and none once "Show tags in English" is off, without loading the page again.
+13. The book after a tag: pixiv's dictionary opens at that tag. An entry's page was never seen here, as the dictionary is behind a check for bots, and whether a tag has an entry is not known before it is opened.
+14. An artwork opens with its picture there, as a rule, and → and ↓ go on without waiting for one.
 
 Danbooru nHanced's share button has Pixiv nHanced share a work on pixiv too, by its settings, in the extension's hidden tab, and its badge asks Pixiv nHanced whether a work is bookmarked: see "Danbooru nHanced".
 
