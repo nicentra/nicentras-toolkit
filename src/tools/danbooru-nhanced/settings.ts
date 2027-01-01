@@ -5,6 +5,7 @@
 // preview's values are among them, so that what the script kept is brought
 // over once.
 import { storage, type WxtStorageItem } from "#imports";
+import { forgetOthers } from "./new-posts";
 
 /** A search the owner saved: its name, empty where it is called by its query. */
 export type SavedSearch = { name: string; query: string };
@@ -168,14 +169,13 @@ export async function getAll(): Promise<Settings> {
 }
 
 /** Keep a value, as its rule reads it. */
-export async function set<K extends SettingName>(
-  name: K,
-  value: Settings[K],
-): Promise<void> {
-  await ITEMS[name].setValue(readSetting(name, value));
-}
+export const set = <K extends SettingName>(name: K, value: Settings[K]) =>
+  setSome({ [name]: value } as unknown as Partial<Settings>);
 
-/** Keep several values at once, each as its rule reads it. */
+/**
+ * Keep several values at once, each as its rule reads it. What is kept of a
+ * search's new posts goes with the search (#109), wherever it is taken out.
+ */
 export async function setSome(values: Partial<Settings>): Promise<void> {
   await storage.setItems(
     SETTING_NAMES.filter((name) => values[name] !== undefined).map((name) => ({
@@ -183,6 +183,12 @@ export async function setSome(values: Partial<Settings>): Promise<void> {
       value: readSetting(name, values[name]),
     })),
   );
+  // The list is kept by now: an entry left over does no harm, and goes with
+  // the next change of it.
+  if (values.savedSearches)
+    await forgetOthers(readSetting("savedSearches", values.savedSearches)).catch(
+      () => undefined,
+    );
 }
 
 /**

@@ -22,6 +22,7 @@ import {
 } from "../query";
 import { type Settings, shownName, type ToolbarId } from "../settings";
 import { type Child, h, icon, iconButton } from "./h";
+import type { NewInSearches, Row } from "./new-posts";
 import { popover, toast } from "./overlays";
 import { openSaveDialog } from "./save-dialog";
 
@@ -38,18 +39,21 @@ export type FilterBar = {
  * Put the bar at the top of the page's main column, with the site's search
  * form in it. Nothing where the page has no search. `kept` is what the
  * settings are now, which the caller keeps current; `onManage` shows where
- * the saved searches are managed; `toggles` are the preview's.
+ * the saved searches are managed; `toggles` are the preview's; `news` is how
+ * many new posts the saved searches have, which their menu and its button say.
  */
 export function initFilterBar({
   user,
   kept,
   onManage,
   toggles,
+  news,
 }: {
   user: User;
   kept: Pick<Settings, "savedSearches" | "toolbarItems">;
   onManage: () => void;
   toggles?: { preview: HTMLElement; sound: HTMLElement };
+  news?: NewInSearches;
 }): FilterBar | null {
   const parts = searchParts();
   if (!parts) return null;
@@ -284,6 +288,8 @@ export function initFilterBar({
 
   // The saved searches
   const savedValue = pillValue("Saved searches");
+  const savedNew = h("span", { class: "dbx-new", hidden: true });
+  let savedRows: Row[] = [];
   const savedPill = h(
     "button",
     {
@@ -294,17 +300,19 @@ export function initFilterBar({
       on: {
         click: () => {
           const el = popover.toggle(savedPill, buildSavedMenu);
+          if (el) popover.closed = news?.menuOpen(savedRows);
           el?.querySelector<HTMLInputElement>(".dbx-popover-filter")?.focus();
         },
       },
     },
-    [icon(Bookmark), savedValue, icon(ChevronDown)],
+    [icon(Bookmark), savedValue, savedNew, icon(ChevronDown)],
   );
 
   function buildSavedMenu(): Child[] {
     const searches = kept.savedSearches;
     const current = canonical(input.value);
-    const items = searches.map((search) =>
+    const slots = searches.map(() => h("span", { class: "dbx-menu-new" }));
+    const items = searches.map((search, at) =>
       h(
         "a",
         {
@@ -323,9 +331,14 @@ export function initFilterBar({
               ? h("span", { class: "dbx-menu-sub", text: search.query })
               : null,
           ]),
+          slots[at],
         ],
       ),
     );
+    savedRows = items.flatMap((item, at) => {
+      const [search, slot] = [searches[at], slots[at]];
+      return search && slot ? [{ query: search.query, item, slot }] : [];
+    });
 
     const filter = searches.length
       ? h("input", {
@@ -353,7 +366,7 @@ export function initFilterBar({
       filter,
       h(
         "div",
-        { class: "dbx-menu-list" },
+        { class: "dbx-menu-list dbx-saved-list" },
         items.length
           ? items
           : h("div", { class: "dbx-popover-empty", text: "No saved searches yet." }),
@@ -490,6 +503,19 @@ export function initFilterBar({
       kept.savedSearches.find((search) => canonical(search.query) === current);
     savedValue.textContent = match ? shownName(match) : "Saved searches";
     savedPill.classList.toggle("dbx-active", !!match);
+
+    const withNew = news?.withNew() ?? 0;
+    savedNew.hidden = !withNew;
+    savedNew.textContent = withNew ? String(withNew) : "";
+    // The number alone says nothing to a screen reader, nor in a tip.
+    const said = `${savedValue.textContent}: ${withNew === 1 ? "1 saved search has" : `${withNew} saved searches have`} new posts`;
+    if (withNew) {
+      savedPill.setAttribute("aria-label", said);
+      savedPill.title = said;
+    } else {
+      savedPill.removeAttribute("aria-label");
+      savedPill.removeAttribute("title");
+    }
   }
 
   input.addEventListener("input", () => sync());

@@ -341,23 +341,26 @@ ${main}
 
 /**
  * The posts page: the list of a search, `/` and `/posts?tags=…`, at `page`
- * (from 1) of `PAGES`. A signed-in account has the mode box in its sidebar.
+ * (from 1) of `PAGES`, after the posts `added` to it, which came since. A
+ * signed-in account has the mode box in its sidebar.
  * `csrfToken` is the session's token, which the page's meta carries.
  */
 export function postsPage({
   tags = "",
   user = DANBOORU_USER,
   page: at = 1,
+  added = [],
   csrfToken = PAGE_TOKEN,
   theme = "dark",
 }: {
   tags?: string;
   user?: DanbooruUser;
   page?: number;
+  added?: readonly number[];
   csrfToken?: string;
   theme?: DanbooruTheme;
 } = {}): string {
-  const ids = PAGES[at - 1] ?? [];
+  const ids = [...added, ...(PAGES[at - 1] ?? [])];
   return page(
     tags || "Posts",
     user,
