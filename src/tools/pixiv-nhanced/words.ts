@@ -11,7 +11,8 @@ import type { NotBegun, Outcome, Shared, Undone } from "./page/steps";
  * owner's tab is in a container or a private window, whose account that tab
  * is not signed in to (`store`), or pixiv was signed out there, or showed
  * another page, or Firefox does not let the extension into pixiv, or the
- * background script failed.
+ * background script failed; or the preview itself was not told whose artwork
+ * it is (`unknown`), and asked for no follow.
  */
 export const NOT_FOLLOWED = {
   store:
@@ -20,6 +21,7 @@ export const NOT_FOLLOWED = {
   unshown: "pixiv did not show the artwork's page",
   noLeave: "Firefox does not let the extension into pixiv",
   failed: "something went wrong in the extension",
+  unknown: "pixiv did not say whose artwork it is",
 } as const;
 
 /** What came of a follow asked from the preview: a step's outcome, or why there was none. */

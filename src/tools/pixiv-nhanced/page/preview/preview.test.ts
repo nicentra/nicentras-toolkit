@@ -654,6 +654,26 @@ describe("the share button", () => {
     expect(follow).not.toHaveBeenCalled();
   });
 
+  it("says that nobody was followed where pixiv does not give the work whole", async () => {
+    const pixiv = standInPixiv();
+    const answer = pixiv.answer;
+    pixiv.answer = (...request) => {
+      const given = answer(...request);
+      return { ...given, body: given.body.replace('"id":"9101"', '"id":""') };
+    };
+    const { lightbox, follow } = await preview({ pixiv, at: null });
+    lightbox.open(link(9101));
+    await vi.waitFor(() => expect(message()).toBe("Couldn’t load this artwork."));
+
+    fireEvent.click(share());
+    await vi.waitFor(() =>
+      expect(toasts()).toEqual([
+        "Copied the link and bookmarked. The artist not followed: pixiv did not say whose artwork it is.",
+      ]),
+    );
+    expect(follow).not.toHaveBeenCalled();
+  });
+
   it("does nothing else where the link could not be copied", async () => {
     const { pixiv, copy } = await preview();
     copy.mockRejectedValue(new Error("no clipboard"));

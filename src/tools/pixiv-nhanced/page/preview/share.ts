@@ -98,11 +98,11 @@ export function createShareButton({
     }
     const work = await store.load(id);
     const artist = work?.userName || null;
+    let followed: Followed = "off";
+    if (follows && !work) followed = "unknown";
     // Nobody follows themselves.
-    const followed =
-      work && follows && work.userId !== store.self
-        ? await followArtist(id, work.userId, artist ?? "the artist", said.step)
-        : "off";
+    else if (follows && work && work.userId !== store.self)
+      followed = await followArtist(id, work.userId, artist ?? "the artist", said.step);
     said.end(sharedWords({ bookmark: marked.bookmark, follow: followed, artist }));
   }
 
