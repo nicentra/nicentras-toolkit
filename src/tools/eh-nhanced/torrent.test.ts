@@ -1,11 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { promised } from "../../test/browser";
 import {
+  ACCOUNT,
   addressOf,
   API_TITLES,
   DECODED_TITLE_JPN,
+  type EHentaiHost,
   GALLERY,
   gdataAnswer,
+  hrefOf,
   TORRENTS,
   torrentFile,
   UPDATED,
@@ -30,6 +33,7 @@ const ADDRESS = addressOf(TORRENT);
 const GID = String(GALLERY.gid);
 const ASK = { url: ADDRESS, gid: GID, token: GALLERY.token, heading: GALLERY.title };
 const PASSWORD = "a made up password";
+const HOSTS: EHentaiHost[] = ["e-hentai.org", "exhentai.org"];
 
 /** The name the torrent is given: the Japanese title, the gallery, and the torrent's extension. */
 const TARGET = `[スタンドイン・サークル (架空の作家)] テストの画廊： ＂第1／2部＂ & その他？ ★' [GID ${GID} GT ${GALLERY.token}].zip`;
@@ -56,8 +60,8 @@ async function standIns(
   const url = `http://localhost:${++port}/transmission/rpc`;
   await settings.setTransmission({ url, ...changes });
   return fakeTransmission(url, options, async (address, init) => {
-    const torrent = [...TORRENTS, ...UPDATED.torrents].find(
-      (one) => addressOf(one) === address,
+    const torrent = [...TORRENTS, ...UPDATED.torrents].find((one) =>
+      HOSTS.some((host) => addressOf(one, host) === address),
     );
     if (torrent) return site.tracker?.() ?? new Response(torrentFile(torrent.name));
     if (address === "https://api.e-hentai.org/api.php") {
@@ -73,14 +77,16 @@ async function standIns(
 }
 
 /** Firefox's leave: everything at install, and no other host. */
-function leave({ tracker = true, transmission = true } = {}) {
+function leave({ tracker = true, exhentai = true, transmission = true } = {}) {
   vi.spyOn(promised.permissions, "contains").mockImplementation(async ({ origins }) =>
     (origins ?? []).every((origin) =>
       origin === "https://ehtracker.org/*"
         ? tracker
-        : origin === "http://localhost/*"
-          ? transmission
-          : false,
+        : origin === "https://exhentai.org/*"
+          ? exhentai
+          : origin === "http://localhost/*"
+            ? transmission
+            : false,
     ),
   );
 }
@@ -103,6 +109,27 @@ beforeEach(() => {
 });
 
 describe("a torrent sent to Transmission", () => {
+  it.each([
+    ["E-Hentai", "e-hentai.org", "https://ehtracker.org/get/"],
+    ["ExHentai", "exhentai.org", "https://exhentai.org/torrent/"],
+  ] as const)(
+    "is downloaded from where %s serves it, as its link has it for a signed-in account",
+    async (_, host, from) => {
+      const transmission = await standIns();
+
+      const { said } = await send({ ...ASK, url: addressOf(TORRENT, host) });
+
+      expect(said).toBe(`Added as "${TARGET}".`);
+      const [download] = transmission.requests.filter(({ address }) =>
+        address.endsWith(".torrent"),
+      );
+      expect(download?.address).toBe(
+        `${from}${GID}/${TORRENT.key}/${ACCOUNT}/${TORRENT.hash}.torrent`,
+      );
+      expect(download?.init).toMatchObject({ credentials: "include" });
+    },
+  );
+
   it("is downloaded with the browser's cookies, added into the download folder, and renamed to the gallery's title", async () => {
     const transmission = await standIns(
       {},
@@ -281,8 +308,20 @@ describe("a torrent sent to Transmission", () => {
 
       expect(said).toEqual(new Failure(words));
       expect(String(said) + steps.join()).not.toContain(TORRENT.key);
+      expect(String(said) + steps.join()).not.toContain(ACCOUNT);
     },
   );
+
+  it("says that it was ExHentai that could not be reached, where it serves the torrent", async () => {
+    await standIns(
+      {},
+      { tracker: () => Promise.reject(new TypeError("NetworkError")) },
+    );
+
+    const { said } = await send({ ...ASK, url: addressOf(TORRENT, "exhentai.org") });
+
+    expect(said).toEqual(new Failure("Could not reach exhentai.org."));
+  });
 
   it("says Transmission's error where it fails", async () => {
     await standIns({}, {}, {});
@@ -338,18 +377,33 @@ describe("a torrent sent to Transmission", () => {
     expect(transmission.requests).toEqual([]);
   });
 
-  it("is not sent where Firefox does not let the extension download from the tracker", async () => {
+  it.each([
+    ["e-hentai.org", "ehtracker.org", { tracker: false }],
+    ["exhentai.org", "exhentai.org", { exhentai: false }],
+  ] as const)(
+    "is not sent where Firefox does not let the extension download from who serves it on %s",
+    async (host, serves, taken) => {
+      leave(taken);
+      const transmission = await standIns();
+
+      const { said } = await send({ ...ASK, url: addressOf(TORRENT, host) });
+
+      expect(said).toEqual(
+        new Failure(
+          `Not sent: Firefox does not let the extension download from ${serves}. Allow it in EH nHanced's settings.`,
+        ),
+      );
+      expect(transmission.requests).toEqual([]);
+    },
+  );
+
+  it("asks for no leave but that of who serves it", async () => {
     leave({ tracker: false });
-    const transmission = await standIns();
+    await standIns();
 
-    const { said } = await send();
+    const { said } = await send({ ...ASK, url: addressOf(TORRENT, "exhentai.org") });
 
-    expect(said).toEqual(
-      new Failure(
-        "Not sent: Firefox does not let the extension download from ehtracker.org. Allow it in EH nHanced's settings.",
-      ),
-    );
-    expect(transmission.requests).toEqual([]);
+    expect(said).toBe(`Added as "${TARGET}".`);
   });
 });
 
@@ -548,10 +602,15 @@ describe("character references", () => {
 });
 
 describe("a torrent's address", () => {
-  it("is the tracker's, of whichever gallery", () => {
-    expect(isTorrentAddress(ADDRESS)).toBe(true);
-    expect(isTorrentAddress(addressOf(UPDATED.torrents[0]))).toBe(true);
-  });
+  it.each(HOSTS)(
+    "is where %s serves its torrents, of whichever gallery, with the account's step or without",
+    (host) => {
+      for (const torrent of [TORRENT, UPDATED.torrents[0]]) {
+        expect(isTorrentAddress(addressOf(torrent, host))).toBe(true);
+        expect(isTorrentAddress(hrefOf(torrent, host))).toBe(true);
+      }
+    },
+  );
 
   it.each([
     ["of another host", ADDRESS.replace("ehtracker.org", "ehtracker.org.example")],
@@ -561,6 +620,15 @@ describe("a torrent's address", () => {
       "of another path",
       `https://ehtracker.org/other/${GID}/k/${"1".repeat(40)}.torrent`,
     ],
+    [
+      "of the other site's path",
+      addressOf(TORRENT, "exhentai.org").replace("/torrent/", "/get/"),
+    ],
+    [
+      "of another page of ExHentai's",
+      addressOf(TORRENT, "exhentai.org").replace("/torrent/", "/g/"),
+    ],
+    ["with a step too many", ADDRESS.replace(ACCOUNT, `${ACCOUNT}/more`)],
     ["of no torrent", ADDRESS.replace(".torrent", ".zip")],
     ["of no gallery", ADDRESS.replace(`/${GID}/`, "/12a/")],
     ["that is no text", 12],
