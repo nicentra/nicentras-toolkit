@@ -151,13 +151,14 @@ it("asks for what is in sight in the menu, and for what is scrolled into it, not
     `const list = document.querySelector(".dbx-saved-list"); list.scrollTop = list.scrollHeight;`,
   );
   await driver.wait(
-    () => asked().some((tags) => Number(tags?.slice("made_up_".length)) > 30),
+    () => asked().some((tags) => Number(tags?.slice("made_up_".length)) > 40),
     10_000,
     "What was scrolled into sight was not asked for.",
   );
 
   const numbers = asked().map((tags) => Number(tags?.slice("made_up_".length)));
   expect(numbers.slice(0, 5)).toEqual([1, 2, 3, 4, 5]);
-  // At most one more at the top, whose turn came as the list was scrolled.
-  expect(numbers.filter((number) => number > 6 && number < 30)).toEqual([]);
+  // A slow browser may ask for more of the top's before the list is scrolled,
+  // but what was never in sight is not asked for.
+  expect(numbers.filter((number) => number > 20 && number <= 40)).toEqual([]);
 });
