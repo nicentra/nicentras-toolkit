@@ -8,6 +8,7 @@ import { listen as listenEhNhanced } from "../tools/eh-nhanced/messages";
 import { listen as listenForSessionChanges } from "../tools/media-toolkit/auto-send";
 import { listen as listenMediaToolkit } from "../tools/media-toolkit/messages";
 import { listen as listenPixivNhanced } from "../tools/pixiv-nhanced/follow";
+import { listen as listenForPixivOptions } from "../tools/pixiv-nhanced/open-options";
 
 export default defineBackground(() => {
   listenMediaToolkit();
@@ -15,4 +16,5 @@ export default defineBackground(() => {
   listenDanbooruNhanced();
   listenEhNhanced();
   listenPixivNhanced();
+  listenForPixivOptions();
 });

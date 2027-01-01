@@ -12,3 +12,6 @@ export const SITE_ORIGINS = [`${SITE}/*`];
 
 /** The tool's page of the options page: the address's fragment, `options.html#<SECTION>`. */
 export const SECTION = "pixiv-nhanced";
+
+/** The preview's group on it, which the preview's gear opens (`PreviewSettings.tsx`). */
+export const PREVIEW_SECTION = `${SECTION}/preview`;

@@ -4,14 +4,14 @@
 import { browser } from "wxt/browser";
 
 /**
- * Show the tool `id`'s page of the options page (`options.html#<id>`): in
- * the tab where the page is open already, which is brought to the front and
- * follows its address to the tool without being loaded again, or else in a
- * new tab.
+ * Show `at` on the options page (`options.html#<at>`), a tool's page by its
+ * id or a group of it (`<tool>/<group>`): in the tab where the page is open
+ * already, which is brought to the front and follows its address there
+ * without being loaded again, or else in a new tab.
  */
-export async function showSection(id: string): Promise<void> {
+export async function showSection(at: string): Promise<void> {
   const page = browser.runtime.getURL("/options.html");
-  const address = `${page}#${id}`;
+  const address = `${page}#${at}`;
   // The extension sees the addresses of its own pages without a permission.
   const open = (await browser.tabs.query({})).find(
     (tab) => tab.url?.split("#")[0] === page,

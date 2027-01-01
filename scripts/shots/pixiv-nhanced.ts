@@ -5,7 +5,8 @@
 // once it was clicked and pixiv did not take the follow (the toast of what was
 // not done, #97); and on its followed feed,
 // the preview of a work of one image, of one of several with its strip, at
-// one of them that is very tall, of one shared, and with the tags open; and
+// one of them that is very tall, of one shared, once pixiv took the follow and
+// once not (#97), and with the tags open; and
 // of a work that pixiv has not answered for yet, of one whose picture is
 // still to come, and of one that pixiv does not give.
 import { By, Key } from "selenium-webdriver";
@@ -83,6 +84,20 @@ const shown = (scene: Scene, id: number, at: number) =>
     `Image ${at + 1} of work ${id} in the preview`,
   );
 
+/** Share the work the preview shows, and wait for the toast that begins so. */
+async function sharePreviewed(scene: Scene, words: string): Promise<void> {
+  await scene.driver.findElement(By.css(".pnx-lb-share")).click();
+  await scene.waitUntil(
+    () =>
+      scene.driver.executeScript<boolean>(
+        `return (document.querySelector(".pnx-toast")?.textContent ?? "").startsWith(arguments[0]);`,
+        words,
+      ),
+    "The share",
+    30_000,
+  );
+}
+
 export const PIXIV_NHANCED_STATES: State[] = [
   {
     tool,
@@ -143,15 +158,17 @@ export const PIXIV_NHANCED_STATES: State[] = [
     page: "site",
     reach: async (scene) => {
       await preview(scene, 9102, 1);
-      await scene.driver.findElement(By.css(".pnx-lb-share")).click();
-      await scene.waitUntil(
-        () =>
-          scene.driver.executeScript<boolean>(
-            `return (document.querySelector(".pnx-toast")?.textContent ?? "").startsWith("Copied the link, bookmarked");`,
-          ),
-        "The share",
-        30_000,
-      );
+      await sharePreviewed(scene, "Copied the link, bookmarked");
+    },
+  },
+  {
+    tool,
+    name: "preview-share-failed",
+    page: "site",
+    reach: async (scene) => {
+      await preview(scene, 9102, 1);
+      scene.pixiv.ignore.push("follow");
+      await sharePreviewed(scene, "Copied the link and bookmarked. ");
     },
   },
   {
