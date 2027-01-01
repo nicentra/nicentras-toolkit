@@ -14,7 +14,7 @@ import {
   type EHentaiHost,
   GALLERIES,
   galleryPage,
-  gdataAnswer,
+  gdataAnswers,
   LIST_VIEWS,
   searchPage,
   torrentFile,
@@ -135,8 +135,7 @@ function api(asked: ApiAsk[]): RequestListener {
         }
         if (method === "gdata") {
           const { gidlist } = JSON.parse(body) as { gidlist?: [number, string][] };
-          const [[gid, token] = [0, ""]] = gidlist ?? [];
-          send(response, 200, "application/json", gdataAnswer(gid, token));
+          send(response, 200, "application/json", gdataAnswers(gidlist ?? []));
           return;
         }
         if (method !== "tagsuggest") {

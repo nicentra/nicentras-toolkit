@@ -11,13 +11,13 @@
 // is downloaded, which the site's API tells (`sendTorrent`).
 import { browser } from "wxt/browser";
 import { keptAwake } from "@/background/awake";
+import { mayReach } from "./address";
+import { askGallery } from "./gdata";
 import { noteSent, SENT } from "./sent";
 import * as settings from "./settings";
-import { API } from "./site";
 import {
   bytesToBase64,
   Failure,
-  mayReach,
   type Result,
   rpc,
   speaksJsonRpc,
@@ -35,7 +35,7 @@ export const DEFAULT_STORE = "firefox-default";
 /** The most that is taken of the page's heading: far more than a gallery's title. */
 export const MOST_HEADING = 1_000;
 
-/** How long the download and the API may take, in ms, as the script's requests. */
+/** How long the download may take, in ms, as the script's requests. */
 const REQUEST_TIME = 30_000;
 
 /** What the page asks to send. */
@@ -49,14 +49,6 @@ export type TorrentAsk = {
   /** The page's heading, the gallery's title, for where the API gives none. */
   heading: string;
 };
-
-/** A gallery's id: digits. */
-export const isGid = (value: unknown): value is string =>
-  typeof value === "string" && /^\d{1,10}$/.test(value);
-
-/** A gallery's token, as the site writes it: ten hexadecimal digits. */
-export const isToken = (value: unknown): value is string =>
-  typeof value === "string" && /^[0-9a-f]{10}$/.test(value);
 
 /**
  * The gallery's number and the torrent's hash in an address of a torrent of
@@ -247,85 +239,6 @@ async function download(url: string): Promise<Uint8Array> {
   // A torrent is a bencoded dictionary: it begins with "d".
   if (bytes[0] !== 0x64) throw new Failure("The downloaded file is not a torrent.");
   return bytes;
-}
-
-/** What the site's API says of a gallery. */
-export type Gallery = {
-  /** Its title, its references decoded, or nothing where the API gives none. */
-  title: string;
-  /** The hashes of its torrents, its outdated ones' too, in lower case. */
-  hashes: string[];
-};
-
-/**
- * A gallery as the site's API says it (`gdata`), or null where the API did
- * not answer, or answered an error. Its title is the one the script names a
- * torrent after: the Japanese one, else the romanized one. Asked without the
- * browser's cookies.
- */
-export async function askGallery(gid: string, token: string): Promise<Gallery | null> {
-  try {
-    const response = await fetch(API, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        method: "gdata",
-        gidlist: [[Number(gid), token]],
-        namespace: 1,
-      }),
-      credentials: "omit",
-      signal: AbortSignal.timeout(REQUEST_TIME),
-    });
-    const { gmetadata } = (await response.json()) as { gmetadata?: unknown };
-    const [gallery] = Array.isArray(gmetadata) ? (gmetadata as unknown[]) : [];
-    if (typeof gallery !== "object" || gallery === null || "error" in gallery)
-      return null;
-    const {
-      title,
-      title_jpn: titleJpn,
-      torrents,
-    } = gallery as { title?: unknown; title_jpn?: unknown; torrents?: unknown };
-    const given = [titleJpn, title].find(
-      (one): one is string => typeof one === "string" && one !== "",
-    );
-    return {
-      title: decodeEntities(given ?? "").trim(),
-      hashes: (Array.isArray(torrents) ? (torrents as unknown[]) : [])
-        .map((torrent) => (torrent as { hash?: unknown } | null)?.hash)
-        .filter((hash) => typeof hash === "string")
-        .map((hash) => hash.toLowerCase()),
-    };
-  } catch {
-    return null;
-  }
-}
-
-/** The named references the site's titles are written with: those of HTML's escaping. */
-const NAMED: Record<string, string> = {
-  amp: "&",
-  lt: "<",
-  gt: ">",
-  quot: '"',
-  apos: "'",
-  nbsp: "\u00a0",
-};
-
-/**
- * Text with its character references decoded, without reading it as HTML:
- * a number (`&#39;`, `&#x27;`), or one of the names the site escapes with.
- * Another name is left as it is written.
- */
-export function decodeEntities(text: string): string {
-  return text.replace(/&(#\d+|#x[0-9a-f]+|[a-z]+);/gi, (reference, name: string) => {
-    if (!name.startsWith("#")) return NAMED[name] ?? reference;
-    const code =
-      name[1] === "x" || name[1] === "X"
-        ? Number.parseInt(name.slice(2), 16)
-        : Number.parseInt(name.slice(1), 10);
-    const isCharacter =
-      code > 0 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff);
-    return isCharacter ? String.fromCodePoint(code) : "\ufffd";
-  });
 }
 
 /**

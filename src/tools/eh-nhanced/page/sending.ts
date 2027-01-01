@@ -5,8 +5,9 @@
 // begun in the pop-up goes on once that is closed, and the row, or the
 // gallery's page, says what came of it.
 import { h } from "@/page/h";
+import { isGid, isToken } from "../gdata";
 import { askSendTorrent } from "../messages";
-import { isGid, isTorrentAddress, isToken, type TorrentAsk } from "../torrent";
+import { isTorrentAddress, type TorrentAsk } from "../torrent";
 
 /** How a sending is asked for: `askSendTorrent` of the messages, which a test puts a stand-in in place of. */
 export type Send = (

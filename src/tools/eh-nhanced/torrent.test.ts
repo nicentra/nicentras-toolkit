@@ -12,11 +12,10 @@ import {
 } from "../../test/e-hentai";
 import { fakeTransmission } from "../../test/fake-transmission";
 import type { TransmissionOptions } from "../../test/transmission";
+import { askGallery, decodeEntities } from "./gdata";
 import { noteSent, SENT } from "./sent";
 import * as settings from "./settings";
 import {
-  askGallery,
-  decodeEntities,
   isTorrentAddress,
   sanitizeFileName,
   sendTorrent,

@@ -30,6 +30,10 @@ export type StandInGallery = {
   readonly token: string;
   readonly title: string;
   readonly torrents: readonly StandInTorrent[];
+  /** When it was posted, in seconds, as the site's API writes it. */
+  readonly posted?: string;
+  /** Its first version, where it is an update of one. */
+  readonly first?: { readonly gid: number; readonly token: string };
 };
 
 /** The torrent's address, as the site links it. */
@@ -72,6 +76,15 @@ export const TORRENTS = GALLERY.torrents;
 
 const UPDATED_TITLE = "[Paper Crane] Landscapes Vol. 3";
 
+/** The first version of the gallery below, which no list shows any more, posted on 2026-08-02. */
+export const FIRST = {
+  gid: 1300001,
+  token: "4d5e6f7081",
+  title: UPDATED_TITLE,
+  torrents: [],
+  posted: "1785661920",
+} as const satisfies StandInGallery;
+
 /**
  * A gallery that replaced an older one, as gallery 4445917 did (#103, seen
  * 2027-01-01): the addresses of its torrents, the newest one's too, have the
@@ -81,6 +94,8 @@ export const UPDATED = {
   gid: 1300002,
   token: "5e6f708192",
   title: UPDATED_TITLE,
+  posted: "1798736520",
+  first: { gid: FIRST.gid, token: FIRST.token },
   torrents: [
     {
       name: `${UPDATED_TITLE} (new).zip`,
@@ -170,16 +185,32 @@ export const API_TITLES = {
 export const DECODED_TITLE_JPN =
   '[スタンドイン・サークル (架空の作家)] テストの画廊: "第1/2部" & その他? ★\'';
 
+/** The site's API's answer to `gdata` of one gallery (`gdataAnswers`). */
+export const gdataAnswer = (gid: number, token: string): string =>
+  gdataAnswers([[gid, token]]);
+
 /**
- * The site's API's answer to `gdata` of a made-up gallery, in its real
+ * The site's API's answer to `gdata` of made-up galleries, in its real
  * shape (eh-real/api.json), its letters beyond ASCII and its slashes escaped
  * as the real one escapes them; or the API's own error where the token is
  * not the gallery's. Its `torrents` are all of the gallery's, the outdated
- * ones too.
+ * ones too. An update names its first version, in strings, and the one before
+ * it, which here is the first one; a gallery that is none names neither.
  */
-export function gdataAnswer(gid: number, token: string): string {
-  const found = GALLERIES.find((one) => one.gid === gid && one.token === token);
-  const gallery = found
+export function gdataAnswers(gidlist: readonly (readonly [number, string])[]): string {
+  return JSON.stringify({ gmetadata: gidlist.map(metadataOf) })
+    .replaceAll("/", "\\/")
+    .replace(
+      /[\u0080-\uffff]/g,
+      (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
+    );
+}
+
+/** What the API says of one gallery. */
+function metadataOf([gid, token]: readonly [number, string]) {
+  const every: readonly StandInGallery[] = [...GALLERIES, FIRST];
+  const found = every.find((one) => one.gid === gid && one.token === token);
+  return found
     ? {
         gid,
         token,
@@ -187,7 +218,13 @@ export function gdataAnswer(gid: number, token: string): string {
         category: "Doujinshi",
         thumb: "https://ehgt.org/w/00/000/00000-standin.webp",
         uploader: "stand-in",
-        posted: "1797768000",
+        posted: found.posted ?? "1797768000",
+        ...(found.first && {
+          parent_gid: String(found.first.gid),
+          parent_key: found.first.token,
+          first_gid: String(found.first.gid),
+          first_key: found.first.token,
+        }),
         filecount: "24",
         filesize: 53_687_091,
         expunged: false,
@@ -203,12 +240,6 @@ export function gdataAnswer(gid: number, token: string): string {
         tags: ["language:english", "artist:made-up artist"],
       }
     : { gid, error: "Key missing, or incorrect key provided." };
-  return JSON.stringify({ gmetadata: [gallery] })
-    .replaceAll("/", "\\/")
-    .replace(
-      /[\u0080-\uffff]/g,
-      (character) => `\\u${character.charCodeAt(0).toString(16).padStart(4, "0")}`,
-    );
 }
 
 /**
