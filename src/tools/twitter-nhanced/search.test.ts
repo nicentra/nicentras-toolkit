@@ -12,7 +12,7 @@ const TAB = {
   windowId: 3,
   cookieStoreId: "firefox-container-1",
 } as unknown as Parameters<typeof fakeMenus.choose>[1];
-const ITEM = "twitter-nhanced.search";
+const ITEM = "twitter-nhanced.search.danbooru";
 
 beforeEach(() => listen());
 
@@ -65,7 +65,10 @@ describe("the item chosen", () => {
   });
 
   it("does the same on a video", async () => {
-    const { opened } = await chosen({ menuItemId: `${ITEM}-video` }, "8");
+    const { opened } = await chosen(
+      { menuItemId: "twitter-nhanced.search-video.danbooru" },
+      "8",
+    );
     expect(opened).toHaveLength(1);
   });
 
@@ -96,11 +99,19 @@ describe("the item chosen", () => {
 
 it("makes the items anew each time the script begins, and passes over those there are", () => {
   const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
-  expect([...fakeMenus.items.keys()]).toEqual([ITEM, `${ITEM}-video`]);
+  // A submenu's item after the one it is in, which Firefox has to know by then.
+  expect(
+    [...fakeMenus.items.values()].map(({ id, parentId }) => [id, parentId]),
+  ).toEqual([
+    ["twitter-nhanced.search", undefined],
+    [ITEM, "twitter-nhanced.search"],
+    ["twitter-nhanced.search-video", undefined],
+    ["twitter-nhanced.search-video.danbooru", "twitter-nhanced.search-video"],
+  ]);
 
   listen();
 
-  expect(fakeMenus.items.size).toBe(2);
+  expect(fakeMenus.items.size).toBe(4);
   expect(error).not.toHaveBeenCalled();
 });
 

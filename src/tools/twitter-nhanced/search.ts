@@ -1,6 +1,7 @@
-// "Search on Danbooru" in Firefox's own right-click menu on Twitter (#100):
-// on a post's picture or video, and on a link to a post, it opens Danbooru's
-// search for the posts whose source is that post, in a tab beside. Nothing of
+// "Search on" in Firefox's own right-click menu on Twitter (#100), with the
+// sites to search as its submenu: Danbooru, the one there is so far. On a
+// post's picture or video, and on a link to a post, it opens Danbooru's search
+// for the posts whose source is that post, in a tab beside. Nothing of
 // Danbooru is asked beforehand: its own page says where there is none.
 //
 // Which post it is, a link the menu was opened on says by itself, as on a
@@ -15,11 +16,15 @@ import { type Clicked, menus } from "./menus";
 import { postAsk } from "./messages";
 import { SITE } from "./site";
 
-const TITLE = "Search on Danbooru";
+/** The menu's own item, which opens the sites. */
+const TITLE = "Search on";
+
+/** The sites it searches, each by its name and the address of its search for a post. */
+const SITES = [{ id: "danbooru", title: "Danbooru", searchOf: searchOfXPost }] as const;
 
 /**
- * The item, as two, of which Firefox shows the one that fits. Two that fit
- * would be put into a submenu.
+ * Where "Search on" is, as two items, of which Firefox shows the one that
+ * fits. Two that fit would be put into a submenu of the extension's name.
  * - On a picture or a link, by its address: a post's pictures and the stills
  *   of its videos, and the addresses of posts. An avatar, a banner and an
  *   emoji have others.
@@ -28,10 +33,9 @@ const TITLE = "Search on Danbooru";
  *   takes every extension's items out of that menu (`enabledForContext`,
  *   Firefox 162).
  */
-const ITEMS = [
+const PLACES = [
   {
     id: "twitter-nhanced.search",
-    title: TITLE,
     contexts: ["image", "link"],
     documentUrlPatterns: [`${SITE}/*`],
     targetUrlPatterns: [
@@ -46,11 +50,28 @@ const ITEMS = [
   },
   {
     id: "twitter-nhanced.search-video",
-    title: TITLE,
     contexts: ["video"],
     documentUrlPatterns: [`${SITE}/*`],
   },
-] satisfies Browser.contextMenus.CreateProperties[];
+] satisfies Omit<Browser.contextMenus.CreateProperties, "title">[];
+
+/**
+ * Every item, a parent before its own: a submenu's item goes by what it says
+ * itself of where it is, and takes nothing of its parent.
+ */
+const ITEMS: Browser.contextMenus.CreateProperties[] = PLACES.flatMap((place) => [
+  { ...place, title: TITLE },
+  ...SITES.map(({ id, title }) => ({
+    ...place,
+    id: `${place.id}.${id}`,
+    parentId: place.id,
+    title,
+  })),
+]);
+
+/** The site an item searches, by the item's id. */
+const siteOf = (item: string | number) =>
+  SITES.find(({ id }) => PLACES.some((place) => item === `${place.id}.${id}`));
 
 /** Firefox's tab, and its properties of a new one, which the types (Chrome's) lack: the cookie store. */
 type FirefoxTab = Browser.tabs.Tab & { cookieStoreId?: string };
@@ -59,7 +80,7 @@ type FirefoxCreateProperties = Browser.tabs.CreateProperties & {
 };
 
 /**
- * Put the item into the menu, and hear it chosen.
+ * Put the items into the menu, and hear one chosen.
  *
  * Firefox keeps an event page's items while the script is stopped, and on
  * disk from one start of Firefox to the next, but drops them at an update of
@@ -68,23 +89,28 @@ type FirefoxCreateProperties = Browser.tabs.CreateProperties & {
  */
 export function listen(): void {
   menus().onClicked.addListener((info, tab) => {
-    if (tab && ITEMS.some(({ id }) => id === info.menuItemId)) void search(info, tab);
+    const site = siteOf(info.menuItemId);
+    if (tab && site) void search(site.searchOf, info, tab);
   });
   for (const item of ITEMS) {
     menus().create(item, () => {
       const why = browser.runtime.lastError?.message;
       if (why && !why.includes("already exists"))
-        console.error(`"${TITLE}" is not in the menu: ${why}`);
+        console.error(`"${item.title}" is not in the menu: ${why}`);
     });
   }
 }
 
-/** Open Danbooru's search for the post the menu was opened on, beside its tab. */
-async function search(info: Clicked, tab: FirefoxTab): Promise<void> {
+/** Open a site's search for the post the menu was opened on, beside its tab. */
+async function search(
+  searchOf: (id: string) => string,
+  info: Clicked,
+  tab: FirefoxTab,
+): Promise<void> {
   const id = (info.linkUrl && postIdOf(info.linkUrl)) || (await askPage(info, tab));
   if (!id) return;
   await browser.tabs.create({
-    url: searchOfXPost(id),
+    url: searchOf(id),
     active: true,
     windowId: tab.windowId,
     openerTabId: tab.id,

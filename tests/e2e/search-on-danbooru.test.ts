@@ -1,4 +1,4 @@
-// "Search on Danbooru" in Firefox's own right-click menu (#100), on the
+// "Search on > Danbooru" in Firefox's own right-click menu (#100), on the
 // stand-in Twitter: on a post's picture, in the timeline, in the picture view
 // and in a quoted post, it opens the stand-in Danbooru's search for that post
 // in a tab beside. Where the page cannot tell the post, it says so and opens
@@ -11,7 +11,7 @@ import { DANBOORU, type DanbooruStandIn, standInDanbooru } from "./danbooru.ts";
 import { startFirefox, type Toolkit } from "./firefox.ts";
 import { standInX, X, X_FILES, xFiles } from "./x.ts";
 
-const ITEM = "Search on Danbooru";
+const ITEM = "Search on > Danbooru";
 
 let toolkit: Toolkit;
 let danbooru: DanbooruStandIn;
@@ -58,6 +58,10 @@ async function itemsOn(element: WebElement): Promise<number> {
   );
   await driver.actions().contextClick(element).perform();
   const items = await toolkit.menuItems();
+  // "Search on" is an item of the menu itself, in no submenu of the extension's name.
+  expect(items.filter((words) => words === "Search on")).toHaveLength(
+    items.includes(ITEM) ? 1 : 0,
+  );
   return items.filter((words) => words === ITEM).length;
 }
 

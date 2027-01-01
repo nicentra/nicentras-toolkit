@@ -76,10 +76,11 @@ export type Toolkit = {
   shownTabs(): Promise<string[]>;
   /**
    * The items of Firefox's own right-click menu, as the menu that is open
-   * shows them: their words, those in a submenu too. Waits for it to open.
+   * shows them: their words, one in a submenu after those of the item it is
+   * in ("Search on > Danbooru"). Waits for it to open.
    */
   menuItems(): Promise<string[]>;
-  /** Choose the item of that menu that says `words`, as a click does, which closes it. */
+  /** Choose the item of that menu that says `words`, as `menuItems` has them, as a click does, which closes it. */
   chooseFromMenu(words: string): Promise<void>;
   /** Close that menu with nothing chosen. */
   closeMenu(): Promise<void>;
@@ -271,18 +272,33 @@ const MENU_ITEMS = `
     .getMostRecentWindow("navigator:browser")
     .document.getElementById("contentAreaContextMenu");
   if (menu.state !== "open") return null;
+  const words = (item) => {
+    const outer = item.parentElement.closest("menu");
+    return (outer ? words(outer) + " > " : "") + item.label;
+  };
   return [...menu.querySelectorAll("menuitem, menu")]
     .filter((item) => !item.hidden)
-    .map((item) => item.label);
+    .map(words);
 `;
 
 const CHOOSE_FROM_MENU = `
-  const menu = Services.wm
-    .getMostRecentWindow("navigator:browser")
-    .document.getElementById("contentAreaContextMenu");
-  const item = [...menu.children].find((each) => !each.hidden && each.label === arguments[0]);
-  if (!item) throw new Error("The menu has no item " + arguments[0]);
-  menu.activateItem(item);
+  return (async (path) => {
+    let menu = Services.wm
+      .getMostRecentWindow("navigator:browser")
+      .document.getElementById("contentAreaContextMenu");
+    for (const [at, words] of path.entries()) {
+      const item = [...menu.children].find((each) => !each.hidden && each.label === words);
+      if (!item)
+        throw new Error("The menu has no item " + path.slice(0, at + 1).join(" > "));
+      if (at === path.length - 1) return menu.activateItem(item);
+      // A submenu's items can be chosen once it is open.
+      menu = item.menupopup;
+      const shown = new Promise((done) =>
+        menu.addEventListener("popupshown", done, { once: true }));
+      item.openMenu(true);
+      await shown;
+    }
+  })(arguments[0].split(" > "));
 `;
 
 const CLOSE_MENU = `
