@@ -14,10 +14,11 @@
 //
 // What it does for the page is no more than the site's page could do
 // itself, with one exception. It sends the site's API what was typed and
-// asks it for a gallery's title, without the browser's cookies; it
-// downloads a torrent of the site's tracker with the browser's cookies, as
-// the page's own link does. The exception is Transmission: a torrent of the
-// tracker, added and renamed, is the one thing the page can have done with
+// asks it for a gallery's title and its torrents' hashes, without the
+// browser's cookies; it downloads a torrent of the site's tracker with the
+// browser's cookies, as the page's own link does. The exception is
+// Transmission: a torrent of the tracker, of the gallery the message names,
+// added and renamed, is the one thing the page can have done with
 // Transmission's password, and only on a click in the page. The password goes
 // into the request to Transmission and nowhere else: the page hears each
 // step and how it ended, in words, and nothing of the settings.
@@ -68,7 +69,7 @@ type Kind<K extends keyof Asks> = {
   /** Whether it is asked over a port, which hears each step, rather than as a message. */
   port?: true;
   /** What each field of the message must be, beside `tool` and `ask`. */
-  fields: { [F in keyof Asks[K]["args"]]-?: (value: unknown, args: object) => boolean };
+  fields: { [F in keyof Asks[K]["args"]]-?: (value: unknown) => boolean };
   answer: (args: Asks[K]["args"], asker: Asker) => Promise<Asks[K]["answer"]>;
 };
 
@@ -101,8 +102,8 @@ const KINDS: { [K in keyof Asks]: Kind<K> } = {
     from: "site",
     port: true,
     fields: {
-      // A torrent of the tracker, of the gallery the message names.
-      url: (value, args) => isTorrentAddress(value, (args as { gid?: unknown }).gid),
+      // A torrent of the tracker: whether it is the gallery's, `sendTorrent` finds out.
+      url: isTorrentAddress,
       gid: isGid,
       token: isToken,
       heading: (value) => typeof value === "string" && value.length <= MOST_HEADING,
@@ -253,14 +254,12 @@ export function isMessage(message: unknown): message is Message {
   const { tool, ask: kind, ...args } = message as Record<string, unknown>;
   if (tool !== TOOL || typeof kind !== "string" || !Object.hasOwn(KINDS, kind))
     return false;
-  const fields: Record<string, (value: unknown, args: object) => boolean> =
+  const fields: Record<string, (value: unknown) => boolean> =
     KINDS[kind as keyof Asks].fields;
   const wanted = Object.keys(fields);
   return (
     Object.keys(args).length === wanted.length &&
-    wanted.every(
-      (name) => Object.hasOwn(args, name) && fields[name]?.(args[name], args),
-    )
+    wanted.every((name) => Object.hasOwn(args, name) && fields[name]?.(args[name]))
   );
 }
 

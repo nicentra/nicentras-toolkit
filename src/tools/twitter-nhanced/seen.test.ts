@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeBrowser } from "wxt/testing/fake-browser";
+import { promised } from "../../test/browser";
 import {
   countSeen,
   createRecorder,
@@ -241,6 +242,8 @@ describe("a page's recorder", () => {
 });
 
 describe("the bound", () => {
+  /** How often the record is looked at, in ms, as the check goes on beside the writes. */
+  const QUICK = { interval: 5 };
   /** Posts kept as another page wrote them, each seen at its moment. */
   const keepAt = (moments: Record<string, number>) =>
     fakeBrowser.storage.local.set(
@@ -267,6 +270,25 @@ describe("the bound", () => {
       key("13"),
       key("15"),
     ]);
+  });
+
+  it("reads no entry while there are no more than the limit, and makes some room once there are", async () => {
+    const all = Object.fromEntries(
+      Array.from({ length: 41 }, (_, at) => [String(100 + at), at + 1]),
+    );
+    const { 140: last, ...most } = all;
+    await keepAt(most);
+    const get = vi.spyOn(fakeBrowser.storage.local, "get");
+
+    await trim(40);
+    expect(get).not.toHaveBeenCalled();
+    expect(Object.keys(await kept())).toHaveLength(40);
+
+    await keepAt({ "140": last ?? 0 });
+    await trim(40);
+    const left = Object.keys(await kept()).toSorted();
+    expect(left).toHaveLength(38);
+    expect(left[0]).toBe(key("103"));
   });
 
   it("reads the record's values alone, never another tool's, as it runs in Twitter's page", async () => {
@@ -303,7 +325,7 @@ describe("the bound", () => {
 
     recorder.note(A, { liked: true, retweeted: false });
     await recorder.flush();
-    expect(await remembered()).toEqual([A, "23"]);
+    await expect.poll(remembered, QUICK).toEqual([A, "23"]);
 
     recorder.note(B, { liked: true, retweeted: false });
     await recorder.flush();
@@ -311,8 +333,24 @@ describe("the bound", () => {
 
     recorder.note(C, { liked: true, retweeted: false });
     await recorder.flush();
-    expect(await remembered()).toHaveLength(2);
+    await expect.poll(remembered, QUICK).toHaveLength(2);
     expect(await remembered()).not.toContain("23");
+  });
+
+  it("is waited for by nothing: it takes seconds once there are more than the limit", async () => {
+    const getKeys = vi
+      .spyOn(promised.storage.local, "getKeys")
+      .mockReturnValue(new Promise(() => undefined));
+    const recorder = createRecorder();
+
+    recorder.note(A, { liked: true, retweeted: false });
+    await recorder.flush();
+    expect(getKeys).toHaveBeenCalledOnce();
+    expect(await getSeen(A)).toMatchObject({ liked: true, retweeted: false });
+
+    recorder.note(A, { liked: true, retweeted: true });
+    await recorder.flush();
+    expect(await getSeen(A)).toMatchObject({ liked: true, retweeted: true });
   });
 });
 

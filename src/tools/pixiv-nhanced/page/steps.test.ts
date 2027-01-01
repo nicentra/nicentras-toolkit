@@ -158,6 +158,21 @@ describe("sharing a work", () => {
     expect(document.body.textContent).toContain("フォロー中");
   });
 
+  it("asks pixiv whether the artist is followed as its button turns, whatever its own timers would wait for", async () => {
+    stop = showPixiv(standInPixiv());
+    // Firefox slows the timers of a hidden page down: here none comes in the test.
+    const never = 60_000;
+
+    expect(
+      await share(
+        document,
+        ID,
+        { follows: true },
+        { step: never, look: never, ask: never, again: never },
+      ),
+    ).toMatchObject({ bookmark: "done", follow: "done" });
+  });
+
   it("clicks Follow again where pixiv's code did not take the first click", async () => {
     const pixiv = standInPixiv();
     stop = showPixiv(pixiv, { behaviour: { readyAfter: 60 } });
