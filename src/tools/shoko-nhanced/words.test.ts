@@ -108,6 +108,7 @@ describe("the episodes in words", () => {
 
   it("has many in ranges, and counts them where there are too many of those", () => {
     expect(rangesOf([1, 2, 3, 5, 7, 8])).toBe("1–3, 5, 7 and 8");
+    expect(rangesOf([1, 3, 5, 7])).toBeNull();
     expect(rangesOf([4])).toBe("4");
     const every2nd = [1, 3, 5, 7, 9, 11];
     const out = Array.from({ length: 12 }, (_, at) => at + 1);

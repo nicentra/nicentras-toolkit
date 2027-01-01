@@ -59,7 +59,7 @@ export function badgeOf(seen: Seen): Badge | null {
 }
 
 /** The most ranges that are said one by one: more would not fit into a line. */
-const MOST_RANGES = 4;
+const MOST_RANGES = 3;
 
 /** Numbers in words, in ranges: "1–3, 5 and 7"; null where there are too many. */
 export function rangesOf(numbers: readonly number[]): string | null {
