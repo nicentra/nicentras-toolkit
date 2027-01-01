@@ -1,14 +1,16 @@
 import { Plug } from "lucide-react";
 import { type KeyboardEvent, useId, useState } from "react";
 import { browser } from "wxt/browser";
+import { leaveFor, takeAddress } from "@/server/address";
 import { Button } from "@/ui/button";
 import { FieldReason } from "@/ui/field-reason";
 import { FoundSettingsRow } from "@/ui/found-rows";
 import { Input } from "@/ui/input";
 import { Problem, Standing, type Tone } from "@/ui/standing";
 import { ToolGroup } from "@/ui/tool-group";
+import { useDrafts } from "@/ui/use-drafts";
+import { useReach } from "@/ui/use-reach";
 import { tw } from "@/ui/utils";
-import { leaveFor, takeAddress } from "./address";
 import { ask } from "./messages";
 import { SentGalleries } from "./SentGalleries";
 import {
@@ -19,8 +21,6 @@ import {
   watchTransmission,
 } from "./settings";
 import type { Say } from "./TagLists";
-import { useDrafts } from "./use-drafts";
-import { useReach } from "./use-reach";
 
 /** The face of what is typed as an address or a folder: the app's `MONO`. */
 const MONO = tw`font-mono text-xs-plus`;

@@ -1,10 +1,10 @@
 import { Eraser } from "lucide-react";
 import { useEffect, useId, useState } from "react";
+import { LIMIT } from "@/kept/record";
 import { Badge } from "@/ui/badge";
 import { Button } from "@/ui/button";
 import { ConfirmDialog } from "@/ui/confirm-dialog";
 import { FoundSettingsRow } from "@/ui/found-rows";
-import { LIMIT } from "./record";
 import { SENT } from "./sent";
 import type { Say } from "./TagLists";
 

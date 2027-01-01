@@ -6,12 +6,10 @@
 // 409, kept per address; Basic authentication where a user name or a
 // password is set. The password goes into the `Authorization` header and
 // nowhere else: no error says anything of the settings.
+import { Failure } from "@/server/failure";
 import type { Transmission } from "./settings";
 
-/** What went wrong, in words that may be said wherever the asking came from. */
-export class Failure extends Error {
-  override name = "Failure";
-}
+export { Failure };
 
 /** How long one request may take, in ms, as the script's requests. */
 const REQUEST_TIME = 30_000;

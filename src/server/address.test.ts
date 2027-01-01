@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { promised } from "../../test/browser";
+import { promised } from "../test/browser";
 import { leaveFor, mayReach, takeAddress } from "./address";
 
 describe("an address the owner gives", () => {

@@ -1,9 +1,10 @@
-// What the tool remembers of galleries, one key of `browser.storage.local`
-// for each: which were sent (`sent.ts`). It is kept as Twitter nHanced keeps
-// the posts it saw (its `seen.ts`): a reader asks for the galleries it shows
-// and hears of their changes alone, a writer touches only the galleries it
-// writes, each entry is read through its rule, and past a limit the oldest
-// go.
+// A record: what a tool remembers of many things of one kind, one key of
+// `browser.storage.local` for each, by its number (EH nHanced's galleries that
+// were sent, and the versions of galleries; Shoko nHanced's series of
+// AniList). It is kept as Twitter nHanced keeps the posts it saw (its
+// `seen.ts`): a reader asks for the ones it shows and hears of their changes
+// alone, a writer touches only those it writes, each entry is read through its
+// rule, and past a limit the oldest go.
 import { browser } from "wxt/browser";
 import { storage } from "#imports";
 
@@ -14,52 +15,55 @@ export type Dated = { at: number };
 export const isMoment = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value) && value > 0;
 
-/** The most galleries kept of a record: past it, the oldest go. */
+/** The most entries kept of a record: past it, the oldest go. */
 export const LIMIT = 10_000;
 
 /** How much room is made once there are more, as a part of the limit: 500 of 10,000. */
 const ROOM = 0.05;
 
-/** The entries of a record, by the galleries' numbers. */
+/** The entries of a record, by their numbers. */
 export type KeptRecord<T extends Dated> = {
-  /** What is kept of the galleries `gids`: those alone of which something is. */
-  get(gids: Iterable<string>): Promise<Map<string, T>>;
-  /** Keep `entries`, each over what was kept of its gallery. */
+  /** What is kept of `ids`: those alone of which something is. */
+  get(ids: Iterable<string>): Promise<Map<string, T>>;
+  /** Keep `entries`, each over what was kept under its number. */
   set(entries: ReadonlyMap<string, T>): Promise<void>;
-  /** How many galleries something is kept of. */
+  /** How many entries there are. */
   count(): Promise<number>;
-  /** Forget every gallery. */
+  /** Forget every entry. */
   forget(): Promise<void>;
   /**
-   * Hear of each change, wherever it is made: what is kept now of the
-   * galleries that changed, null of one that is forgotten. Gives back what
-   * stops it.
+   * Hear of each change, wherever it is made: the entries that changed as
+   * they are kept now, null of one that is forgotten. Gives back what stops
+   * it.
    */
   watch(heard: (changed: ReadonlyMap<string, T | null>) => void): () => void;
-  /** Keep at most `limit` galleries: past it, the oldest go, some more than there are too many. */
+  /** Keep at most `limit` entries: past it, the oldest go, some more than there are too many. */
   trim(limit?: number): Promise<void>;
 };
 
-/** A record under `ehNhanced.<name>.`, each entry read by `read`, whose null counts as nothing kept. */
+/**
+ * A record under the keys `<name>.<number>` (`ehNhanced.sent.1234567`), each
+ * entry read by `read`, whose null counts as nothing kept.
+ */
 export function defineRecord<T extends Dated>(
   name: string,
   read: (value: unknown) => T | null,
 ): KeptRecord<T> {
   /** The keys' common start, without the storage area. */
-  const prefix = `ehNhanced.${name}.`;
-  const keyOf = (gid: string) => `local:${prefix}${gid}` as const;
+  const prefix = `${name}.`;
+  const keyOf = (id: string) => `local:${prefix}${id}` as const;
   const everyKey = async () =>
     (await browser.storage.local.getKeys()).filter((key) => key.startsWith(prefix));
 
   return {
-    async get(gids) {
-      const asked = [...new Set(gids)];
+    async get(ids) {
+      const asked = [...new Set(ids)];
       const found = new Map<string, T>();
       if (!asked.length) return found;
       const kept = await storage.getItems(asked.map(keyOf));
-      asked.forEach((gid, index) => {
+      asked.forEach((id, index) => {
         const entry = read(kept[index]?.value);
-        if (entry) found.set(gid, entry);
+        if (entry) found.set(id, entry);
       });
       return found;
     },
@@ -67,7 +71,7 @@ export function defineRecord<T extends Dated>(
     async set(entries) {
       if (!entries.size) return;
       await storage.setItems(
-        [...entries].map(([gid, value]) => ({ key: keyOf(gid), value })),
+        [...entries].map(([id, value]) => ({ key: keyOf(id), value })),
       );
     },
 

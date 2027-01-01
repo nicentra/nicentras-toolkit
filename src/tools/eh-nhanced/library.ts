@@ -4,10 +4,11 @@
 // galleries are versions of one; and how the last asking went. The background
 // script writes it (`library-asking.ts`), the options page counts it, and a
 // site's page only hears that it changed.
-import { storage } from "#imports";
+import { defineRecord, isMoment } from "@/kept/record";
+import { keptOrNot } from "@/kept/values";
+import { readAsked } from "@/server/asked";
 import { isGid, isToken, type Version } from "./gdata";
 import { isArchiveId } from "./lanraragi";
-import { defineRecord, isMoment } from "./record";
 import { getLanraragi, type Lanraragi, setLanraragi } from "./settings";
 
 /** An archive of the library, and the gallery it is of: one of two galleries is here twice. */
@@ -28,9 +29,6 @@ export type Library = {
   told: number;
   archives: Archive[];
 };
-
-/** How the last asking went: when, and what stood in the way, if anything did. */
-export type Asked = { at: number; failed: string | null };
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -62,33 +60,12 @@ export function readLibrary(value: unknown): Library | null {
   };
 }
 
-/** How the last asking went, by its rule: null where nothing was asked. */
-export function readAsked(value: unknown): Asked | null {
-  if (!isObject(value) || !isMoment(value.at)) return null;
-  return {
-    at: value.at,
-    failed: typeof value.failed === "string" ? value.failed : null,
-  };
-}
-
-/** A value that is there or not, read by `read`. */
-function keptOrNot<T>(key: `local:${string}`, read: (value: unknown) => T | null) {
-  const item = storage.defineItem<T>(key);
-  return {
-    get: async () => read(await item.getValue()),
-    set: (value: T) => item.setValue(value),
-    forget: () => item.removeValue(),
-    /** Hear of each change, wherever it is made. Gives back what stops it. */
-    watch: (heard: (value: T | null) => void) =>
-      item.watch((value) => heard(read(value))),
-  };
-}
-
+/** The library, and how the last asking of it went. */
 export const LIBRARY = keptOrNot("local:ehNhanced.library", readLibrary);
 export const ASKED = keptOrNot("local:ehNhanced.libraryAsked", readAsked);
 
 /** The versions of the galleries a list showed, which are not the library's, by their numbers. */
-export const VERSIONS = defineRecord("version", (value) => {
+export const VERSIONS = defineRecord("ehNhanced.version", (value) => {
   const version = isObject(value) ? readVersion(value) : null;
   return version && isObject(value) && isMoment(value.at)
     ? { ...version, at: value.at }

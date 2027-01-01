@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { browser } from "wxt/browser";
+import { FRESH, HOLD } from "@/server/asked";
 import { promised } from "../../test/browser";
 import { quiet } from "../../test/clock";
 import { FIRST, GALLERY, UPDATED, WITHOUT } from "../../test/e-hentai";
@@ -10,8 +11,6 @@ import { ASKED, keepLanraragi, LIBRARY, VERSIONS } from "./library";
 import {
   askLibrary,
   askLibraryNow,
-  FRESH,
-  HOLD,
   IN_A_ROW,
   knownGalleries,
   lookAgain,

@@ -1,3 +1,4 @@
+import { storage, type WxtStorageItem } from "#imports";
 // What the tool keeps, in `browser.storage.local`, each key under the tool's
 // own name: what the user script kept in Tampermonkey, by the script's
 // meaning (its four lists, the scores, its options and Transmission's
@@ -7,7 +8,7 @@
 // Transmission's settings, and LANraragi's, are kept apart from the others,
 // which the page reads: only the background script and the options page read
 // them, and the page never reads a password, a key or an address.
-import { storage, type WxtStorageItem } from "#imports";
+import { keptTogether } from "@/kept/values";
 import { readList, readScores } from "./lists";
 
 /** The script's options of the query builder. */
@@ -152,34 +153,6 @@ export function readTransmission(value: unknown = {}): Transmission {
     username: text("username"),
     password: text("password"),
     downloadDir: text("downloadDir"),
-  };
-}
-
-/**
- * Settings that are kept together, read by `read`. The writes go one after
- * the other, each change over what the one before it wrote, so that none is
- * lost.
- */
-function keptTogether<T extends object>(
-  key: `local:${string}`,
-  read: (value?: unknown) => T,
-) {
-  const item = storage.defineItem<T>(key, { fallback: read() });
-  const get = async () => read(await item.getValue());
-  let writing: Promise<void> = Promise.resolve();
-  return {
-    get,
-    /** Keep `changes`, the others staying as they are. */
-    set: (changes: Partial<T>): Promise<void> => {
-      // A write that failed holds up none after it.
-      writing = writing
-        .catch(() => undefined)
-        .then(async () => item.setValue(read({ ...(await get()), ...changes })));
-      return writing;
-    },
-    /** Hear of each change, wherever it is made. Gives back what stops it. */
-    watch: (heard: (value: T) => void): (() => void) =>
-      item.watch((value) => heard(read(value))),
   };
 }
 
