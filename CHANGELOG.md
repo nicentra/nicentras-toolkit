@@ -1,5 +1,39 @@
 # Changelog
 
+## [1.3.0](https://github.com/nicentra/nicentras-toolkit/compare/v1.2.0...v1.3.0) (2027-01-01)
+
+
+### Features
+
+* **danbooru-nhanced:** say how many new posts a saved search has ([#120](https://github.com/nicentra/nicentras-toolkit/issues/120)) ([0da0b6d](https://github.com/nicentra/nicentras-toolkit/commit/0da0b6d37d8d8828282a8512ab023b023c37b1b5)), refs [#109](https://github.com/nicentra/nicentras-toolkit/issues/109)
+* **danbooru-nhanced:** show a card of the artist in the preview ([#121](https://github.com/nicentra/nicentras-toolkit/issues/121)) ([b2f3adb](https://github.com/nicentra/nicentras-toolkit/commit/b2f3adbbddd5f147b15fc78a4a6aa8ec32450d58)), refs [#110](https://github.com/nicentra/nicentras-toolkit/issues/110)
+* **danbooru-nhanced:** show a picture's text in the preview ([#126](https://github.com/nicentra/nicentras-toolkit/issues/126)) ([36f9ab3](https://github.com/nicentra/nicentras-toolkit/commit/36f9ab373b5252bf86dab67fa89e687a2b68421d)), refs [#111](https://github.com/nicentra/nicentras-toolkit/issues/111)
+* **eh-nhanced:** mark galleries your library has or has older ([#125](https://github.com/nicentra/nicentras-toolkit/issues/125)) ([c985b05](https://github.com/nicentra/nicentras-toolkit/commit/c985b0554610c9567c7f6cba16a13f13c8501e68)), refs [#105](https://github.com/nicentra/nicentras-toolkit/issues/105)
+* **eh-nhanced:** mark the galleries that were sent ([#124](https://github.com/nicentra/nicentras-toolkit/issues/124)) ([4c4a436](https://github.com/nicentra/nicentras-toolkit/commit/4c4a4360fb2654f55e8af2f03ddd33d14d7d3515))
+* **eh-nhanced:** send a torrent from the search and the gallery ([#116](https://github.com/nicentra/nicentras-toolkit/issues/116)) ([f34e46f](https://github.com/nicentra/nicentras-toolkit/commit/f34e46fcf7e22a5aebdf3651e897798221f892b5)), refs [#104](https://github.com/nicentra/nicentras-toolkit/issues/104)
+* link to the image of a pixiv work that is shown ([#115](https://github.com/nicentra/nicentras-toolkit/issues/115)) ([e86b035](https://github.com/nicentra/nicentras-toolkit/commit/e86b035ec3f1b1be55154dbc4decac34d8182b05)), refs [#107](https://github.com/nicentra/nicentras-toolkit/issues/107)
+* make what the tools add to each site clearer to read and use ([#98](https://github.com/nicentra/nicentras-toolkit/issues/98)) ([e694e80](https://github.com/nicentra/nicentras-toolkit/commit/e694e80d847e0c1cef502589186f3c226cef5bf5)), refs [#97](https://github.com/nicentra/nicentras-toolkit/issues/97)
+* **pixiv-nhanced:** preview works over pixiv's lists ([#96](https://github.com/nicentra/nicentras-toolkit/issues/96)) ([a8554a6](https://github.com/nicentra/nicentras-toolkit/commit/a8554a6e478fc786c1b01f3682a36959baab1722)), refs [#95](https://github.com/nicentra/nicentras-toolkit/issues/95)
+* **pixiv-nhanced:** show where one left off in the followed feed ([#118](https://github.com/nicentra/nicentras-toolkit/issues/118)) ([6e56554](https://github.com/nicentra/nicentras-toolkit/commit/6e5655463662a4f359bf4c3238044f78c74325e3)), refs [#108](https://github.com/nicentra/nicentras-toolkit/issues/108)
+* share with a key in the previews, and go through them with one hand ([#114](https://github.com/nicentra/nicentras-toolkit/issues/114)) ([3976f96](https://github.com/nicentra/nicentras-toolkit/commit/3976f960254846555cc748a73999058151eb4edc)), refs [#106](https://github.com/nicentra/nicentras-toolkit/issues/106)
+* **shoko-nhanced:** say whether your Shoko has the series of a page ([#132](https://github.com/nicentra/nicentras-toolkit/issues/132)) ([cd705ec](https://github.com/nicentra/nicentras-toolkit/commit/cd705ecf360dae7dd1119a2c990fee9509566aa8)), refs [#129](https://github.com/nicentra/nicentras-toolkit/issues/129)
+* **twitter-nhanced:** search a picture's post on Danbooru ([#101](https://github.com/nicentra/nicentras-toolkit/issues/101)) ([8fe2f12](https://github.com/nicentra/nicentras-toolkit/commit/8fe2f12fdbbed05253421c2e4ce107c82432d215)), refs [#100](https://github.com/nicentra/nicentras-toolkit/issues/100)
+
+
+### Bug Fixes
+
+* ask for the sites an update brings ([#135](https://github.com/nicentra/nicentras-toolkit/issues/135)) ([7402604](https://github.com/nicentra/nicentras-toolkit/commit/7402604aa51fc881c72b344527c1d5474614fd00))
+* **danbooru-nhanced:** keep what pixiv says after a share that failed ([#122](https://github.com/nicentra/nicentras-toolkit/issues/122)) ([6c39d9a](https://github.com/nicentra/nicentras-toolkit/commit/6c39d9afaba5f6fcfa13e8bf58b3cc3f3fe7f5d4)), refs [#119](https://github.com/nicentra/nicentras-toolkit/issues/119)
+* **eh-nhanced:** ask which torrent to send where there is a choice ([#133](https://github.com/nicentra/nicentras-toolkit/issues/133)) ([c564e6e](https://github.com/nicentra/nicentras-toolkit/commit/c564e6e56eaa9570652abe85d39e9aa982013f32))
+* **eh-nhanced:** send the torrents of an updated gallery ([#112](https://github.com/nicentra/nicentras-toolkit/issues/112)) ([93c5f82](https://github.com/nicentra/nicentras-toolkit/commit/93c5f825eda9c63b652d906da5c60fe039df5cea)), refs [#103](https://github.com/nicentra/nicentras-toolkit/issues/103)
+* **eh-nhanced:** send torrents on ExHentai, and keep the button in its row ([#131](https://github.com/nicentra/nicentras-toolkit/issues/131)) ([861c145](https://github.com/nicentra/nicentras-toolkit/commit/861c1456a1fc35862d00522bfd96a300839df3bf)), refs [#130](https://github.com/nicentra/nicentras-toolkit/issues/130)
+* reach a server at home over http ([#134](https://github.com/nicentra/nicentras-toolkit/issues/134)) ([4c1935e](https://github.com/nicentra/nicentras-toolkit/commit/4c1935ea38de847be444ab5d59f3d41e17a85ea0))
+
+
+### Performance Improvements
+
+* **danbooru-nhanced:** share on Twitter in the hidden tab at full speed ([#102](https://github.com/nicentra/nicentras-toolkit/issues/102)) ([7a8bff1](https://github.com/nicentra/nicentras-toolkit/commit/7a8bff130ffabcccba8317f54b838e924bcb5182)), refs [#99](https://github.com/nicentra/nicentras-toolkit/issues/99)
+
 ## [1.2.0](https://github.com/nicentra/nicentras-toolkit/compare/v1.1.1...v1.2.0) (2026-12-25)
 
 
