@@ -143,7 +143,9 @@ const ELEMENTS: Readonly<Record<string, Mark>> = {
 
 /** The elements that stand on lines of their own. */
 const BLOCKS = new Set(
-  "blockquote div dd dl dt h1 h2 h3 h4 h5 h6 hr li ol p pre table tn tr ul".split(" "),
+  "blockquote center div dd dl dt h1 h2 h3 h4 h5 h6 hr li ol p pre table tn tr ul".split(
+    " ",
+  ),
 );
 
 /** What is no words, whatever it holds. */

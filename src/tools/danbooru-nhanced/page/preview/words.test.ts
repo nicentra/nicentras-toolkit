@@ -27,6 +27,7 @@ describe("a note's HTML", () => {
 
   it("breaks the lines where Danbooru does, with none at the ends and one empty at most", () => {
     expect(html("<div>One</div><div>Two</div>")).toBe("One<br>Two");
+    expect(html("<center>One</center><center>Two</center>")).toBe("One<br>Two");
     expect(html("<p>One</p>\n\n\n\n<p>Two</p><br>")).toBe("One<br><br>Two");
     expect(html("One\nTwo<br/>Three")).toBe("One<br>Two<br>Three");
     expect(html("<h4>Sign</h4>Open")).toBe("<b>Sign</b><br>Open");
