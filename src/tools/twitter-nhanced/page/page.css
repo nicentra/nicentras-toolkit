@@ -36,7 +36,7 @@ html.tnx-ui {
    * the last one is as wide as it has to be and the others give way, down to
    * their own button and its whole count.
    */
-  :has(> * > .tnx-share) > * {
+  [role="group"]:has(> * > .tnx-share) > * {
     min-width: max-content;
   }
   .tnx-share-face {
