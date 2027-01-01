@@ -89,6 +89,7 @@ it("lists EH nHanced's lists by their names, not by their counts", async () => {
     "Formats",
     "Languages",
     "Transmission",
+    "LANraragi",
     "From the user script",
   ]);
 });
