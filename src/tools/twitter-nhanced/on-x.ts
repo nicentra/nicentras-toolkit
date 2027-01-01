@@ -10,26 +10,45 @@
 // default cookie store, whose Twitter the owner is signed in to. The tool's
 // part in the page is asked by `tabs.sendMessage` once Firefox says the tab
 // is loading the post's page, for a bounded time.
-import { browser } from "wxt/browser";
+//
+// Where the tab is on Twitter still, from a share before, its page goes to the
+// post without a load (`go`, #99), as it does when the owner goes back: where
+// it does not show the post within a short time, the post's page is loaded.
+import { type Browser, browser } from "wxt/browser";
 import { inHiddenTab, type Turn } from "@/background/hidden-tab";
-import { isShareAnswer, type ShareAnswer, shareAsk } from "./messages";
+import {
+  fromXIn,
+  isShareAnswer,
+  isStepSaid,
+  type ShareAnswer,
+  shareAsk,
+} from "./messages";
+import type { Step } from "./page/steps";
 import { SITE } from "./site";
 
 /**
  * How long the page may take, in ms: to begin loading, then to come
  * (`come` each), looked for every `every`, and to answer once it is there
  * (`answer`): Twitter to show the post, and three steps of 8 seconds at
- * most, the follow's a few looks more. Once it did something, the tab stays
- * on the page a while longer before it moves on or closes (`settle`):
+ * most, the follow's a few looks more. A page that is there already may take
+ * `within` to go to the post. Once it did something, another page is loaded
+ * in its place only once Twitter has answered what it asked, or after `settle`:
  * Twitter shows a like as its request goes, and a page left at once could
  * cut it off.
  */
-export type OnXTimes = { come: number; answer: number; every: number; settle: number };
+export type OnXTimes = {
+  come: number;
+  answer: number;
+  every: number;
+  within: number;
+  settle: number;
+};
 
 export const ON_X_TIMES: OnXTimes = {
   come: 30_000,
   answer: 60_000,
-  every: 500,
+  every: 25,
+  within: 2_500,
   settle: 3_000,
 };
 
@@ -63,20 +82,41 @@ export function isPostPage(url: string, id: string): boolean {
   }
 }
 
-/** Share the post `id` on Twitter, or take its share back (`undo`). */
+/**
+ * Share the post `id` on Twitter, or take its share back (`undo`); `step`
+ * hears of each step as Twitter's page begins it.
+ */
 export async function shareOnX(
   id: string,
   undo: boolean,
-  { times = ON_X_TIMES, ...turn }: { times?: OnXTimes } & Turn = {},
+  {
+    times = ON_X_TIMES,
+    step,
+    ...turn
+  }: { times?: OnXTimes; step?: (step: Step) => void } & Turn = {},
 ): Promise<OnX> {
-  const end = await inHiddenTab(
+  const end = await inHiddenTab<OnX>(
     `${SITE}/i/status/${id}`,
-    (tabId) => askPage(tabId, id, undo, times),
+    (tabId) => askPage(tabId, id, undo, { times, step }),
     {
       ...turn,
       arrived: (url) => isPostPage(url, id),
       come: times.come,
-      settle: (answer) => (didSomething(answer) ? times.settle : 0),
+      within: (tabId) =>
+        Promise.race([
+          browser.tabs.sendMessage(tabId, shareAsk(id, "go")).then(
+            (answer: unknown) => answer === true,
+            () => false,
+          ),
+          pause(times.within).then(() => false),
+        ]),
+      settle: (answer, tabId) =>
+        didSomething(answer)
+          ? Promise.race([
+              browser.tabs.sendMessage(tabId, shareAsk(id, "settled")),
+              pause(times.settle),
+            ])
+          : undefined,
       // A page that did not answer may still be loading.
       keeps: (answer) => !("slow" in answer),
     },
@@ -87,9 +127,27 @@ export async function shareOnX(
 /**
  * Ask the page until it answers: Firefox refuses the message while no
  * content script of the extension is in the tab yet. Once it is taken, the
- * answer may take `answer` at most.
+ * answer may take `answer` at most, and the page says each step meanwhile.
  */
 async function askPage(
+  tabId: number,
+  id: string,
+  undo: boolean,
+  { times, step }: { times: OnXTimes; step?: (step: Step) => void },
+): Promise<OnX> {
+  const said = (message: unknown, sender: Browser.runtime.MessageSender) => {
+    if (isStepSaid(message) && fromXIn(tabId, sender)) step?.(message.begins);
+    return undefined;
+  };
+  browser.runtime.onMessage.addListener(said);
+  try {
+    return await untilAnswered(tabId, id, undo, times);
+  } finally {
+    browser.runtime.onMessage.removeListener(said);
+  }
+}
+
+async function untilAnswered(
   tabId: number,
   id: string,
   undo: boolean,
@@ -98,7 +156,7 @@ async function askPage(
   const end = Date.now() + times.come;
   for (;;) {
     const heard = await Promise.race([
-      browser.tabs.sendMessage(tabId, shareAsk(id, undo)).then(
+      browser.tabs.sendMessage(tabId, shareAsk(id, undo ? "undo" : "share")).then(
         (answer: unknown) => ({ answer }),
         () => ({ answer: null }),
       ),

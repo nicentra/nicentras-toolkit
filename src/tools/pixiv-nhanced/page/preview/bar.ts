@@ -82,7 +82,7 @@ export function createBar({
   overlay: HTMLElement;
   onBookmark: () => void;
   onPlay: () => void;
-  /** Copy the work's link: whether that went through. */
+  /** Copy the link of the image shown: whether that went through. */
   copyLink: () => Promise<boolean>;
   /** Open the preview's settings. */
   onSettings: () => void;
@@ -285,7 +285,8 @@ export function createBar({
       return open.href;
     },
     render(now) {
-      if (known?.href !== now.href) resetCopy();
+      // Another image has another link: that one is not copied yet.
+      if (known?.href !== now.href || known.at !== now.at) resetCopy();
       known = now;
       const { work, picture } = now;
       put(counter, `${now.place} / ${now.places}`);

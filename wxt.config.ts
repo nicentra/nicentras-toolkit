@@ -51,6 +51,10 @@ export default defineConfig({
     // app was not there: an alarm starts the background script for it
     // (`alarms`, `media-toolkit/to-send.ts`). Firefox asks the owner nothing for
     // it, neither at install nor at the update that brings it.
+    //
+    // Twitter nHanced: "Search on Danbooru" in Firefox's own right-click menu
+    // on Twitter (`menus`, `twitter-nhanced/search.ts`). Firefox asks the
+    // owner nothing for it either.
     permissions: [
       "storage",
       "cookies",
@@ -58,6 +62,7 @@ export default defineConfig({
       "contextualIdentities",
       "tabHide",
       "alarms",
+      "menus",
     ],
     host_permissions: [
       // Media Toolkit: the app on this machine, called over http:// here and
@@ -134,6 +139,9 @@ export default defineConfig({
         //   as the preview shows it: what Danbooru's page shows, its content.
         //   The like, the retweet, the bookmark and the follow are Twitter's and
         //   pixiv's own requests on their own pages, as the owner's are.
+        // - Twitter nHanced has a post's id sent to Danbooru, as the address
+        //   of the search it opens there, when the owner chooses "Search on
+        //   Danbooru" on the post's picture: Twitter's content likewise.
         // Nothing else is collected.
         data_collection_permissions: {
           required: ["authenticationInfo", "searchTerms", "websiteContent"],

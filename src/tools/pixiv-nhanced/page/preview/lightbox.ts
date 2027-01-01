@@ -92,6 +92,7 @@ export function createLightbox({
   kept,
   share,
   onClosed,
+  onWork,
   copy = (text) => navigator.clipboard.writeText(text),
   openSettings,
   navigate = (url) => location.assign(url),
@@ -107,6 +108,8 @@ export function createLightbox({
   share: ShareButton;
   /** Told when the preview closed, with the pointer where it is. */
   onClosed: () => void;
+  /** Told of each work it shows: of the one before it too, where it was gone on from that one. */
+  onWork?: (id: string, from: string | null) => void;
   copy?: (text: string) => Promise<void>;
   /** Have the background script open the preview's settings. */
   openSettings: () => Promise<void>;
@@ -206,7 +209,7 @@ export function createLightbox({
       onPlay: () => stage.animation?.toggle(),
       copyLink: async () => {
         try {
-          await copy(workLink(kept.linkHost, shown.id));
+          await copy(workLink(kept.linkHost, shown.id, at + 1));
           return true;
         } catch {
           stepToast().end("The link could not be copied.", { failed: true });
@@ -305,6 +308,7 @@ export function createLightbox({
     flicked = 0;
     arrowAt = null;
     void showWork("first");
+    onWork?.(id, null);
   }
 
   function close() {
@@ -352,8 +356,10 @@ export function createLightbox({
     const index = shown.index + (gone && step === 1 ? 0 : step);
     const link = list[index];
     if (link) {
+      const from = step === 1 ? shown.id : null;
       shown = { link, id: workOf(link) ?? "", index };
       void showWork(image);
+      onWork?.(shown.id, from);
     } else if (canTurn(step)) void goPage(step, image);
   }
 
@@ -386,8 +392,10 @@ export function createLightbox({
       return;
     }
     list = thumbnails();
+    const from = step === 1 ? shown.id : null;
     shown = { link, id: workOf(link) ?? "", index: Math.max(0, list.indexOf(link)) };
     void showWork(image);
+    onWork?.(shown.id, from);
   }
 
   // ---- What is shown --------------------------------------------------------
@@ -582,7 +590,7 @@ export function createLightbox({
       playing: stage.animation ? stage.animation.playing : null,
       translations: kept.tagTranslations,
     });
-    share.render(id, pressHeart(link, id));
+    share.render(id, at + 1, pressHeart(link, id));
   }
 
   // ---- What can be done -----------------------------------------------------
@@ -668,6 +676,10 @@ export function createLightbox({
       case "bookmark":
         // Held down, it would turn and turn.
         if (!event.repeat) void toggleBookmark();
+        break;
+      case "share":
+        // Held down, it would share, and then take the share back.
+        if (!event.repeat) share.button.click();
         break;
     }
   }

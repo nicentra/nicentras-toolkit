@@ -29,7 +29,7 @@ export function PreviewSettings({
       <ToolGroup
         id="preview"
         title="Preview"
-        blurb="A post over the whole page, from its thumbnail in a list of posts: the arrow keys go from post to post, and Esc closes it. Its share button shares a source on Twitter by Twitter nHanced's settings, and one on pixiv by Pixiv nHanced's."
+        blurb="A post over the whole page, from its thumbnail in a list of posts: ← and →, or A and D, go from post to post, and Esc closes it. Its share button, or E, shares a source on Twitter by Twitter nHanced's settings, and one on pixiv by Pixiv nHanced's."
       >
         <FoundFlag
           label="Open when hovering over a thumbnail"

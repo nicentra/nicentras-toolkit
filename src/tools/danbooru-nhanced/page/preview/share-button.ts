@@ -18,8 +18,8 @@
 // the background script asks with Pixiv nHanced (`askBookmarked`), once the
 // post has been shown a moment (`BOOKMARK_DELAY`), so that going from post
 // to post asks pixiv nothing; the answer is kept for the page's life, by
-// the work, and a share or its undo from here puts what came of it in its
-// place.
+// the work. A share or its undo from here that did what was asked puts that
+// in its place; after one that did not, pixiv is asked again.
 import { SHARE_ICON } from "../../../twitter-nhanced/icon";
 import { getSeen, type Seen, watchSeen } from "../../../twitter-nhanced/seen";
 import { askBookmarked, askShare } from "../../messages";
@@ -37,8 +37,8 @@ import { type Post, sourceUrl } from "./post";
 import { createSourceBadge } from "./source-badge";
 
 /**
- * What a click on the button does, for the source it has, for its name and
- * its tip: the follow is among it where the tool that shares there follows.
+ * What a click on the button does, and E, for the source it has, for its
+ * name and its tip: the follow is among it where the tool that shares there follows.
  */
 export function shareLabel(
   kind: SourceKind,
@@ -111,7 +111,8 @@ export function createShareButton({
 }): ShareButton {
   /**
    * Whether pixiv says each work is bookmarked, for the page's life: as asked
-   * (null where it could not tell), or as a share or its undo from here left it.
+   * (null where it could not tell), or as a share or its undo from here left
+   * it. A work not in it is asked of as its post is shown.
    */
   const bookmarks = new Map<number, boolean | null>();
   /** The works pixiv is being asked of. */
@@ -218,7 +219,8 @@ export function createShareButton({
     });
     if (button.hidden) badge.element.hidden = true;
     const pressed = isShared(kind);
-    const words = shareLabel(kind, pressed, follows());
+    // With its key at the end, as the bar's other buttons have theirs.
+    const words = `${shareLabel(kind, pressed, follows())} (E)`;
     button.setAttribute("aria-pressed", String(pressed));
     button.setAttribute("aria-label", words);
     button.title = words;
@@ -259,10 +261,13 @@ export function createShareButton({
       try {
         const end = await ask({ post: post.id, undo }, (words) => said.step(words));
         if (kind.kind === "x") await readAgain(kind.id);
-        else bookmarks.set(kind.id, end.shared);
+        else if (end.shared !== undo) bookmarks.set(kind.id, end.shared);
+        // Signed out, or not in time: what came of it does not say what is so.
+        else bookmarks.delete(kind.id);
         said.end(end.words, end.fellShort ? "error" : "info");
       } catch (error) {
         if (kind.kind === "x") await readAgain(kind.id);
+        else bookmarks.delete(kind.id);
         said.end(error instanceof Error ? error.message : String(error), "error");
       }
     } finally {

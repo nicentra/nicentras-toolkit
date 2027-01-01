@@ -45,6 +45,30 @@ describe("what a share says", () => {
     );
   });
 
+  it("names the image whose link was copied, from the second on", () => {
+    const image = 4;
+    expect(sharedWords(shared({}), { image })).toBe(
+      "Copied the link to image 4, bookmarked, and followed Made-up Painter.",
+    );
+    expect(sharedWords(shared({ follow: "already" }), { image })).toBe(
+      "Copied the link to image 4, and bookmarked. You follow Made-up Painter already.",
+    );
+    expect(
+      sharedWords(shared({ bookmark: "already", follow: "already" }), { image }),
+    ).toBe(
+      "Copied the link to image 4. It was bookmarked already. You follow Made-up Painter already.",
+    );
+    expect(sharedWords(shared({ follow: "off" }), { image, onPixiv: true })).toBe(
+      "Copied the link to image 4, and bookmarked on pixiv.",
+    );
+    expect(sharedWords({ signedOut: true }, { image })).toBe(
+      "Copied the link to image 4. pixiv is signed out, so nothing else was done: sign in to bookmark and follow.",
+    );
+    expect(sharedWords(shared({ follow: "off" }), { image: 1 })).toBe(
+      "Copied the link and bookmarked.",
+    );
+  });
+
   it("says where it was done, from another tool", () => {
     expect(sharedWords(shared({}), { onPixiv: true })).toBe(
       "Copied the link, bookmarked on pixiv, and followed Made-up Painter.",

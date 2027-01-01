@@ -8,9 +8,11 @@
 // one of them that is very tall, of one shared, once pixiv took the follow and
 // once not (#97), and with the tags open; and
 // of a work that pixiv has not answered for yet, of one whose picture is
-// still to come, and of one that pixiv does not give.
+// still to come, and of one that pixiv does not give; and that feed on a later
+// visit (#108): the mark in the middle of a row, and at a row's end, in
+// pixiv's dark theme, with nothing new and with more than a page new.
 import { By, Key } from "selenium-webdriver";
-import { PIXIV_FEED_PATH, PIXIV_WORK } from "../../src/test/pixiv.ts";
+import { PIXIV_FEED_PATH, PIXIV_WORK, pixivWorks } from "../../src/test/pixiv.ts";
 import { PIXIV, signInToPixiv } from "../../tests/e2e/pixiv.ts";
 import type { Scene, State } from "./scene.ts";
 
@@ -98,6 +100,50 @@ async function sharePreviewed(scene: Scene, words: string): Promise<void> {
   );
 }
 
+const HOUR = 60 * 60_000;
+
+/** Yesterday at 21:40, as the mockup has it. */
+function lastEvening(): number {
+  const evening = new Date();
+  evening.setDate(evening.getDate() - 1);
+  return evening.setHours(21, 40, 0, 0);
+}
+
+/**
+ * The feed of 60 works a page, signed in, `fresh` of them new since yesterday
+ * evening, in pixiv's light page or its dark one.
+ */
+async function leftOff(scene: Scene, fresh: number, words: string, dark = false) {
+  const works = pixivWorks(8_120, 120);
+  const last = lastEvening();
+  const began = last - HOUR / 2;
+  scene.pixiv.feed = [works.slice(0, 60), works.slice(60)];
+  scene.pixivFiles.works.push(...works);
+  await signInToPixiv(scene);
+  await scene.keep({
+    "pixivNhanced.feed.visit": { began, last, before: null },
+    ...Object.fromEntries(
+      works.slice(fresh).map(({ id }) => [`pixivNhanced.feed.seen.${id}`, began]),
+    ),
+  });
+  await scene.driver.get(`https://${PIXIV}${PIXIV_FEED_PATH}`);
+  if (dark)
+    await scene.driver.executeScript(
+      "document.documentElement.dataset.theme = 'dark';",
+    );
+  await scene.waitFor(
+    By.xpath(`//*[contains(@class, 'pnx-new')][.='${words}']`),
+    `"${words}"`,
+  );
+  await scene.waitUntil(
+    () =>
+      scene.driver.executeScript<boolean>(
+        "return [...document.images].every((image) => image.complete);",
+      ),
+    "The thumbnails",
+  );
+}
+
 export const PIXIV_NHANCED_STATES: State[] = [
   {
     tool,
@@ -112,6 +158,36 @@ export const PIXIV_NHANCED_STATES: State[] = [
         "The link's address chosen",
       );
     },
+  },
+  {
+    tool,
+    name: "left-off",
+    page: "site",
+    reach: (scene) => leftOff(scene, 8, "8 new since yesterday"),
+  },
+  {
+    tool,
+    name: "left-off-dark",
+    page: "site",
+    reach: (scene) => leftOff(scene, 8, "8 new since yesterday", true),
+  },
+  {
+    tool,
+    name: "left-off-row-end",
+    page: "site",
+    reach: (scene) => leftOff(scene, 11, "11 new since yesterday"),
+  },
+  {
+    tool,
+    name: "left-off-nothing-new",
+    page: "site",
+    reach: (scene) => leftOff(scene, 0, "Nothing new since yesterday at 21:40"),
+  },
+  {
+    tool,
+    name: "left-off-page-new",
+    page: "site",
+    reach: (scene) => leftOff(scene, 60, "More than 60 new"),
   },
   { tool, name: "artwork", page: "site", reach: artwork },
   {

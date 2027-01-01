@@ -37,7 +37,7 @@ import {
   standInTransmission,
   type TransmissionServer,
 } from "../../tests/e2e/stand-ins.ts";
-import { standInX, X, type XStandIn } from "../../tests/e2e/x.ts";
+import { standInX, X, X_FILES, xFiles, type XStandIn } from "../../tests/e2e/x.ts";
 import { madeUpSites, standInMediaToolkit } from "./media-world.ts";
 import type { Named, PageName } from "./pick.ts";
 
@@ -111,6 +111,7 @@ export async function openScene(): Promise<Scene & { close(): Promise<void> }> {
         [CDN]: standInCdn().answer,
         ...ehentai.sites,
         [X]: x.answer,
+        [X_FILES]: xFiles,
         [PIXIV]: pixiv.listener,
         [PIXIV_FILES]: pixivFiles.answer,
         ...madeUpSites(),

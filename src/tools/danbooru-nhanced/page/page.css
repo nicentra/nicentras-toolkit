@@ -245,6 +245,38 @@ html.dbx-ui {
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+  .dbx-saved-list {
+    min-width: min(21rem, calc(100vw - 2rem));
+  }
+  /*
+   * What is new in a saved search (#109). Its room is there from the start,
+   * and its number no higher than a line, so that nothing moves as it comes.
+   */
+  .dbx-menu-new {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: flex-end;
+    width: 5.75rem;
+    height: 1.2rem;
+    margin-left: auto;
+    font-size: 0.75rem;
+    white-space: nowrap;
+  }
+  .dbx-new {
+    padding: 0 0.55rem;
+    border-radius: 999px;
+    background: var(--link-color);
+    /* The page's own ground: white on the light theme's blue, dark on the dark theme's. */
+    color: var(--body-background-color);
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1.2rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .dbx-nothing-new {
+    color: var(--muted-text-color);
+  }
   .dbx-popover-filter {
     width: 100%;
     box-sizing: border-box;
