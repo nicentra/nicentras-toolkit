@@ -19,7 +19,7 @@ const short = (items: { id: string; visible: boolean }[]) =>
   items.map(({ id, visible }) => (visible ? id : `-${id}`)).join(" ");
 
 describe("the script's rules", () => {
-  it("starts from the script's defaults where nothing is kept", () => {
+  it("starts from the script's defaults where nothing is kept, and without the picture's text", () => {
     expect(DEFAULTS).toEqual({
       savedSearches: [],
       toolbarItems: [
@@ -42,6 +42,7 @@ describe("the script's rules", () => {
       volume: 1,
       loopVideos: true,
       galleryMode: false,
+      showText: false,
     });
   });
 

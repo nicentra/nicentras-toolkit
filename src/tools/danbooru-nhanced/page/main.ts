@@ -142,6 +142,9 @@ export async function start({
       case "sound":
         toggles.render();
         break;
+      case "showText":
+        preview.lightbox.update();
+        break;
       default:
         // The preview reads the rest as it goes.
         break;

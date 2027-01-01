@@ -130,6 +130,18 @@ describe("the preview's settings", () => {
     await vi.waitFor(async () => expect((await kept()).volume).toBe(0));
   });
 
+  it("show the picture's text as R in the preview left it, and keep a change", async () => {
+    await shown();
+    const text = { name: "Show the picture's text" };
+    expect(screen.getByRole("switch", text)).not.toBeChecked();
+
+    await settings.set("showText", true);
+    await vi.waitFor(() => expect(screen.getByRole("switch", text)).toBeChecked());
+
+    fireEvent.click(screen.getByRole("switch", text));
+    await vi.waitFor(async () => expect(await settings.get("showText")).toBe(false));
+  });
+
   it("show the sound as M in the preview or the filter bar's toggle left it", async () => {
     await shown();
     expect(screen.getByRole("switch", { name: "Play with sound" })).not.toBeChecked();

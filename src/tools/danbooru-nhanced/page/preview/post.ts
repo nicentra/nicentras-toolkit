@@ -23,7 +23,22 @@ export const POST_FIELDS = [
   "tag_string_meta",
   "source",
   "pixiv_id",
+  // The picture's text (#111): its notes, and the artist's words.
+  "notes[x,y,width,height,body,is_active]",
+  "artist_commentary[original_title,original_description,translated_title,translated_description]",
 ].join(",");
+
+/** A note: its place on the original picture, in its pixels, and its words, HTML as somebody wrote it. */
+export type Note = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  body: string;
+};
+
+/** The artist's words to a post, in DText: translated, or as they were written. */
+export type Commentary = { translated: boolean; title: string; text: string };
 
 /** A post, with the fields the preview asks for. A file's address may be missing. */
 export type Post = {
@@ -45,6 +60,10 @@ export type Post = {
   tag_string_meta: string;
   source: string;
   pixiv_id: number | null;
+  /** Its active notes, in Danbooru's order. */
+  notes: Note[];
+  /** Null where the artist said nothing. */
+  commentary: Commentary | null;
 };
 
 /** The tags' categories, in the order the tags panel shows them. */
@@ -73,6 +92,41 @@ const text = (value: unknown) => (typeof value === "string" ? value : "");
 const address = (value: unknown) =>
   typeof value === "string" && value ? value : undefined;
 
+/** The notes of a post that are active and have a place and words; none where the field is missing. */
+function readNotes(value: unknown): Note[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item: unknown) => {
+    if (typeof item !== "object" || item === null) return [];
+    const note = item as Record<string, unknown>;
+    const [x, y, width, height] = [note.x, note.y, note.width, note.height].map(
+      (part) => number(part, Number.NaN),
+    ) as [number, number, number, number];
+    const body = text(note.body);
+    const placed = [x, y, width, height].every(Number.isFinite);
+    return note.is_active === true && placed && width > 0 && height > 0 && body.trim()
+      ? { x, y, width, height, body }
+      : [];
+  });
+}
+
+/**
+ * The artist's words: the translated title and text where either is there,
+ * and for the one that is not, the original.
+ */
+function readCommentary(value: unknown): Commentary | null {
+  if (typeof value !== "object" || value === null) return null;
+  const said = value as Record<string, unknown>;
+  const of = (name: string) => text(said[name]).trim();
+  const title = of("translated_title");
+  const description = of("translated_description");
+  const words = {
+    translated: title !== "" || description !== "",
+    title: title || of("original_title"),
+    text: description || of("original_description"),
+  };
+  return words.title || words.text ? words : null;
+}
+
 /**
  * A post as the API answered it, each field as the preview takes it; null
  * where the answer is no post (no id).
@@ -100,6 +154,8 @@ export function readPost(value: unknown): Post | null {
     tag_string_meta: text(post.tag_string_meta),
     source: text(post.source),
     pixiv_id: typeof post.pixiv_id === "number" ? post.pixiv_id : null,
+    notes: readNotes(post.notes),
+    commentary: readCommentary(post.artist_commentary),
   };
 }
 
