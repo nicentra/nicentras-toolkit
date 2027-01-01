@@ -1,7 +1,9 @@
 // Pixiv nHanced's states: its page of the options page, with the link's
 // address chosen; and on the stand-in pixiv, signed in, an artwork's page
 // with the share button as it is, the same page once the button was clicked
-// (pressed, with the toast saying what came of it); and on its followed feed,
+// (pressed, pixiv's heart filled, with the toast saying what came of it), and
+// once it was clicked and pixiv did not take the follow (the toast of what was
+// not done, #97); and on its followed feed,
 // the preview of a work of one image, of one of several with its strip, at
 // one of them that is very tall, of one shared, and with the tags open; and
 // of a work that pixiv has not answered for yet, of one whose picture is
@@ -19,6 +21,27 @@ async function artwork(scene: Scene): Promise<void> {
   await signInToPixiv(scene);
   await scene.driver.get(`https://${PIXIV}/en/artworks/${PIXIV_WORK.id}`);
   await scene.waitFor(BUTTON, "The share button");
+}
+
+/** Click the share button, and wait until it is through: pressed, with a toast that begins so. */
+async function shareArtwork(scene: Scene, words: string): Promise<void> {
+  const { driver } = scene;
+  await driver.findElement(BUTTON).click();
+  await scene.waitUntil(
+    () =>
+      driver.executeScript<boolean>(
+        `return document.querySelector(".pnx-share-button")?.getAttribute("aria-pressed") === "true"
+           && (document.querySelector(".pnx-toast")?.textContent ?? "").startsWith(arguments[0]);`,
+        words,
+      ),
+    "The share",
+    30_000,
+  );
+  // The pointer is moved off the button, which it would show turned.
+  await driver
+    .actions()
+    .move({ origin: driver.findElement(By.css("main")), x: 0, y: 0 })
+    .perform();
 }
 
 /** The preview of a work of the feed, signed in, as it opens. */
@@ -82,22 +105,17 @@ export const PIXIV_NHANCED_STATES: State[] = [
     page: "site",
     reach: async (scene) => {
       await artwork(scene);
-      await scene.driver.findElement(BUTTON).click();
-      // The toast is there once the share is through, and the button pressed.
-      await scene.waitUntil(
-        () =>
-          scene.driver.executeScript<boolean>(
-            `return document.querySelector(".pnx-share-button")?.getAttribute("aria-pressed") === "true"
-               && (document.querySelector(".pnx-toast")?.textContent ?? "").startsWith("Copied the link");`,
-          ),
-        "The share",
-        30_000,
-      );
-      // The pointer is moved off the button, which it would show turned.
-      await scene.driver
-        .actions()
-        .move({ origin: scene.driver.findElement(By.css("main")), x: 0, y: 0 })
-        .perform();
+      await shareArtwork(scene, "Copied the link, bookmarked and followed");
+    },
+  },
+  {
+    tool,
+    name: "artwork-share-failed",
+    page: "site",
+    reach: async (scene) => {
+      await artwork(scene);
+      scene.pixiv.ignore.push("follow");
+      await shareArtwork(scene, "Copied the link and bookmarked. ");
     },
   },
   { tool, name: "preview", page: "site", reach: (scene) => preview(scene, 9101) },

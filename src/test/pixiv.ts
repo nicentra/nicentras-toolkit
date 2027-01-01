@@ -327,6 +327,8 @@ export type PixivStandIn = {
   following: Set<string>;
   /** The writes refused, for want of the session or of the token. */
   refused: string[];
+  /** The kinds of write that are taken and change nothing, which a test may change. */
+  ignore: ("bookmark" | "follow")[];
   /** Every request, by its method and path, and whether it carried the session's cookie. */
   asked: { method: string; path: string; signedIn: boolean }[];
 };
@@ -355,7 +357,7 @@ export function standInPixiv({
   bookmarked?: number[];
   following?: string[];
   lang?: PixivLanguage;
-  ignore?: ("bookmark" | "follow")[];
+  ignore?: PixivStandIn["ignore"];
   script?: string;
 } = {}): PixivStandIn {
   let next = 5_000;
@@ -366,6 +368,7 @@ export function standInPixiv({
     bookmarks: new Map(bookmarked.map((id) => [id, String(next++)])),
     following: new Set(following),
     refused: [],
+    ignore,
     asked: [],
   };
   const json = (body: unknown, status = 200): PixivAnswer => ({

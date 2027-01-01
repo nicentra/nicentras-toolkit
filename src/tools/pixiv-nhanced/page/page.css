@@ -87,6 +87,13 @@ html.pnx-ui {
     transform: translate(-50%, 0);
   }
 
+  /* Something was not done: a dark ground with a line of pixiv's red (#97). */
+  .pnx-toast.pnx-failed {
+    padding-left: 12px;
+    border-left: 4px solid #ff4060;
+    background: rgb(31, 31, 31);
+  }
+
   /* The toasts of things under way, one above the other (`stepToast`). */
   .pnx-toasts {
     position: fixed;

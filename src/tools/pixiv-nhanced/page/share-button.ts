@@ -11,17 +11,18 @@
 //
 // A click on a button that is not pressed copies the work's link at once,
 // in the click, as the clipboard wants the click's activation, then
-// bookmarks the work and follows the artist (`share`); one on a pressed
-// button takes the bookmark back (`undo`), and copies nothing. What came of
-// it is said in the tool's toast.
+// bookmarks the work, by a click on pixiv's heart beside it, which then shows
+// it (`pressHeart`), and follows the artist (`share`); one on a pressed
+// button takes the bookmark back (`undo`), and copies nothing. Each step, and
+// what came of it, is said in the tool's toast.
 import { h, iconElement } from "@/page/h";
 import { SHARE_ICON } from "../../twitter-nhanced/icon";
 import { workLink } from "../link";
 import type { Settings } from "../settings";
-import { sharedWords, undoneWords } from "../words";
+import { fellShort, sharedWords, UNDER_WAY, undoneWords } from "../words";
 import { blockOf, heartIsFull, heartOf, lookOf, shownWork } from "./pixiv";
-import { share, stateOf, TIMES, type Times, undo } from "./steps";
-import { say } from "./toast";
+import { pressHeart, share, stateOf, TIMES, type Times, undo } from "./steps";
+import { say, sayStep } from "./toast";
 
 const BUTTON = "pnx-share-button";
 
@@ -119,16 +120,31 @@ export function installShareButton({
     render(button, id);
     try {
       if (!copied) {
-        say(undoneWords(await undo(document, id, times)));
+        sayStep(UNDER_WAY.undo);
+        const undone = await undo(document, id, times);
+        say(undoneWords(undone), { failed: fellShort(undone) });
         return;
       }
       try {
         await copied;
       } catch {
-        say("The link could not be copied, so nothing else was done.");
+        say("The link could not be copied, so nothing else was done.", {
+          failed: true,
+        });
         return;
       }
-      say(sharedWords(await share(document, id, { follows: kept.follow }, times)));
+      sayStep(UNDER_WAY.share);
+      const shared = await share(
+        document,
+        id,
+        {
+          follows: kept.follow,
+          press: pressHeart(document, id),
+          onFollow: (artist) => sayStep(UNDER_WAY.follow(artist)),
+        },
+        times,
+      );
+      say(sharedWords(shared), { failed: fellShort(shared) });
     } finally {
       busy.delete(id);
       // What the steps did, as pixiv says it now.

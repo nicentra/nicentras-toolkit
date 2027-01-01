@@ -7,12 +7,14 @@
 // click of the owner's: Danbooru nHanced has the steps run on a work of a
 // page the extension opened (#76, #80).
 //
-// - The bookmark is pixiv's own request (`addBookmark`, `deleteBookmark`),
-//   not a click on pixiv's heart: a click on the heart of a work bookmarked
-//   goes to the bookmark's edit page and takes nothing back (pixiv's code),
-//   so the undo could not be one, and both are pixiv's requests alike. The
-//   page's heart is pixiv's own drawing, which does not hear of a request
-//   made beside it: it shows what it showed until the page is loaded again.
+// - The bookmark is a click on pixiv's own heart where the caller has one to
+//   click (`Press`), so that pixiv draws it filled, and pixiv's own request
+//   (`addBookmark`) where it has none, or where pixiv still says otherwise a
+//   while after the click. The heart is pixiv's own drawing, which does not
+//   hear of a request made beside it: it shows what it showed until the page
+//   is loaded again. On an artwork's page the undo is always the request
+//   (`deleteBookmark`): a click on the heart of a work bookmarked goes to the
+//   bookmark's edit page there and takes nothing back (pixiv's code).
 // - The follow is a click on pixiv's own Follow button, as a follow may
 //   carry a reCAPTCHA token that only the page's code makes. It is clicked
 //   only where pixiv's button would follow (`followsOnClick`): a click on it
@@ -28,7 +30,7 @@ import {
   readFollowed,
   readWork,
 } from "./api";
-import { followButtonOf, followsOnClick, pageData } from "./pixiv";
+import { followButtonOf, followsOnClick, heartOf, pageData, shownWork } from "./pixiv";
 
 /**
  * What came of a step: done now, so already (or, undoing, not so in the
@@ -93,12 +95,27 @@ async function begin(document: Document, id: string): Promise<Begun | NotBegun> 
 }
 
 /**
- * Click pixiv's own heart on the work's thumbnail, where there is one that
- * can be clicked and that draws the work as pixiv says it is (`bookmarked`);
- * null where there is none (#95). Its heart in a list is a toggle, unlike
- * the one of the work's own page.
+ * Click pixiv's own heart of the work, where there is one that can be
+ * clicked and that draws the work as pixiv says it is (`bookmarked`); null
+ * where there is none (#95). Its heart on a list's thumbnail is a toggle;
+ * the one of the work's own page only bookmarks (`pressHeart`).
  */
 export type Press = (bookmarked: boolean) => HTMLButtonElement | null;
+
+/**
+ * Click pixiv's heart on the page of the work `id` (#97): only to bookmark
+ * it, as a bookmarked work's is a link to another page; and only while the
+ * page still shows that work, as pixiv goes to another without a load.
+ */
+export const pressHeart =
+  (document: Document, id: string): Press =>
+  (bookmarked) => {
+    if (bookmarked || shownWork(document.location) !== id) return null;
+    const heart = heartOf(document, id);
+    if (!(heart instanceof HTMLButtonElement) || heart.disabled) return null;
+    heart.click();
+    return heart;
+  };
 
 /**
  * Bookmark the work, or take the bookmark back: by a click on pixiv's own
@@ -141,8 +158,10 @@ async function follow(
   document: Document,
   { asker, work }: Begun,
   times: Times,
+  onFollow: (artist: string | null) => void,
 ): Promise<Outcome> {
   if ((await readFollowed(asker, work.userId)) === true) return "already";
+  onFollow(work.userName || null);
   const end = Date.now() + times.step;
   let clicked = false;
   let clickedAt = 0;
@@ -176,19 +195,31 @@ async function follow(
 
 /**
  * Share the work `id` the page shows: bookmark it, unless `bookmarks` says
- * not to, and follow its artist where `follows` says so, each where it is not
- * so already. Signed out, nothing is done.
+ * not to, by pixiv's own heart where `press` clicks one, and follow its
+ * artist where `follows` says so, each where it is not so already.
+ * `onFollow` hears that the follow begins, and of whom. Signed out, nothing
+ * is done.
  */
 export async function share(
   document: Document,
   id: string,
-  { follows, bookmarks = true }: { follows: boolean; bookmarks?: boolean },
+  {
+    follows,
+    bookmarks = true,
+    press,
+    onFollow = () => undefined,
+  }: {
+    follows: boolean;
+    bookmarks?: boolean;
+    press?: Press;
+    onFollow?: (artist: string | null) => void;
+  },
   times: Times = TIMES,
 ): Promise<Shared> {
   const begun = await begin(document, id);
   if (!("asker" in begun)) return begun;
-  const bookmarked = bookmarks ? await bookmark(begun, id, true, times) : "off";
-  const followed = follows ? await follow(document, begun, times) : "off";
+  const bookmarked = bookmarks ? await bookmark(begun, id, true, times, press) : "off";
+  const followed = follows ? await follow(document, begun, times, onFollow) : "off";
   return {
     bookmark: bookmarked,
     follow: followed,
