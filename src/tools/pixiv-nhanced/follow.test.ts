@@ -33,10 +33,15 @@ async function asked(sender: object = FROM_PAGE) {
   return { end, steps };
 }
 
-/** Send `message` on a port of the name `name`: what came back, and whether it was closed. */
+/**
+ * Send `message` on a port of the name `name`: what came back, and whether it
+ * was closed, once either has come about. Where `nothing` is to come, that is
+ * said after 20 ms: a message and its answer take a turn of the event loop
+ * each, and a slower machine could only miss an answer, never make one up.
+ */
 async function overPort(
   message: unknown,
-  { sender = FROM_PAGE as object, name = "pixiv-nhanced" } = {},
+  { sender = FROM_PAGE as object, name = "pixiv-nhanced", nothing = false } = {},
 ) {
   listen();
   fakePorts(sender);
@@ -48,7 +53,8 @@ async function overPort(
     closed = true;
   });
   port.postMessage(message);
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  if (nothing) await new Promise((resolve) => setTimeout(resolve, 20));
+  else await vi.waitFor(() => expect(closed || heard.length > 0).toBe(true));
   return { heard, closed };
 }
 
@@ -159,10 +165,8 @@ describe("the background's answer over the port", () => {
   });
 
   it("leaves another tool's port alone", async () => {
-    expect(await overPort(FOLLOW, { name: "danbooru-nhanced" })).toEqual({
-      heard: [],
-      closed: false,
-    });
+    const other = { name: "danbooru-nhanced", nothing: true };
+    expect(await overPort(FOLLOW, other)).toEqual({ heard: [], closed: false });
   });
 
   it("answers every page the content script runs on", () => {

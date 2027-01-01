@@ -70,6 +70,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   seen.clear();
+  x.takes = 0;
   from = (await toolkit.tabChanges()).length;
 });
 
@@ -228,10 +229,8 @@ it("shares a post's source on Twitter, and takes it back", async () => {
   expect(x.following).toContain(POST.user);
   await onlyDanbooruShown();
   expect(await button.getAttribute("aria-pressed")).toBe("false");
-  // Both in one tab, hidden.
-  const worked = await workedHidden();
-  expect(worked).toHaveLength(2);
-  expect(new Set(worked.map(({ tab }) => tab)).size).toBe(1);
+  // Both on the one page of Twitter that was loaded, in a hidden tab.
+  expect(await workedHidden()).toHaveLength(1);
 
   // The tab waits, hidden, outside containers, on Twitter's page, for the next share.
   await driver.get(toolkit.page("options.html"));
@@ -353,7 +352,9 @@ it("shares two sources in a row in the one hidden tab, the second after the firs
   await openDanbooru(driver, "/posts?tags=red_scarf");
   await openAt(driver, 1002);
 
-  // One on Twitter, then at once one on pixiv.
+  // One on Twitter, whose server takes its time, then at once one on pixiv,
+  // whose page is not loaded before Twitter has answered.
+  x.takes = 700;
   await (await shareButton(driver)).click();
   await driver.actions().sendKeys(Key.ARROW_LEFT).perform();
   await shows(driver, 1001);
@@ -388,10 +389,16 @@ it("shares two sources in a row in the one hidden tab, the second after the firs
   ]);
   await onlyDanbooruShown();
 
-  // Twitter's page, then pixiv's, in one tab.
+  // Twitter's page, which is not loaded again where the tab is on it still from
+  // a test before, then pixiv's, in one tab.
   const worked = await workedHidden();
-  expect(worked.map(({ url }) => new URL(url).host)).toEqual([X, PIXIV]);
-  expect(new Set(worked.map(({ tab }) => tab)).size).toBe(1);
+  expect([[X, PIXIV], [PIXIV]]).toContainEqual(
+    worked.map(({ url }) => new URL(url).host),
+  );
+  const opened = (await toolkit.tabChanges())
+    .slice(from)
+    .filter(({ change }) => change === "open");
+  expect(new Set([...opened, ...worked].map(({ tab }) => tab)).size).toBe(1);
 });
 
 /** Wait until Twitter nHanced remembers the post `id` liked and retweeted, as the extension's own page reads it. */
@@ -430,6 +437,7 @@ it("shows on Danbooru a post liked and retweeted by hand on Twitter, with the sh
   );
 
   // On Twitter, by Twitter's own buttons, not by the share button.
+  const before = x.done.length;
   await driver.get(`https://${X}/${POST.user}/status/${POST.id}`);
   const like = await driver.wait(
     until.elementLocated(By.css('article button[data-testid="like"]')),
@@ -450,7 +458,8 @@ it("shows on Danbooru a post liked and retweeted by hand on Twitter, with the sh
     until.elementLocated(By.css('article button[data-testid="unretweet"]')),
     5_000,
   );
-  expect(x.done.slice(-2)).toEqual([
+  await heard(driver, before + 2);
+  expect(x.done.slice(before)).toEqual([
     { action: "like", id: POST.id },
     { action: "repost", id: POST.id },
   ]);

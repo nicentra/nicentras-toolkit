@@ -21,7 +21,7 @@ vi.mock("@/background/hidden-tab", () => ({ inHiddenTab: vi.fn() }));
 
 const TAB = 77;
 const ID = String(PIXIV_WORK.id);
-const TIMES = { come: 100, answer: 100, every: 5, settle: 60 };
+const TIMES = { come: 100, answer: 100, every: 5 };
 const SHARED: ShareAnswer = {
   shared: { bookmark: "done", follow: "done", artist: PIXIV_WORK.userName },
 };
@@ -81,7 +81,6 @@ describe("a work shared on pixiv for another tool", () => {
 
     expect(await followOnPixiv(ID, { times: TIMES })).toEqual(followed);
     expect(asked().url).toBe(`https://www.pixiv.net/artworks/${ID}`);
-    expect(asked().job.settle?.(followed)).toBe(TIMES.settle);
     expect(sendMessage).toHaveBeenCalledExactlyOnceWith(TAB, {
       tool: "pixiv-nhanced",
       ask: "follow",
@@ -162,37 +161,12 @@ describe("a work shared on pixiv for another tool", () => {
     expect(sendMessage).toHaveBeenCalledTimes(2);
   });
 
-  it.each([
-    ["it did something", SHARED, TIMES.settle],
-    [
-      "it did nothing",
-      {
-        shared: { bookmark: "already", follow: "off", artist: PIXIV_WORK.userName },
-      } satisfies ShareAnswer,
-      0,
-    ],
-    ["pixiv was signed out", { shared: { signedOut: true } } satisfies ShareAnswer, 0],
-    [
-      "it only followed",
-      {
-        shared: { bookmark: "already", follow: "done", artist: PIXIV_WORK.userName },
-      } satisfies ShareAnswer,
-      TIMES.settle,
-    ],
-    [
-      "it took a bookmark back",
-      { undone: { bookmark: "done" } } satisfies ShareAnswer,
-      TIMES.settle,
-    ],
-  ])(
-    "keeps the tab on the page a moment where %s, so that pixiv's requests go through",
-    async (_, answer, settle) => {
-      page(async () => answer);
-      await shareOnPixiv(ID, false, { times: TIMES });
+  it("leaves the page as soon as it has answered: pixiv itself has said that each step is done", async () => {
+    page(async () => SHARED);
+    await shareOnPixiv(ID, false, { times: TIMES });
 
-      expect(asked().job.settle?.(answer)).toBe(settle);
-    },
-  );
+    expect(asked().job.settle).toBeUndefined();
+  });
 
   it("says the next job cannot count on a page that did not answer, which may still be loading", async () => {
     page(async () => SHARED);

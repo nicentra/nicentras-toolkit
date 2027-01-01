@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shareLink, sourceKind } from "./source";
+import { searchOfXPost, shareLink, sourceKind } from "./source";
 
 describe("where a post's source is", () => {
   it.each([
@@ -116,5 +116,15 @@ describe("the link a share copies", () => {
 
   it("is the source as the copy button copies it, elsewhere", () => {
     expect(shareLink({ kind: "other" }, HOSTS, COPIED)).toBe(COPIED);
+  });
+});
+
+describe("the search for a post on Twitter", () => {
+  it("goes by the post's number, whatever host and poster the source names", () => {
+    const url = new URL(searchOfXPost("1870000000000000001"));
+    expect(url.origin + url.pathname).toBe("https://danbooru.donmai.us/posts");
+    expect([...url.searchParams]).toEqual([
+      ["tags", "source:*/status/1870000000000000001*"],
+    ]);
   });
 });

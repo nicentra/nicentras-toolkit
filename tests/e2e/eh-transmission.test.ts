@@ -3,11 +3,18 @@
 // browser's cookies, added to a stand-in Transmission and renamed to the
 // gallery's title; the options page's test of the connection; and a sending
 // that Transmission answers late, which Firefox would cut off where the
-// background script were not kept awake (#7). The background script's idle
+// background script were not kept awake (#7). And the same sending from the
+// search's list and from the pop-up of a gallery's torrents (#104). The background script's idle
 // time is short here, so that every test also shows it kept awake.
 import { By, Key, until, type WebDriver } from "selenium-webdriver";
 import { afterAll, beforeAll, expect, it } from "vitest";
-import { GALLERY, TORRENTS, torrentFile } from "../../src/test/e-hentai.ts";
+import {
+  GALLERY,
+  LIST_VIEWS,
+  TORRENTS,
+  torrentFile,
+  UPDATED,
+} from "../../src/test/e-hentai.ts";
 import {
   type EHentaiStandIn,
   EHENTAI,
@@ -186,6 +193,148 @@ it("says the version and the protocol of Transmission on the options page's test
   expect(await said.getText()).toBe(
     "Connected to Transmission 4.0.6 (stand-in) (legacy RPC).",
   );
+});
+
+/** Have the extension send to `server` from now on. */
+async function sendTo(driver: WebDriver, server: TransmissionServer) {
+  await driver.get(toolkit.page("options.html"));
+  await inExtension(
+    driver,
+    `await browser.storage.local.set({ "ehNhanced.transmission": { url: args[0] } });`,
+    server.rpc,
+  );
+}
+
+/** The button that sends what is called `what`, in the list or in the pop-up. */
+const sendButton = (driver: WebDriver, what: string) =>
+  driver.wait(
+    until.elementLocated(
+      By.css(`.nexh-send[aria-label="Send ${what} to Transmission"]`),
+    ),
+    10_000,
+  );
+
+/** Wait until `place` says what came of a sending, and say it. */
+async function endIn(driver: WebDriver, place: string): Promise<string> {
+  const ended = await driver.wait(
+    until.elementLocated(By.css(`${place} .nexh-tr-status:is(.done, .error)`)),
+    20_000,
+  );
+  return ended.getText();
+}
+
+/** The window's pop-up of a gallery's torrents, once it has them. */
+const picker = (driver: WebDriver) =>
+  driver.wait(until.elementLocated(By.css("dialog#nexh_torrents[open] li")), 10_000);
+
+/** How often the site was asked for a gallery's torrents. */
+const torrentsAsked = () =>
+  ehentai.visited.filter(({ path }) => path === "/gallerytorrents.php").length;
+
+it("sends a gallery's one torrent from the search's list on a click, and no row moves for what it says", async () => {
+  const { driver } = toolkit;
+  await sendTo(driver, older);
+  const before = torrentsAsked();
+  await driver.get(`https://${EHENTAI}/`);
+  const button = await sendButton(driver, UPDATED.title);
+  const places = () =>
+    driver.executeScript<number[]>(
+      "return [...document.querySelectorAll('.itg tr')].map((row) => row.getBoundingClientRect().top);",
+    );
+  const rows = await places();
+  expect(torrentsAsked()).toBe(before);
+
+  await button.click();
+
+  expect(await endIn(driver, ".nexh-row-status")).toBe(
+    `Added as "${UPDATED.title} [GID ${UPDATED.gid} GT ${UPDATED.token}].zip".`,
+  );
+  expect(await places()).toEqual(rows);
+  expect(torrentsAsked()).toBe(before + 1);
+  // The newest of the gallery's, whose address has its first version's number.
+  expect(older.added.at(-1)?.metainfo).toBe(
+    Buffer.from(torrentFile(UPDATED.torrents[0].name)).toString("base64"),
+  );
+});
+
+it("has the button beside the site's arrow in every view, over nothing of the row", async () => {
+  const { driver } = toolkit;
+  for (const view of LIST_VIEWS) {
+    await driver.get(`https://${EHENTAI}/?inline_set=dm_${view}`);
+    await sendButton(driver, UPDATED.title);
+    const buttons = await driver.executeScript<{ beside: boolean; over: string[] }[]>(
+      `return [...document.querySelectorAll(".itg .nexh-send")].map((button) => {
+         const box = button.getBoundingClientRect();
+         const meets = (other) =>
+           other.left < box.right && box.left < other.right &&
+           other.top < box.bottom && box.top < other.bottom;
+         const words = document.createRange();
+         const said = button.closest("tr, .gl1t").querySelectorAll(".glink, .gt, .gtl, .ir, a[href*='/uploader/']");
+         return {
+           beside: Math.abs(box.left - button.previousElementSibling.getBoundingClientRect().right) < 10,
+           over: [...said].filter((one) => {
+             words.selectNodeContents(one);
+             return [...words.getClientRects(), ...(one.firstChild ? [] : [one.getBoundingClientRect()])].some(meets);
+           }).map((one) => one.className + " " + one.textContent),
+         };
+       });`,
+    );
+    // The view is said with what is wrong in it.
+    expect({ view, drawn: buttons.length > 1 }).toEqual({ view, drawn: true });
+    for (const found of buttons)
+      expect({ view, ...found }).toEqual({ view, beside: true, over: [] });
+  }
+});
+
+it("asks in a pop-up which of a gallery's torrents to send, and gives the focus back to the list", async () => {
+  const { driver } = toolkit;
+  await sendTo(driver, older);
+  await driver.get(`https://${EHENTAI}/`);
+  const inList = await sendButton(driver, GALLERY.title);
+  const focused = () => driver.switchTo().activeElement().getAttribute("aria-label");
+
+  await inList.click();
+  await picker(driver);
+  expect(await focused()).toBe(`Send ${TORRENTS[0].name} to Transmission`);
+  await (await sendButton(driver, TORRENTS[1].name)).click();
+  expect(await endIn(driver, "#nexh_torrents")).toBe(`Added as "${TARGET}".`);
+  await driver.switchTo().activeElement().sendKeys(Key.ESCAPE);
+
+  expect(await driver.findElements(By.css("dialog"))).toEqual([]);
+  expect(await focused()).toBe(`Send ${GALLERY.title} to Transmission`);
+  expect(await endIn(driver, ".nexh-row-status")).toBe(`Added as "${TARGET}".`);
+  expect(older.added.at(-1)?.metainfo).toBe(
+    Buffer.from(torrentFile(TORRENTS[1].name)).toString("base64"),
+  );
+});
+
+it("opens the pop-up in place of the site's window on a gallery's page, and leaves a click with Ctrl to the site", async () => {
+  const { driver } = toolkit;
+  await driver.get(`https://${EHENTAI}/g/${UPDATED.gid}/${UPDATED.token}/`);
+  await driver.wait(until.elementLocated(By.id("nexh_gear")), 10_000);
+  const link = await driver.findElement(By.partialLinkText("Torrent Download"));
+  const tab = await driver.getWindowHandle();
+  const windows = await driver.getAllWindowHandles();
+
+  await link.click();
+  await picker(driver);
+  expect(await driver.getAllWindowHandles()).toEqual(windows);
+  await driver.switchTo().activeElement().sendKeys(Key.ESCAPE);
+  expect(await driver.findElements(By.css("dialog"))).toEqual([]);
+
+  await driver.actions().keyDown(Key.CONTROL).click(link).keyUp(Key.CONTROL).perform();
+  await driver.wait(
+    async () => (await driver.getAllWindowHandles()).length > windows.length,
+    10_000,
+    "The site's window did not open.",
+  );
+  expect(await driver.findElements(By.css("dialog"))).toEqual([]);
+  for (const handle of await driver.getAllWindowHandles()) {
+    if (windows.includes(handle)) continue;
+    await driver.switchTo().window(handle);
+    await driver.close();
+  }
+  await driver.switchTo().window(tab);
 });
 
 it("keeps the background script awake through a sending that Transmission answers late, and no longer", async () => {

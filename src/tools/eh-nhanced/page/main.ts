@@ -1,8 +1,10 @@
 // The tool in E-Hentai's and ExHentai's pages, which its content script
-// starts. Where the page has the site's search (`#f_search` in a form): the
-// submit hook, the "Query Builder" button and the gear that opens the tool's
-// settings. On a gallery's torrents page, a button of each torrent that
-// sends it to Transmission, and the gear. Anywhere else, nothing.
+// starts on every page of theirs, and which acts on what it finds there.
+// Where the page has the site's search (`#f_search` in a form): the submit
+// hook and the "Query Builder" button. Where it has a list of galleries, a
+// button of each that sends its torrent to Transmission; on a gallery's page,
+// the pop-up of its torrents; on a gallery's torrents page, a button of each
+// torrent. Wherever it acts, the gear that opens the tool's settings.
 import { Settings as Gear } from "lucide";
 import { h } from "@/page/h";
 import { counted } from "../lists";
@@ -10,7 +12,9 @@ import { ask } from "../messages";
 import { buildQuery, parseQuery } from "../query";
 import { TORRENTS_PAGE } from "../site";
 import { openQueryBuilder } from "./builder";
+import { installGalleryLink } from "./gallery";
 import { type Kept, readKept } from "./kept";
+import { installListButtons } from "./list";
 import { icon, say, siteButton } from "./parts";
 import { installTorrentButtons } from "./torrents";
 
@@ -21,10 +25,17 @@ export async function start(): Promise<void> {
     installGear();
     return;
   }
+  // These read nothing that is kept, and wait for nothing.
+  const hasList = installListButtons();
+  const hasGallery = installGalleryLink();
+  if (hasList || hasGallery) {
+    document.documentElement.classList.add("nexh-ui");
+    installGear();
+  }
+
   const field = document.getElementById("f_search");
   const form = field instanceof HTMLInputElement ? field.form : null;
   if (!(field instanceof HTMLInputElement) || !form) return;
-
   const kept = await readKept();
   document.documentElement.classList.add("nexh-ui");
   installSubmitHook(form, field, kept);

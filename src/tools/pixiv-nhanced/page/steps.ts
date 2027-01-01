@@ -21,7 +21,10 @@
 //   where pixiv says the artist is followed unfollows them. The page's code
 //   may not have taken the button yet: it is clicked again, now and then,
 //   while pixiv still says the artist is not followed and the button still
-//   would follow.
+//   would follow. The button is looked at as the page changes, and pixiv asked
+//   as the button turns: in the background script's hidden tab, a timer comes
+//   once a second at most (#99).
+import { until as untilChanged } from "@/page/until";
 import {
   addBookmark,
   type Asker,
@@ -167,9 +170,12 @@ async function follow(
   let clickedAt = 0;
   let asked = Date.now();
   let found = false;
+  /** Whether the button was as it follows when it was last looked at. */
+  let would = true;
   for (;;) {
     const button = followButtonOf(document, work.userId);
     found ||= !!button;
+    const turned = clicked && !!button && !button.disabled && !followsOnClick(button);
     if (
       button &&
       followsOnClick(button) &&
@@ -179,7 +185,8 @@ async function follow(
       clicked = true;
       clickedAt = Date.now();
     }
-    if (Date.now() >= asked + times.ask) {
+    if (Date.now() >= asked + times.ask || (turned && would)) {
+      would = !turned;
       asked = Date.now();
       // Followed by now: by the click, or by the owner meanwhile.
       if ((await readFollowed(asker, work.userId)) === true)
@@ -189,9 +196,17 @@ async function follow(
       if (clicked && (await readFollowed(asker, work.userId)) === true) return "done";
       return found ? "slow" : "missing";
     }
-    await pause(times.look);
+    const before = stateOfButton(button);
+    await untilChanged(
+      () => stateOfButton(followButtonOf(document, work.userId)) !== before,
+      times.look,
+    );
   }
 }
+
+/** What is looked at of pixiv's Follow button, where there is one. */
+const stateOfButton = (button: HTMLButtonElement | null) =>
+  button ? `${button.disabled} ${button.getAttribute("data-variant")}` : null;
 
 /**
  * Share the work `id` the page shows: bookmark it, unless `bookmarks` says
