@@ -260,7 +260,7 @@ export function createShareButton({
         const end = await ask({ post: post.id, undo }, (words) => said.step(words));
         if (kind.kind === "x") await readAgain(kind.id);
         else bookmarks.set(kind.id, end.shared);
-        said.end(end.words);
+        said.end(end.words, end.fellShort ? "error" : "info");
       } catch (error) {
         if (kind.kind === "x") await readAgain(kind.id);
         said.end(error instanceof Error ? error.message : String(error), "error");

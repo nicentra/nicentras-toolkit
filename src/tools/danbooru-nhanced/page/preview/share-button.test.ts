@@ -307,6 +307,12 @@ describe("the preview's share button", () => {
       expect.stringContaining("Twitter is signed out"),
       expect.stringContaining("bookmarked on pixiv"),
     ]);
+    // The one that fell short looks so, though the background script answered it.
+    expect(
+      [...(stacks[0]?.children ?? [])].map((toast) =>
+        toast.classList.contains("dbx-toast-error"),
+      ),
+    ).toEqual([true, false]);
   });
 
   it("copies a source elsewhere, and asks nothing more", async () => {

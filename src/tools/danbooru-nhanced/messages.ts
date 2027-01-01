@@ -83,7 +83,7 @@ export async function askBookmarked(work: number): Promise<boolean | null> {
 /** What goes back over the port of a share: each step, then how it ended. */
 export type Heard =
   | { step: string }
-  | ({ done: string } & Pick<ShareEnd, "shared">)
+  | ({ done: string } & Omit<ShareEnd, "words">)
   | { failed: string };
 
 /** What the page says where the port is gone before the share ended. */
@@ -113,9 +113,15 @@ export function askShare(
         "done" in heard &&
         typeof heard.done === "string" &&
         "shared" in heard &&
-        typeof heard.shared === "boolean"
+        typeof heard.shared === "boolean" &&
+        "fellShort" in heard &&
+        typeof heard.fellShort === "boolean"
       )
-        resolve({ words: heard.done, shared: heard.shared });
+        resolve({
+          words: heard.done,
+          shared: heard.shared,
+          fellShort: heard.fellShort,
+        });
       else
         reject(
           new Error(
@@ -176,7 +182,7 @@ export function listen(): void {
           },
         ),
       ).then(
-        ({ words, shared }) => say({ done: words, shared }),
+        ({ words, ...end }) => say({ done: words, ...end }),
         (error: unknown) =>
           say({
             failed:
