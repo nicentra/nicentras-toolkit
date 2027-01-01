@@ -595,6 +595,38 @@ describe("the badge of the source's site, and the button's state", () => {
     expect(isBookmarked).toHaveBeenCalledOnce();
   });
 
+  it("asks pixiv again after a share that pixiv, signed out, did not take", async () => {
+    vi.mocked(isBookmarked).mockResolvedValue(null);
+    vi.mocked(shareOnPixiv).mockResolvedValue({ shared: { signedOut: true } });
+    await openAt(1001);
+    await vi.waitFor(() => expect(isBookmarked).toHaveBeenCalledOnce());
+
+    fireEvent.click(button(SHARE_ON_PIXIV));
+    await said("pixiv is signed out");
+    await vi.waitFor(() => expect(isBookmarked).toHaveBeenCalledTimes(2));
+
+    expect(noBadge()).toBeNull();
+    expect(button(SHARE_ON_PIXIV)).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("asks pixiv again after an undo that pixiv did not confirm", async () => {
+    vi.mocked(isBookmarked).mockResolvedValueOnce(true);
+    vi.mocked(shareOnPixiv).mockResolvedValue({ undone: { bookmark: "slow" } });
+    await openAt(1001);
+    await vi.waitFor(() =>
+      expect(badge()).toHaveAccessibleName("On pixiv: bookmarked"),
+    );
+
+    fireEvent.click(button("Take back the bookmark on pixiv (E)"));
+
+    // It was taken back all the same, a moment later.
+    await vi.waitFor(() =>
+      expect(badge()).toHaveAccessibleName("On pixiv: not bookmarked"),
+    );
+    expect(isBookmarked).toHaveBeenCalledTimes(2);
+    expect(button(SHARE_ON_PIXIV)).toHaveAttribute("aria-pressed", "false");
+  });
+
   it("shows nothing where pixiv could not tell, and a click shares", async () => {
     vi.mocked(isBookmarked).mockResolvedValue(null);
     await openAt(1001);
