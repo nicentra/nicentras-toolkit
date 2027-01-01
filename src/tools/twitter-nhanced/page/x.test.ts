@@ -79,14 +79,14 @@ describe("the look of the bar", () => {
 });
 
 describe("the accent", () => {
-  const PURPLE = "rgb(120, 86, 255)";
+  const ORANGE = "rgb(255, 122, 0)";
   const YELLOW = "rgb(255, 212, 0)";
 
   it("is the one of the line under the timeline's tab", () => {
-    showPage(xListPage([X_POSTS.shared], { accent: PURPLE }));
+    showPage(xListPage([X_POSTS.shared], { accent: ORANGE }));
     document.querySelector("aside")?.remove();
 
-    expect(accentOf(document)).toBe(PURPLE);
+    expect(accentOf(document)).toBe(ORANGE);
   });
 
   it("is the one of a link's words where there is no tab", () => {
@@ -96,11 +96,11 @@ describe("the accent", () => {
   });
 
   it("is the one chosen since, where the page is drawn in another", () => {
-    showPage(xListPage([X_POSTS.fresh], { accent: PURPLE }));
-    expect(accentOf(document)).toBe(PURPLE);
+    showPage(xListPage([X_POSTS.fresh], { accent: ORANGE }));
+    expect(accentOf(document)).toBe(ORANGE);
 
     for (const element of document.querySelectorAll<HTMLElement>("[style]")) {
-      element.style.cssText = element.style.cssText.replaceAll(PURPLE, YELLOW);
+      element.style.cssText = element.style.cssText.replaceAll(ORANGE, YELLOW);
     }
 
     expect(accentOf(document)).toBe(YELLOW);

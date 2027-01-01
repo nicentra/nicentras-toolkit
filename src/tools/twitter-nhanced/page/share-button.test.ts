@@ -231,8 +231,8 @@ describe("the share button", () => {
       ["--tnx-accent", "--tnx-on-accent"].map((name) =>
         document.documentElement.style.getPropertyValue(name),
       );
-    onX(xListPage([X_POSTS.fresh], { accent: "rgb(120, 86, 255)" }));
-    expect(accent()).toEqual(["rgb(120, 86, 255)", "#fff"]);
+    onX(xListPage([X_POSTS.fresh], { accent: "rgb(249, 24, 128)" }));
+    expect(accent()).toEqual(["rgb(249, 24, 128)", "#fff"]);
 
     // The owner chooses another for their X, whose page draws itself anew.
     const line = document.querySelector<HTMLElement>('[role="tab"] div');
