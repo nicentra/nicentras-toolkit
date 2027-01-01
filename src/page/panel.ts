@@ -25,6 +25,7 @@ export function panelOver({
   button,
   over = () => button as HTMLElement,
   edge = "right",
+  gap = 8,
   panel,
   root,
   maxWidth,
@@ -39,6 +40,8 @@ export function panelOver({
   over?: () => HTMLElement;
   /** Which of its edges is at that of what it stands over. */
   edge?: "left" | "right";
+  /** How far above it, in px. */
+  gap?: number;
   /** The panel, `position: fixed`, and `hidden` while it is closed. */
   panel: HTMLElement;
   /** What both are in, which covers the window: a press elsewhere in it closes a pinned panel. */
@@ -56,8 +59,8 @@ export function panelOver({
     const rect = over().getBoundingClientRect();
     const viewport = root.clientWidth;
     const style = panel.style;
-    style.bottom = `${root.clientHeight - rect.top + 8}px`;
-    style.maxHeight = `${Math.max(120, rect.top - 16)}px`;
+    style.bottom = `${root.clientHeight - rect.top + gap}px`;
+    style.maxHeight = `${Math.max(120, rect.top - gap - 8)}px`;
     style.maxWidth = `${Math.min(maxWidth, viewport - 16)}px`;
     const width = panel.offsetWidth;
     const left = edge === "left" ? rect.left : rect.right - width;

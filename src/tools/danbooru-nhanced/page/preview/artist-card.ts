@@ -35,6 +35,9 @@ export type ArtistCard = {
 /** How wide the card is, in px, whatever is in it: as it waits, too. */
 const WIDTH = 400;
 
+/** How far above the names it stands, in px: clear of the bar, as they are lower than its buttons. */
+const GAP = 20;
+
 export function createArtistCard({
   names,
   root,
@@ -69,6 +72,7 @@ export function createArtistCard({
   const over = panelOver({
     over: () => (!over.isPinned && pointed) || names,
     edge: "left",
+    gap: GAP,
     panel,
     root,
     maxWidth: WIDTH,

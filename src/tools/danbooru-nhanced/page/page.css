@@ -926,6 +926,7 @@ html.dbx-ui {
     border-top: 1px solid rgba(255, 255, 255, 0.12);
   }
   .dbx-lb-card-site {
+    min-width: 3.5rem;
     font-size: 0.8125rem;
     color: rgba(255, 255, 255, 0.55);
   }
