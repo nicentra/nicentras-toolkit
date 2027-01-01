@@ -4,7 +4,8 @@
 // hook and the "Query Builder" button. Where it has a list of galleries, a
 // button of each that sends its torrent to Transmission; on a gallery's page,
 // the pop-up of its torrents; on both, the marks of the galleries that were
-// sent; on a gallery's torrents page, a button of each torrent. Wherever it acts, the gear that opens the tool's settings.
+// sent, or are in the owner's library; on a gallery's torrents page, a button
+// of each torrent. Wherever it acts, the gear that opens the tool's settings.
 import { Settings as Gear } from "lucide";
 import { h } from "@/page/h";
 import { counted } from "../lists";

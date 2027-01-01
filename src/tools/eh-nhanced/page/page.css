@@ -251,6 +251,20 @@ html.nexh-ui {
     width: 13px;
     height: 13px;
   }
+  .nexh-mark-have {
+    background: #2f6b2f;
+    cursor: pointer;
+  }
+  .nexh-mark-have:hover {
+    background: #245324;
+  }
+  .nexh-mark-have:focus-visible {
+    outline: 2px solid currentcolor;
+    outline-offset: -3px;
+  }
+  .nexh-mark-newer {
+    background: #a85a00;
+  }
   .nexh-mark-sent {
     background: #5c0d11;
   }
