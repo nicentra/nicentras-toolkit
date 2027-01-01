@@ -30,22 +30,15 @@ import { SITE, SITE_ORIGINS } from "./site";
  * How long the page may take, in ms: to begin loading, then to come
  * (`come` each), looked for every `every`, and to answer once it is there
  * (`answer`): pixiv to show the work, and two steps of 10 seconds at most.
- * Once it did something, the tab stays on the page a while longer before it
- * moves on or closes (`settle`): pixiv's page sends the follow as its button
- * turns, and a page left at once could cut it off.
+ * The page may be left as soon as it has answered: a step is done once pixiv
+ * itself says so, and nothing of it is on its way any more (#99).
  */
-export type OnPixivTimes = {
-  come: number;
-  answer: number;
-  every: number;
-  settle: number;
-};
+export type OnPixivTimes = { come: number; answer: number; every: number };
 
 export const ON_PIXIV_TIMES: OnPixivTimes = {
   come: 30_000,
   answer: 60_000,
-  every: 500,
-  settle: 3_000,
+  every: 25,
 };
 
 /**
@@ -55,15 +48,6 @@ export const ON_PIXIV_TIMES: OnPixivTimes = {
  * tool has no part in.
  */
 export type OnPixiv = ShareAnswer | { slow: true } | { noLeave: true };
-
-/** Whether the page did anything: a step done now. */
-function didSomething(answer: OnPixiv): boolean {
-  if ("shared" in answer && "bookmark" in answer.shared)
-    return answer.shared.bookmark === "done" || answer.shared.follow === "done";
-  if ("undone" in answer && "bookmark" in answer.undone)
-    return answer.undone.bookmark === "done";
-  return false;
-}
 
 const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -96,14 +80,13 @@ async function onWorkPage(
 ): Promise<OnPixiv> {
   if (!(await browser.permissions.contains({ origins: SITE_ORIGINS })))
     return { noLeave: true };
-  const end = await inHiddenTab(
+  const end = await inHiddenTab<OnPixiv>(
     `${SITE}/artworks/${id}`,
     (tabId) => askPage(tabId, id, ask, times),
     {
       ...turn,
       arrived: (url) => isWorkPage(url, id),
       come: times.come,
-      settle: (answer) => (didSomething(answer) ? times.settle : 0),
       // A page that did not answer may still be loading.
       keeps: (answer) => !("slow" in answer),
     },

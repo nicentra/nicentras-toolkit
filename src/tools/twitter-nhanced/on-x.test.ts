@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Browser } from "wxt/browser";
+import { fakeBrowser } from "wxt/testing/fake-browser";
 import { type HiddenJob, inHiddenTab } from "@/background/hidden-tab";
 import { promised } from "../../test/browser";
 import type { ShareAnswer } from "./messages";
@@ -8,7 +10,7 @@ vi.mock("@/background/hidden-tab", () => ({ inHiddenTab: vi.fn() }));
 
 const TAB = 77;
 const ID = "1870000000000000001";
-const TIMES = { come: 100, answer: 100, every: 5, settle: 60 };
+const TIMES = { come: 100, answer: 100, every: 5, within: 40, settle: 60 };
 const SHARED: ShareAnswer = {
   shared: {
     signedOut: false,
@@ -32,11 +34,12 @@ function asked(): { url: string; job: HiddenJob<OnX> } {
   return { url, job: job as HiddenJob<OnX> };
 }
 
-/** The page in the tab, which answers as `answers` say, one after the other. */
+/** The page in the tab, which answers as `answers` say from now on, one after the other. */
 function page(...answers: (() => Promise<unknown>)[]) {
   let heard = 0;
   return vi
     .spyOn(promised.tabs, "sendMessage")
+    .mockClear()
     .mockImplementation(() =>
       (answers[Math.min(heard++, answers.length - 1)] ?? notThere)(),
     );
@@ -128,7 +131,53 @@ describe("a post shared on Twitter for another tool", () => {
   });
 
   it.each([
-    ["it did something", SHARED, TIMES.settle],
+    ["it did something", SHARED],
+    [
+      "it took a like back",
+      {
+        undone: { signedOut: false, like: "done", repost: "already" },
+      } satisfies ShareAnswer,
+    ],
+  ])(
+    "leaves the page alone where %s, until Twitter has answered its requests",
+    async (_, answer) => {
+      page(async () => answer);
+      await shareOnX(ID, false, { times: TIMES });
+      let answers: () => void = () => undefined;
+      const sendMessage = page(
+        () =>
+          new Promise((resolve) => {
+            answers = () => resolve(true);
+          }),
+      );
+      const over = vi.fn();
+
+      const settling = asked().job.settle?.(answer, TAB)?.then(over);
+      expect(sendMessage).toHaveBeenCalledExactlyOnceWith(TAB, {
+        tool: "twitter-nhanced",
+        ask: "settled",
+        id: ID,
+      });
+      await new Promise((resolve) => setTimeout(resolve, TIMES.settle / 3));
+      expect(over).not.toHaveBeenCalled();
+      answers();
+      await settling;
+      expect(over).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("leaves the page alone for a bounded time where Twitter never answers", async () => {
+    page(async () => SHARED);
+    await shareOnX(ID, false, { times: TIMES });
+    page(() => new Promise(() => undefined));
+    const began = performance.now();
+
+    await asked().job.settle?.(SHARED, TAB);
+
+    expect(performance.now() - began).toBeGreaterThanOrEqual(TIMES.settle - 5);
+  });
+
+  it.each([
     [
       "it did nothing",
       {
@@ -140,29 +189,79 @@ describe("a post shared on Twitter for another tool", () => {
           name: "made_up_artist",
         },
       } satisfies ShareAnswer,
-      0,
     ],
-    [
-      "Twitter was signed out",
-      { shared: { signedOut: true } } satisfies ShareAnswer,
-      0,
-    ],
-    [
-      "it took a like back",
-      {
-        undone: { signedOut: false, like: "done", repost: "already" },
-      } satisfies ShareAnswer,
-      TIMES.settle,
-    ],
-  ])(
-    "keeps the tab on the page a moment where %s, so that Twitter's requests go through",
-    async (_, answer, settle) => {
-      page(async () => answer);
-      await shareOnX(ID, false, { times: TIMES });
+    ["Twitter was signed out", { shared: { signedOut: true } } satisfies ShareAnswer],
+    ["it showed no such post", { notShown: true } satisfies ShareAnswer],
+  ])("has no request to wait for where %s", async (_, answer) => {
+    page(async () => answer);
+    await shareOnX(ID, false, { times: TIMES });
 
-      expect(asked().job.settle?.(answer)).toBe(settle);
-    },
-  );
+    expect(asked().job.settle?.(answer, TAB)).toBeUndefined();
+  });
+
+  it("goes on to the post within the page that is there, where the page says that it shows it", async () => {
+    page(async () => SHARED);
+    await shareOnX(ID, false, { times: TIMES });
+    const { within } = asked().job;
+    const sendMessage = page(
+      async () => true,
+      async () => false,
+      async () => "true",
+      notThere,
+      () => new Promise(() => undefined),
+    );
+
+    expect(await within?.(TAB)).toBe(true);
+    expect(sendMessage).toHaveBeenCalledExactlyOnceWith(TAB, {
+      tool: "twitter-nhanced",
+      ask: "go",
+      id: ID,
+    });
+    // It does not show it, says something else, has no script of the
+    // extension (another site's page), or does not answer in time.
+    for (let time = 0; time < 4; time++) expect(await within?.(TAB)).toBe(false);
+  });
+
+  it("says each step as the page in its tab begins it, and hears no other tab, page or extension", async () => {
+    const begins = (step: string, more: object = {}) => ({
+      message: { tool: "twitter-nhanced", begins: step, ...more },
+      sender: {
+        id: fakeBrowser.runtime.id,
+        url: `https://x.com/made_up_artist/status/${ID}`,
+        tab: { id: TAB },
+      },
+    });
+    const like = begins("like");
+    const says = async ({ message, sender }: typeof like) => {
+      const heard: unknown[] = await fakeBrowser.runtime.onMessage.trigger(
+        message,
+        sender as Browser.runtime.MessageSender,
+        () => undefined,
+      );
+      return heard;
+    };
+    page(async () => {
+      await says(like);
+      await says({ ...like, sender: { ...like.sender, tab: { id: TAB + 1 } } });
+      await says({ ...like, sender: { ...like.sender, id: "another@extension" } });
+      await says({
+        ...like,
+        sender: { ...like.sender, url: "https://x.com.example/" },
+      });
+      await says(begins("bookmark"));
+      await says(begins("like", { words: "anything" }));
+      await says(begins("repost"));
+      return SHARED;
+    });
+    const step = vi.fn();
+
+    await shareOnX(ID, false, { times: TIMES, step });
+    expect(step.mock.calls).toEqual([["like"], ["repost"]]);
+
+    // The share is through: nothing more is heard.
+    await says(like);
+    expect(step).toHaveBeenCalledTimes(2);
+  });
 
   it("says the next job cannot count on a page that did not answer, which may still be loading", async () => {
     page(async () => SHARED);
