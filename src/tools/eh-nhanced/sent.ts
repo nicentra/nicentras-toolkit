@@ -2,7 +2,7 @@
 // Transmission took a torrent, or had it already, by its number, and when.
 // The background script writes it down as it sends; the sites' pages read it
 // and mark those galleries, and the options page counts and forgets them.
-import { defineRecord, isMoment } from "./record";
+import { defineRecord, isMoment } from "@/kept/record";
 
 /** A gallery that was sent: when, in ms since the epoch. */
 export type Sent = { at: number };
@@ -15,7 +15,7 @@ export function readSent(value: unknown): Sent | null {
 }
 
 /** The galleries that were sent, by their numbers. */
-export const SENT = defineRecord("sent", readSent);
+export const SENT = defineRecord("ehNhanced.sent", readSent);
 
 /** Write down that the gallery `gid` was sent just now. */
 export const noteSent = (gid: string, at = Date.now()): Promise<void> =>

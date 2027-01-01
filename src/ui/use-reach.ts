@@ -1,7 +1,7 @@
 // Firefox's leave to reach an address the owner gave, on the options page.
 import { useEffect, useState } from "react";
 import { browser } from "wxt/browser";
-import { leaveFor } from "./address";
+import { leaveFor } from "@/server/address";
 
 /**
  * Whether Firefox lets the extension reach `url`, as it stands now, which

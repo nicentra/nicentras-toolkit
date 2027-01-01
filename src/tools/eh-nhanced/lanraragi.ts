@@ -1,12 +1,11 @@
 // The owner's LANraragi, asked for its archives in the background script, and
 // which galleries an archive is of. Its API key goes into the `Authorization`
 // header and nowhere else, and its address into no word that is said of it.
+import { below, getJson } from "@/server/ask";
+import { Failure } from "@/server/failure";
 import { type Named, isGid, isToken } from "./gdata";
 import type { Lanraragi } from "./settings";
-import { bytesToBase64, Failure } from "./transmission";
-
-/** How long LANraragi may take to list its archives, in ms. */
-const REQUEST_TIME = 30_000;
+import { bytesToBase64 } from "./transmission";
 
 /** What of an archive the tool reads, as LANraragi lists it. */
 export type ListedArchive = {
@@ -20,12 +19,6 @@ export type ListedArchive = {
 export const isArchiveId = (value: unknown): value is string =>
   typeof value === "string" && /^[0-9a-f]{40}$/.test(value);
 
-/** An address of LANraragi's own, below the one the owner gave. */
-function below(url: string, path: string): string {
-  const { origin, pathname } = new URL(url);
-  return `${origin}${pathname.replace(/\/+$/, "")}${path}`;
-}
-
 /** Where an archive is read in LANraragi. */
 export const readerAddress = (url: string, id: string): string =>
   below(url, `/reader?id=${encodeURIComponent(id)}`);
@@ -38,54 +31,25 @@ export async function askArchives({
   url,
   apiKey,
 }: Lanraragi): Promise<ListedArchive[]> {
-  const headers: Record<string, string> = { Accept: "application/json" };
-  if (apiKey)
-    headers.Authorization = `Bearer ${bytesToBase64(new TextEncoder().encode(apiKey))}`;
-  let response: Response;
-  let answer: unknown;
-  try {
-    response = await fetch(below(url, "/api/archives"), {
-      headers,
-      credentials: "omit",
-      // The key is for the address the owner gave, and no other.
-      redirect: "manual",
-      signal: AbortSignal.timeout(REQUEST_TIME),
-    });
-    answer = response.ok ? parsed(await response.text()) : null;
-  } catch (error) {
-    throw new Failure(
-      error instanceof DOMException && error.name === "TimeoutError"
-        ? "Timed out waiting for LANraragi."
-        : "Could not reach LANraragi.",
-    );
-  }
-  if (
-    response.type === "opaqueredirect" ||
-    (response.status >= 300 && response.status < 400)
-  )
-    throw new Failure("The address leads on to another one. Give the one it leads to.");
-  if (response.status === 401)
-    throw new Failure(
-      apiKey
-        ? "LANraragi refused the API key."
-        : "LANraragi asks for its API key, which is in its settings, under Security.",
-    );
-  if (!response.ok)
-    throw new Failure(`LANraragi responded with HTTP ${response.status}.`);
+  const answer = await getJson({
+    name: "LANraragi",
+    url,
+    path: "/api/archives",
+    headers: apiKey
+      ? {
+          Authorization: `Bearer ${bytesToBase64(new TextEncoder().encode(apiKey))}`,
+        }
+      : {},
+    refused: apiKey
+      ? "LANraragi refused the API key."
+      : "LANraragi asks for its API key, which is in its settings, under Security.",
+  });
   if (!Array.isArray(answer))
     throw new Failure("What answers at this address is not LANraragi.");
   return (answer as unknown[]).filter(
     (archive): archive is ListedArchive =>
       typeof archive === "object" && archive !== null,
   );
-}
-
-function parsed(text: string): unknown {
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    return null;
-  }
 }
 
 /** A tag that says where an archive is from, where that is a gallery of the two sites. */

@@ -11,7 +11,9 @@ import {
   type WebElement,
 } from "selenium-webdriver";
 import type { LanraragiOptions } from "../../src/test/lanraragi.ts";
+import type { ShokoOptions } from "../../src/test/shoko.ts";
 import type { TransmissionOptions } from "../../src/test/transmission.ts";
+import { standInAnimeSites } from "../../tests/e2e/anime-sites.ts";
 import {
   CDN,
   DANBOORU,
@@ -33,7 +35,9 @@ import {
 import {
   type AppStandIn,
   type LanraragiServer,
+  type ShokoServer,
   standInLanraragi,
+  standInShoko,
   standInTransmission,
   type TransmissionServer,
 } from "../../tests/e2e/stand-ins.ts";
@@ -61,6 +65,11 @@ export type Scene = {
   transmission: (options?: TransmissionOptions) => Promise<TransmissionServer>;
   /** Start a stand-in LANraragi on 127.0.0.1, closed with the scene. */
   lanraragi: (options?: LanraragiOptions) => Promise<LanraragiServer>;
+  /**
+   * Start a stand-in Shoko on 127.0.0.1, closed with the scene. The sites
+   * about its series are at their own addresses (`PAGES` of `anime-sites.ts`).
+   */
+  shoko: (options?: ShokoOptions) => Promise<ShokoServer>;
   /**
    * Keep `values` in the extension's storage, under their keys, from a page
    * of the extension, as its tools keep them: the one open in the current
@@ -114,6 +123,7 @@ export async function openScene(): Promise<Scene & { close(): Promise<void> }> {
         [X_FILES]: xFiles,
         [PIXIV]: pixiv.listener,
         [PIXIV_FILES]: pixivFiles.answer,
+        ...standInAnimeSites().sites,
         ...madeUpSites(),
       },
       preferences: {
@@ -155,6 +165,11 @@ export async function openScene(): Promise<Scene & { close(): Promise<void> }> {
       },
       lanraragi: async (options) => {
         const server = await standInLanraragi(options);
+        closing.push(server.close);
+        return server;
+      },
+      shoko: async (options) => {
+        const server = await standInShoko(options);
         closing.push(server.close);
         return server;
       },

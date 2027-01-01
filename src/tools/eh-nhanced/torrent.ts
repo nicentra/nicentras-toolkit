@@ -11,7 +11,7 @@
 // is downloaded, which the site's API tells (`sendTorrent`).
 import { browser } from "wxt/browser";
 import { keptAwake } from "@/background/awake";
-import { mayReach } from "./address";
+import { mayReach } from "@/server/address";
 import { askGallery } from "./gdata";
 import { noteSent, SENT } from "./sent";
 import * as settings from "./settings";

@@ -2,7 +2,7 @@
 // torrents' hashes, and which galleries are versions of one (#105). It is
 // asked from the background script, without the browser's cookies, so that
 // nothing of an account goes with it.
-import { isMoment } from "./record";
+import { isMoment } from "@/kept/record";
 import { API } from "./site";
 
 /** A gallery as its address names it: its number and its token. */

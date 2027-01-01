@@ -13,6 +13,17 @@ export function button(driver: WebDriver, name: string): WebElement {
   return driver.findElement(By.xpath(`//button[text()='${name}']`));
 }
 
+/**
+ * Open the popup at `address` in the current tab, and wait until it shows its
+ * blocks: until it knows which are there, they take room and nothing else, so
+ * that none jumps: there is no text to read and nothing to click.
+ */
+export async function openPopup(driver: WebDriver, address: string): Promise<void> {
+  await driver.get(address);
+  const block = await driver.wait(until.elementLocated(By.css("h2")), 10_000);
+  await driver.wait(until.elementIsVisible(block), 10_000);
+}
+
 /** Put `text` in place of what a field holds, as typing does. */
 export async function type(
   driver: WebDriver,

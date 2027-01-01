@@ -8,7 +8,7 @@
 import { By, until, type WebDriver } from "selenium-webdriver";
 import { afterAll, beforeAll, beforeEach, expect, it } from "vitest";
 import { type BackgroundChange, startFirefox, type Toolkit } from "./firefox.ts";
-import { button, connect } from "./pages.ts";
+import { button, connect, openPopup } from "./pages.ts";
 import { type AppStandIn, type StandIn, standInApp, standInSite } from "./stand-ins.ts";
 
 const IDLE = 3_000;
@@ -88,7 +88,7 @@ it("ends a sending from the options page whose check outlasts the idle time, and
 
 it("ends a sending from the popup that was closed, and the popup says it when opened again", async () => {
   const { driver } = toolkit;
-  await driver.get(toolkit.page("popup.html"));
+  await openPopup(driver, toolkit.page("popup.html"));
   const before = await sentLine(driver);
 
   await button(driver, "Send sessions").click();
@@ -98,7 +98,7 @@ it("ends a sending from the popup that was closed, and the popup says it when op
   await driver.wait(() => checks().includes("answered"), CHECK + 10_000);
   expect(checks()).toEqual(["answered"]);
 
-  await driver.get(toolkit.page("popup.html"));
+  await openPopup(driver, toolkit.page("popup.html"));
   await driver.wait(
     async () => (await sentLine(driver)) !== before,
     5_000,
@@ -127,7 +127,7 @@ it("says a sending that was cut off all the same as not finished, and how far it
   expect(checks()).toEqual(["dropped"]);
 
   // The popup says it too, next to the last sending that went through.
-  await driver.get(toolkit.page("popup.html"));
+  await openPopup(driver, toolkit.page("popup.html"));
   const told = await driver.wait(until.elementLocated(unfinished), 10_000);
   expect(await told.getText()).toMatch(cutOff);
   expect(await sentLine(driver)).toMatch(/^Last sent .*: 1 of 1 site sent\.$/);

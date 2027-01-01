@@ -1,5 +1,6 @@
-// The addresses the owner gives on the options page, of Transmission and of
-// LANraragi: what is taken as one, and Firefox's leave to reach it.
+// The addresses of the owner's own servers, as they are given on the options
+// page (EH nHanced's Transmission and LANraragi, Shoko nHanced's Shoko): what
+// is taken as one, and Firefox's leave to reach it.
 import { browser } from "wxt/browser";
 
 /** What is said of an address where it is not taken. */

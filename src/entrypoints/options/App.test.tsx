@@ -94,7 +94,7 @@ it("lists EH nHanced's lists by their names, not by their counts", async () => {
   ]);
 });
 
-it("lists Pixiv nHanced last, and opens it at its address", async () => {
+it("lists Pixiv nHanced's groups under it, and opens it at its address", async () => {
   openAt("#pixiv-nhanced");
 
   await screen.findByRole("combobox", { name: "Link's address" });
@@ -104,9 +104,23 @@ it("lists Pixiv nHanced last, and opens it at its address", async () => {
     "Where you left off",
     "Share button",
   ]);
-  const tools = ["Media Toolkit", "Danbooru nHanced", "EH nHanced", "Twitter nHanced"];
+});
+
+it("lists Shoko nHanced last, and opens it at its address", async () => {
+  openAt("#shoko-nhanced");
+
+  await screen.findByRole("textbox", { name: "Address" });
+  expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("Shoko nHanced");
+  expect(groupsOf("Shoko nHanced")).toEqual(["Shoko", "Your library", "Your answers"]);
+  const tools = [
+    "Media Toolkit",
+    "Danbooru nHanced",
+    "EH nHanced",
+    "Twitter nHanced",
+    "Pixiv nHanced",
+  ];
   const links = screen.getAllByRole("link").map((link) => link.textContent);
   expect(
-    links.filter((name) => [...tools, "Pixiv nHanced"].includes(name ?? "")),
-  ).toEqual([...tools, "Pixiv nHanced"]);
+    links.filter((name) => [...tools, "Shoko nHanced"].includes(name ?? "")),
+  ).toEqual([...tools, "Shoko nHanced"]);
 });

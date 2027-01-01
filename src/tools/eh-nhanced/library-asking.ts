@@ -11,7 +11,10 @@
 import { type Browser, browser } from "wxt/browser";
 import { storage } from "#imports";
 import { keptAwake } from "@/background/awake";
-import { mayReach } from "./address";
+import { isMoment } from "@/kept/record";
+import { mayReach } from "@/server/address";
+import { HOLD, isDue, isPast } from "@/server/asked";
+import { Failure, wordsOf } from "@/server/failure";
 import { askVersions, BATCH, type Named } from "./gdata";
 import { askArchives, galleriesOf, isArchiveId, readerAddress } from "./lanraragi";
 import {
@@ -23,28 +26,11 @@ import {
   type Library,
   VERSIONS,
 } from "./library";
-import { isMoment } from "./record";
 import { getLanraragi, type Lanraragi } from "./settings";
-import { wordsOf } from "./torrent";
-import { Failure } from "./transmission";
-
-const MINUTE = 60_000;
-
-/** How old LANraragi's last answer may be before a page has it asked again, in ms. */
-export const FRESH = 15 * MINUTE;
-
-/** How long what did not answer, LANraragi or the site's API, is not asked again, in ms. */
-export const HOLD = 5 * MINUTE;
 
 /** How many requests go to the site's API one after the other, and the pause after them, in ms. */
 export const IN_A_ROW = 4;
 export const PAUSE = 5_000;
-
-/** Whether `at` lies `time` or more back, or ahead, as where the clock was set back. */
-const isPast = (at: number, time: number) => {
-  const since = Date.now() - at;
-  return since >= time || since < 0;
-};
 
 /** What of the library is known of `galleries`, from what is kept. */
 export async function knownGalleries(galleries: readonly Named[]): Promise<Known[]> {
@@ -64,10 +50,7 @@ export async function lookAgain(galleries: readonly Named[]): Promise<void> {
   const { url } = await getLanraragi();
   if (!url || !(await mayReach(url))) return;
   const [library, asked] = await Promise.all([LIBRARY.get(), ASKED.get()]);
-  const due = asked?.failed
-    ? isPast(asked.at, HOLD)
-    : !library || isPast(library.at, FRESH);
-  if (due) await askLibrary();
+  if (isDue(library, asked)) await askLibrary();
   await tellVersions(galleries);
 }
 
