@@ -1,6 +1,6 @@
 // Stand-ins on this machine for what the extension talks to: Media Toolkit's
 // routes for the extension (media-toolkit#387, protocol 1), a site that a
-// browser signs in to, Transmission's RPC, LANraragi and Shoko. No test
+// browser signs in to, Transmission's RPC, qBittorrent, LANraragi and Shoko. No test
 // reaches the real app, a real site or a real one of these servers.
 import {
   createServer,
@@ -14,6 +14,11 @@ import {
   type LanraragiStandIn,
   standInLanraragi as lanraragiAnswering,
 } from "../../src/test/lanraragi.ts";
+import {
+  type QbittorrentOptions,
+  type QbittorrentStandIn,
+  standInQbittorrent as qbittorrentAnswering,
+} from "../../src/test/qbittorrent.ts";
 import {
   type ShokoOptions,
   type ShokoStandIn,
@@ -277,6 +282,53 @@ export async function standInTransmission(
     arrived: transmission.arrived,
     added: transmission.added,
     renamed: transmission.renamed,
+  };
+}
+
+export type QbittorrentServer = StandIn &
+  Pick<QbittorrentStandIn, "arrived" | "added" | "renamed"> & {
+    /** What answers a request, for the proxy to have it at another address as well. */
+    answer: RequestListener;
+  };
+
+/** qBittorrent on 127.0.0.1, as the unit tests' stand-in answers it (`src/test/qbittorrent.ts`). */
+export async function standInQbittorrent(
+  options: QbittorrentOptions = {},
+): Promise<QbittorrentServer> {
+  const qbittorrent = qbittorrentAnswering(options);
+  const answer = async (request: IncomingMessage, response: ServerResponse) => {
+    const chunks: Buffer[] = [];
+    for await (const chunk of request) chunks.push(chunk as Buffer);
+    const { pathname, searchParams } = new URL(
+      request.url ?? "/",
+      "http://qbittorrent",
+    );
+    const header = (name: string) => {
+      const value = request.headers[name.toLowerCase()];
+      return typeof value === "string" ? value : null;
+    };
+    const type = header("Content-Type");
+    const answered = await qbittorrent.answer({
+      method: request.method ?? "GET",
+      path: pathname.replace("/api/v2/", ""),
+      query: searchParams,
+      header,
+      form: type
+        ? await new Response(Buffer.concat(chunks), {
+            headers: { "Content-Type": type },
+          }).formData()
+        : null,
+    });
+    if (response.destroyed) return;
+    response.writeHead(answered.status, { "Content-Type": answered.type });
+    response.end(answered.body);
+  };
+  return {
+    ...(await listen(createServer(answer), "127.0.0.1")),
+    answer: (request, response) => void answer(request, response),
+    arrived: qbittorrent.arrived,
+    added: qbittorrent.added,
+    renamed: qbittorrent.renamed,
   };
 }
 
