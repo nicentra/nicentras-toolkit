@@ -1,14 +1,13 @@
-// EH nHanced's states: its page of the options page with lists, scores
-// and Transmission's settings, as it is and with its lists searched, and with
-// qBittorrent's, connected and with a key it refuses; on the stand-in
-// E-Hentai the query
-// builder, the artists the site's API suggests, and a gallery's torrents with
-// a line of each kind: a step under way, an end, and what stood in the way;
-// the search's list in its views, with what its rows say, and the pop-up of a
-// gallery's torrents, from the list and on the gallery's page; the marks of
-// the galleries that were sent, are in the owner's library or are newer than
-// what is there, in every view and on a gallery's page; and LANraragi's
-// settings, connected and with an address that does not answer.
+// EH nHanced's states: its page of the options page with lists, scores and
+// Transmission's settings, as it is and with its lists searched, and with
+// qBittorrent's, connected and with a key it refuses; on the stand-in E-Hentai
+// the query builder, the artists the site's API suggests, and a gallery's
+// torrents with a line of each kind: a step under way, an end, and what stood
+// in the way; the search's list in its views, with what its rows say, and the
+// pop-up of a gallery's torrents, from the list and on the gallery's page; the
+// marks of the galleries that were sent, are in the owner's library or are
+// newer than what is there, in every view and on a gallery's page; and
+// LANraragi's settings, connected and with an address that does not answer.
 import { By, Key } from "selenium-webdriver";
 import {
   FIRST,

@@ -7,10 +7,10 @@
 //
 // The page asks, with the torrent's address, the gallery and the page's
 // heading; it hears each step and how it ended, in words, and nothing of the
-// settings. What it sends is read from the site's page, which a script of
-// the page can change: the listener takes only an address of the form the
-// sites' torrents have (`isTorrentAddress`), and only a torrent of the gallery the page names
-// is downloaded, which the site's API tells (`sendTorrent`).
+// settings. What it sends is read from the site's page, which a script of the
+// page can change: the listener takes only an address of the form the sites'
+// torrents have (`isTorrentAddress`), and only a torrent of the gallery the
+// page names is downloaded, which the site's API tells (`sendTorrent`).
 import { browser } from "wxt/browser";
 import { keptAwake } from "@/background/awake";
 import { mayReach } from "@/server/address";

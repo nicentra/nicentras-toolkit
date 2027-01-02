@@ -23,10 +23,11 @@ import { TorrentSettings } from "./TorrentSettings";
 import { useSettings } from "./use-settings";
 
 /**
- * EH nHanced's section of the options page: the query builder's option,
- * its four lists with their scores, the application the torrents go to with
- * its settings, LANraragi's, and what the user script kept, brought over. A change counts at once, in every
- * E-Hentai tab that is open, and there is nothing to save.
+ * EH nHanced's section of the options page: the query builder's option, its
+ * four lists with their scores, the application the torrents go to with its
+ * settings, LANraragi's, and what the user script kept, brought over. A change
+ * counts at once, in every E-Hentai tab that is open, and there is nothing to
+ * save.
  */
 export function EhNhancedOptions() {
   const { kept, change } = useSettings();

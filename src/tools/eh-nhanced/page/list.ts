@@ -1,9 +1,9 @@
 // The search's list, in each of its five views, and every list of the site's
 // like it: beside the site's arrow of a gallery's torrents, a button that
 // sends the gallery's torrent to the owner's torrent application. The
-// gallery's torrents are asked for on a click, and never before. Where there is one and no other, it
-// is sent; where there is a choice, an outdated one among them, or nothing but
-// an outdated one, the pop-up opens.
+// gallery's torrents are asked for on a click, and never before. Where there
+// is one and no other, it is sent; where there is a choice, an outdated one
+// among them, or nothing but an outdated one, the pop-up opens.
 //
 // The row says each step, and what came of it, in a place that is there in
 // every view and takes no room, so that nothing moves: after the words of a
