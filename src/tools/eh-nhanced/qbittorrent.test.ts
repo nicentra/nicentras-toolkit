@@ -192,14 +192,15 @@ describe("qBittorrent's version", () => {
     expect(await said(answer, key)).toEqual(new Failure(words));
   });
 
-  it("is asked without a key where none is set, for a qBittorrent that asks for none", async () => {
-    const fetched = vi.fn(
-      async (..._asked: [string, RequestInit]) => new Response("v5.3.2"),
+  it("is not read without a key where qBittorrent asks nobody to sign in, as it would refuse the torrents", async () => {
+    fakeQbittorrent(ADDRESS, { open: true });
+
+    await expect(
+      qbittorrentClient({ url: ADDRESS, apiKey: "", downloadDir: "" }).version(),
+    ).rejects.toEqual(
+      new Failure(
+        "qBittorrent asks for its API key, which is in its options, under WebUI.",
+      ),
     );
-    vi.stubGlobal("fetch", fetched);
-
-    expect(await qbittorrentClient(QBITTORRENT_DEFAULTS).version()).toBe("5.3.2");
-
-    expect(fetched.mock.calls[0]?.[1].headers).toEqual({});
   });
 });

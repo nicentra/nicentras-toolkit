@@ -13,6 +13,8 @@ export type QbittorrentOptions = {
   version?: string;
   /** The API key it takes; none is an older one's, which knows of no keys. */
   apiKey?: string | null;
+  /** Whether it asks nobody to sign in, as its options can say of addresses at home. */
+  open?: boolean;
   /** Why it fails to rename a file or a folder, where it does. */
   renameFails?: string;
   /** How long it takes to answer `torrents/add`, in ms. */
@@ -81,6 +83,7 @@ export function standInQbittorrent(
   const {
     version = "5.3.2",
     apiKey = null,
+    open = false,
     renameFails,
     addAfter = 0,
     late = 0,
@@ -185,7 +188,8 @@ export function standInQbittorrent(
         // Another site's page may have had the browser make the request (its
         // CSRF protection), but for one with a key, where it knows of keys.
         const isForeign = header("Origin") !== null && !(apiKey && authorization);
-        return isForeign ? text(401, "Unauthorized") : text(403, "Forbidden");
+        if (isForeign) return text(401, "Unauthorized");
+        if (!open || authorization) return text(403, "Forbidden");
       }
       if (path === "app/version") return text(200, `v${version}`);
       if (path === "torrents/add") return add(form);

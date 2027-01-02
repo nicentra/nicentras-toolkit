@@ -142,7 +142,9 @@ export function qbittorrentClient(settings: Qbittorrent): TorrentClient {
     },
 
     async version() {
-      const { status, text } = await ask("app/version");
+      // A POST, as the sending is: one that asks nobody at home to sign in
+      // answers a GET without a key, and refuses every POST.
+      const { status, text } = await ask("app/version", new URLSearchParams());
       if (status !== 200) throw wrong(status);
       const [, version] = /^v?(\d+(?:\.\d+)+\S*)$/.exec(text.trim()) ?? [];
       if (!version)
