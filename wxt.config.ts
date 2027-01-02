@@ -69,10 +69,10 @@ export default defineConfig({
       // nowhere else (`address.ts`). With these, the browser hands its answers
       // over without CORS; the app at any other address, over https://, is an
       // optional host permission, asked from the click on "Connect". EH
-      // nHanced reaches Transmission at its default address under
-      // `http://localhost/*` too; any other address of Transmission is an
-      // optional host permission, asked from a click on the options page, and
-      // so are LANraragi's and Shoko nHanced's Shoko's.
+      // nHanced reaches Transmission and qBittorrent at their default
+      // addresses under `http://localhost/*` too; any other address of theirs
+      // is an optional host permission, asked from a click on the options
+      // page, and so are LANraragi's and Shoko nHanced's Shoko's.
       "http://127.0.0.1/*",
       "http://localhost/*",
       "http://[::1]/*",
@@ -80,7 +80,7 @@ export default defineConfig({
       // artists it suggests as the owner types one, and for a gallery's title
       // and versions (`eh-nhanced/gdata.ts`); and the site's tracker, which it
       // downloads a gallery's torrent from with the browser's cookies, to send
-      // it to Transmission (`eh-nhanced/torrent.ts`).
+      // it to Transmission or qBittorrent (`eh-nhanced/torrent.ts`).
       "https://api.e-hentai.org/*",
       "https://ehtracker.org/*",
       // Shoko nHanced: AniList's public API, which the background script asks
@@ -95,11 +95,11 @@ export default defineConfig({
     // Media Toolkit: leave to read a site is asked for that site, from a click
     // on the options page, never for every site at install; and so is leave to
     // reach the app at an address that is not on this machine. EH nHanced:
-    // leave to reach Transmission and LANraragi at the addresses the owner
-    // gives, likewise, and so is Shoko nHanced's to reach Shoko.
+    // leave to reach Transmission, qBittorrent and LANraragi at the addresses
+    // the owner gives, likewise, and so is Shoko nHanced's to reach Shoko.
     optional_host_permissions: ["*://*/*"],
-    // EH nHanced: the owner's Transmission and LANraragi can be at an http://
-    // address of another machine at home. Firefox's own policy for an extension
+    // EH nHanced: the owner's Transmission, qBittorrent and LANraragi can be at
+    // an http:// address of another machine at home. Firefox's own policy for an extension
     // of Manifest V3 is `script-src 'self'; upgrade-insecure-requests`, which
     // makes https:// of every such address, where nothing answers. This is the
     // same without that. What may be asked over http:// at all is each tool's
@@ -132,16 +132,17 @@ export default defineConfig({
         //   but a session is authentication information.
         //   So are Transmission's user name and password, which EH nHanced
         //   sends to the owner's Transmission with each request to it, and
-        //   the API key of their LANraragi, which it sends there, and that
-        //   of their Shoko, which Shoko nHanced sends there.
+        //   the API keys of their qBittorrent and their LANraragi, each of
+        //   which it sends there, and that of their Shoko, which Shoko
+        //   nHanced sends there.
         // - EH nHanced sends what is typed into the query builder's artist
         //   field to the site's API, for the tags it suggests: a search term,
         //   entered to search the site's tags, sent to the site that is
         //   searched, as its own page sends it.
         // - EH nHanced sends a gallery's torrent, downloaded from the site's
         //   tracker, and a name made of the gallery's title to the owner's
-        //   Transmission, which may be on another machine, when the owner
-        //   clicks the torrent's button: what the site serves, its content.
+        //   Transmission or qBittorrent, which may be on another machine, when
+        //   the owner clicks the torrent's button: what the site serves, its content.
         //   So are the numbers and tokens of galleries that it sends to the
         //   site's API, to tell which are versions of one: those a page of the
         //   site lists, and those the owner's library names as its sources.
