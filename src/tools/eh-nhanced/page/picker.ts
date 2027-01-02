@@ -1,7 +1,7 @@
 // The pop-up of a gallery's torrents, over the search's list and over a
 // gallery's page: each torrent with what the site says of it and a button
-// that sends it to Transmission, the outdated ones last. It is drawn in the
-// site's look, as the query builder is.
+// that sends it, the outdated ones last. It is drawn in the site's look, as
+// the query builder is.
 import { openModal } from "@/page/dialog";
 import { h } from "@/page/h";
 import { dress, sendButton, siteButton } from "./parts";

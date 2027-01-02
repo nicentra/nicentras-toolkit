@@ -5,11 +5,15 @@ import { storage, type WxtStorageItem } from "#imports";
 // settings), each with the script's default and read through the script's
 // rule for it, wherever it is read: here, in the page and by the import.
 //
-// Transmission's settings, and LANraragi's, are kept apart from the others,
-// which the page reads: only the background script and the options page read
-// them, and the page never reads a password, a key or an address.
+// Beside them it keeps what the script had not: which application the
+// torrents go to, qBittorrent's settings and LANraragi's.
+//
+// Transmission's settings, qBittorrent's and LANraragi's are kept apart from
+// the others, which the page reads: only the background script and the options
+// page read them, and the page never reads a password, a key or an address.
 import { keptTogether } from "@/kept/values";
 import { readList, readScores } from "./lists";
+import { readTorrentApp } from "./torrent-apps";
 
 /** The script's options of the query builder. */
 export type Options = {
@@ -31,9 +35,9 @@ export function readOptions(value: unknown = {}): Options {
 }
 
 /**
- * Each value the page and the options page read, by the name the script's
- * export gives it, and its rule: given nothing (`undefined`), a rule gives
- * the default.
+ * Each value the page and the options page read, those of the script by the
+ * name its export gives them, and its rule: given nothing (`undefined`), a
+ * rule gives the default.
  */
 const RULES = {
   /** The artists' names, bare. */
@@ -47,12 +51,14 @@ const RULES = {
   /** How often each tag was searched. */
   counts: readScores,
   options: readOptions,
+  /** The application the torrents go to, which is none of the script's. */
+  torrentApp: readTorrentApp,
 } satisfies Record<string, (value?: unknown) => unknown>;
 
 export type Settings = { [K in keyof typeof RULES]: ReturnType<(typeof RULES)[K]> };
 export type SettingName = keyof Settings;
 
-/** Every value the page reads, in the order of the script's export. */
+/** Every value the page reads, the script's in the order of its export. */
 export const SETTING_NAMES = Object.keys(RULES) as SettingName[];
 
 /** What a value is read as, by its rule: `undefined` is nothing kept. */
@@ -162,6 +168,36 @@ const TRANSMISSION = keptTogether("local:ehNhanced.transmission", readTransmissi
 export const getTransmission = TRANSMISSION.get;
 export const setTransmission = TRANSMISSION.set;
 export const watchTransmission = TRANSMISSION.watch;
+
+/**
+ * qBittorrent's settings: where its WebUI is, and the API key it made, which
+ * is a secret, as Transmission's password is.
+ */
+export type Qbittorrent = { url: string; apiKey: string; downloadDir: string };
+
+export const QBITTORRENT_DEFAULTS: Qbittorrent = {
+  url: "http://localhost:8080",
+  apiKey: "",
+  downloadDir: "",
+};
+
+/** qBittorrent's settings, each where it is text, else its default, which an empty address is too. */
+export function readQbittorrent(value: unknown = {}): Qbittorrent {
+  const { url, apiKey, downloadDir } = (value ?? {}) as Record<string, unknown>;
+  const text = (field: unknown) => (typeof field === "string" ? field : "");
+  return {
+    url: text(url).trim() || QBITTORRENT_DEFAULTS.url,
+    apiKey: text(apiKey),
+    downloadDir: text(downloadDir),
+  };
+}
+
+const QBITTORRENT = keptTogether("local:ehNhanced.qbittorrent", readQbittorrent);
+
+/** qBittorrent's settings as they are kept now, their changes, and what hears of each. */
+export const getQbittorrent = QBITTORRENT.get;
+export const setQbittorrent = QBITTORRENT.set;
+export const watchQbittorrent = QBITTORRENT.watch;
 
 /**
  * Where the owner's LANraragi is, which is nowhere until the owner says so,

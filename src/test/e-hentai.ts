@@ -293,6 +293,18 @@ export function torrentFile(name: string): Uint8Array<ArrayBuffer> {
   );
 }
 
+/** A made-up torrent of a folder, `name`, with `files` in it. */
+export function torrentOfFolder(
+  name: string,
+  files: readonly string[],
+): Uint8Array<ArrayBuffer> {
+  const text = (value: string) => `${new TextEncoder().encode(value).length}:${value}`;
+  const listed = files.map((file) => `d6:lengthi1024e4:pathl${text(file)}ee`).join("");
+  return new TextEncoder().encode(
+    `d8:announce${text("https://ehtracker.org/stand-in/announce")}4:infod5:filesl${listed}e4:name${text(name)}12:piece lengthi16384e6:pieces${text("p".repeat(20))}ee`,
+  );
+}
+
 const escape = (text: string) =>
   text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 

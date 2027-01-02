@@ -1,5 +1,5 @@
-// What was sent to Transmission from here (#105): each gallery of which
-// Transmission took a torrent, or had it already, by its number, and when.
+// What was sent from here (#105): each gallery of which the owner's torrent
+// application took a torrent, or had it already, by its number, and when.
 // The background script writes it down as it sends; the sites' pages read it
 // and mark those galleries, and the options page counts and forgets them.
 import { defineRecord, isMoment } from "@/kept/record";

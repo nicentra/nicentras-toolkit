@@ -381,7 +381,10 @@ describe("the test of the connection", () => {
     await standIns();
 
     expect(
-      await asked({ tool: "eh-nhanced", ask: "testTransmission" }, FROM_OPTIONS),
+      await asked(
+        { tool: "eh-nhanced", ask: "testTorrentApp", app: "transmission" },
+        FROM_OPTIONS,
+      ),
     ).toEqual({
       connected: true,
       words: "Connected to Transmission 4.1.0 (stand-in) (JSON-RPC).",
@@ -395,7 +398,27 @@ describe("the test of the connection", () => {
     const transmission = await standIns();
 
     expect(
-      await asked({ tool: "eh-nhanced", ask: "testTransmission" }, sender),
+      await asked(
+        { tool: "eh-nhanced", ask: "testTorrentApp", app: "transmission" },
+        sender,
+      ),
+    ).toBeUndefined();
+    expect(transmission.requests).toEqual([]);
+  });
+
+  it.each([
+    ["an application it does not know", { app: "deluge" }],
+    ["a name that every object has", { app: "constructor" }],
+    ["no application", {}],
+    ["a field too many", { app: "transmission", url: "http://localhost:1/" }],
+  ])("is refused with %s", async (_, fields) => {
+    const transmission = await standIns();
+
+    expect(
+      await asked(
+        { tool: "eh-nhanced", ask: "testTorrentApp", ...fields },
+        FROM_OPTIONS,
+      ),
     ).toBeUndefined();
     expect(transmission.requests).toEqual([]);
   });
@@ -407,11 +430,15 @@ describe("the test of the connection", () => {
       .spyOn(promised.runtime, "sendMessage")
       .mockResolvedValue({ connected: true, words: "Connected." });
 
-    expect(await ask("testTransmission")).toEqual({
+    expect(await ask("testTorrentApp", { app: "transmission" })).toEqual({
       connected: true,
       words: "Connected.",
     });
-    expect(send).toHaveBeenCalledWith({ tool: "eh-nhanced", ask: "testTransmission" });
+    expect(send).toHaveBeenCalledWith({
+      tool: "eh-nhanced",
+      ask: "testTorrentApp",
+      app: "transmission",
+    });
   });
 });
 

@@ -82,7 +82,7 @@ export function SentGalleries({ say }: { say: Say }) {
           onCancel={() => setAsking(false)}
           onConfirm={forget}
         >
-          Their marks go. What is in Transmission stays there.
+          Their marks go. The torrents stay where you sent them.
         </ConfirmDialog>
       )}
     </>

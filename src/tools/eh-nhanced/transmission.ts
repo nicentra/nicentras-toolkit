@@ -8,8 +8,7 @@
 // nowhere else: no error says anything of the settings.
 import { Failure } from "@/server/failure";
 import type { Transmission } from "./settings";
-
-export { Failure };
+import type { TorrentClient } from "./torrent-apps";
 
 /** How long one request may take, in ms, as the script's requests. */
 const REQUEST_TIME = 30_000;
@@ -104,6 +103,48 @@ export async function rpc(
 /** Whether Transmission at `url` was last found to speak JSON-RPC 2.0, not the old protocol. */
 export function speaksJsonRpc(url: string): boolean {
   return sessions.get(url)?.jsonrpc === true;
+}
+
+/** What Transmission at `settings` does with a torrent. */
+export function transmissionClient(settings: Transmission): TorrentClient {
+  const { url, downloadDir } = settings;
+  return {
+    url,
+
+    async add(torrent) {
+      const params: Record<string, unknown> = { metainfo: bytesToBase64(torrent) };
+      if (downloadDir) params.download_dir = downloadDir;
+      const result = await rpc(settings, "torrent_add", params);
+      const duplicate = torrentOf(result.torrent_duplicate);
+      if (duplicate) return { there: duplicate.name };
+      const added = torrentOf(result.torrent_added);
+      if (!added) throw new Failure("Transmission did not report the added torrent.");
+      return {
+        ownName: async () => added.name,
+        // The root of its paths, which is its name in the list and on the disk.
+        rename: async (name) => {
+          await rpc(settings, "torrent_rename_path", {
+            ids: [added.id],
+            path: added.name,
+            name,
+          });
+        },
+      };
+    },
+
+    async version() {
+      const { version } = await rpc(settings, "session_get", { fields: ["version"] });
+      const protocol = speaksJsonRpc(url) ? "JSON-RPC" : "legacy RPC";
+      return `${typeof version === "string" ? `${version} ` : ""}(${protocol})`;
+    },
+  };
+}
+
+/** A torrent as Transmission reports it, added or there already. */
+function torrentOf(value: Result[string]): { id: number; name: string } | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { id, name } = value as { id?: unknown; name?: unknown };
+  return typeof id === "number" && typeof name === "string" ? { id, name } : null;
 }
 
 /** One request to Transmission, without the browser's cookies: its authentication is the header. */

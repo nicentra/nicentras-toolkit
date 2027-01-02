@@ -30,5 +30,5 @@ export const ORIGINS = [...SITE_ORIGINS, ...API_ORIGINS, ...TRACKER_ORIGINS];
 /** The tool's page of the options page: the address's fragment, `options.html#<SECTION>`. */
 export const SECTION = "eh-nhanced";
 
-/** The page of a gallery's torrents, where the tool sends a torrent to Transmission. */
+/** The page of a gallery's torrents, each of which the tool sends from there. */
 export const TORRENTS_PAGE = "/gallerytorrents.php";

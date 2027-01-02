@@ -272,7 +272,7 @@ describe("when a gallery was sent", () => {
 
   it("is said to the minute in the mark's tip", () => {
     expect(sentMark({ at: new Date(2026, 11, 31, 9, 5).getTime() }, now).tip).toBe(
-      "Sent to Transmission on 2026-12-31 at 09:05",
+      "Sent on 2026-12-31 at 09:05",
     );
   });
 });

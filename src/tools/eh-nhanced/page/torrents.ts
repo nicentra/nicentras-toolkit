@@ -3,12 +3,13 @@
 // its answer where the search's list or a gallery's page asks for it on a
 // click. And the page's own buttons, as the user script draws them
 // (`installTorrentButtons`): before each torrent's link a button that sends
-// it to Transmission, and after it a line that says how the sending goes.
-// The page only asks: the background script downloads the torrent and talks
-// to Transmission.
+// it to the owner's torrent application, and after it a line that says how the
+// sending goes. The page only asks: the background script downloads the
+// torrent and talks to the application.
 import { h } from "@/page/h";
 import { TORRENTS_PAGE } from "../site";
 import { MOST_HEADING } from "../torrent";
+import { nameSend } from "./send-names";
 import { createSendings, type Send, torrentLine } from "./sending";
 
 /** A gallery, as its addresses name it. */
@@ -135,12 +136,8 @@ export function installTorrentButtons(send?: Send): void {
   if (!gallery || !read) return;
   const sendings = createSendings();
   for (const { link, url, name } of read.torrents) {
-    const button = h("input", {
-      type: "button",
-      class: "nexh-tr-btn",
-      title: "Send to Transmission",
-      "aria-label": `Send ${name} to Transmission`,
-    });
+    const button = h("input", { type: "button", class: "nexh-tr-btn" });
+    nameSend(button, name);
     // Its words are its value, the script's arrow down to a line.
     button.setAttribute("value", "⤓");
     const ask = { url, ...gallery, heading: read.heading };

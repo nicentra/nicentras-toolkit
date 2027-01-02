@@ -212,6 +212,7 @@ describe("the script's file, written", () => {
     languages: [],
     counts: { "f:stockings": 3 },
     options: { scoreSorting: false },
+    torrentApp: "qbittorrent",
   };
   const transmission = {
     ...TRANSMISSION_DEFAULTS,
@@ -221,9 +222,11 @@ describe("the script's file, written", () => {
 
   it("is the script's export, in its order, which its import reads back", () => {
     const file = exportFile(kept, transmission);
+    // Which application is used is the tool's own, which the script never had.
+    const { torrentApp: _, ...scripts } = kept;
     expect(JSON.parse(file)).toEqual({
       version: 1,
-      ...kept,
+      ...scripts,
       transmission: {
         url: TRANSMISSION_DEFAULTS.url,
         username: "someone",
