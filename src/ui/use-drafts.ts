@@ -1,6 +1,6 @@
 // The fields of a group of settings on the options page, those of a server of
-// the owner's (Transmission, LANraragi, Shoko): what is typed into them, over
-// what is kept.
+// the owner's (Transmission, qBittorrent, LANraragi, Shoko): what is typed
+// into them, over what is kept.
 import { useEffect, useState } from "react";
 
 /** Where the settings are kept: how they are read, and heard of as they change. */

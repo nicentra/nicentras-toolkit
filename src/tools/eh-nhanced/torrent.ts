@@ -1,27 +1,26 @@
-// A gallery's torrent sent to Transmission, as the user script sends it
+// A gallery's torrent sent to the application the owner chose, Transmission
+// or qBittorrent, as the user script sends it to Transmission
 // (`sendTorrentToTransmission`), in the background script, which may do what
 // the site's page may not: download from the tracker with the browser's
-// cookies, ask the site's API, and reach Transmission on `http://`.
+// cookies, ask the site's API, and reach the application on `http://`. What
+// differs between the two is their clients' (`torrent-apps.ts`).
 //
 // The page asks, with the torrent's address, the gallery and the page's
 // heading; it hears each step and how it ended, in words, and nothing of the
-// settings. What it sends is read from the site's page, which a script of
-// the page can change: the listener takes only an address of the form the
-// sites' torrents have (`isTorrentAddress`), and only a torrent of the gallery the page names
-// is downloaded, which the site's API tells (`sendTorrent`).
+// settings. What it sends is read from the site's page, which a script of the
+// page can change: the listener takes only an address of the form the sites'
+// torrents have (`isTorrentAddress`), and only a torrent of the gallery the
+// page names is downloaded, which the site's API tells (`sendTorrent`).
 import { browser } from "wxt/browser";
 import { keptAwake } from "@/background/awake";
 import { mayReach } from "@/server/address";
+import { Failure, wordsOf } from "@/server/failure";
 import { askGallery } from "./gdata";
+import { qbittorrentClient } from "./qbittorrent";
 import { noteSent, SENT } from "./sent";
 import * as settings from "./settings";
-import {
-  bytesToBase64,
-  Failure,
-  type Result,
-  rpc,
-  speaksJsonRpc,
-} from "./transmission";
+import { TORRENT_APPS, type TorrentApp, type TorrentClient } from "./torrent-apps";
+import { transmissionClient } from "./transmission";
 
 /** The cookie store of the tabs in no container and no private window. */
 export const DEFAULT_STORE = "firefox-default";
@@ -31,6 +30,12 @@ export const MOST_HEADING = 1_000;
 
 /** How long the download may take, in ms, as the script's requests. */
 const REQUEST_TIME = 30_000;
+
+/** Each application's client, as the owner set it up. */
+const CLIENTS: Record<TorrentApp, () => Promise<TorrentClient>> = {
+  transmission: async () => transmissionClient(await settings.getTransmission()),
+  qbittorrent: async () => qbittorrentClient(await settings.getQbittorrent()),
+};
 
 /** What the page asks to send. */
 export type TorrentAsk = {
@@ -73,8 +78,8 @@ export const isTorrentAddress = (url: unknown): url is string =>
   typeof url === "string" && torrentAt(url) !== null;
 
 /**
- * Send the torrent at `ask.url` to Transmission, saying each step, and give
- * what came of it in words; a `Failure` says what stood in the way. The
+ * Send the torrent at `ask.url` to the application chosen, saying each step,
+ * and give what came of it in words; a `Failure` says what stood in the way. The
  * torrent is downloaded with the cookies of the tabs outside containers,
  * where the owner is signed in to the site: a tab of another store (a
  * container, a private window) asks for nothing to be sent.
@@ -83,7 +88,7 @@ export const isTorrentAddress = (url: unknown): url is string =>
  * address has the gallery's number, or whose hash the site's API lists for
  * the gallery. Where the API does not answer, the number alone decides.
  *
- * Once Transmission has the torrent, the gallery is written down as sent,
+ * Once the application has the torrent, the gallery is written down as sent,
  * also where it had it before.
  */
 export async function sendTorrent(
@@ -96,10 +101,12 @@ export async function sendTorrent(
     );
   const torrent = torrentAt(ask.url);
   if (!torrent) throw new Failure("Not sent: the link is no torrent of the site's.");
-  const transmission = await settings.getTransmission();
-  if (!(await mayReach(transmission.url)))
+  const app = await settings.get("torrentApp");
+  const appName = TORRENT_APPS[app];
+  const client = await CLIENTS[app]();
+  if (!(await mayReach(client.url)))
     throw new Failure(
-      "Not sent: the extension may not reach Transmission's address yet. Allow it in EH nHanced's settings, under Transmission.",
+      `Not sent: the extension may not reach ${appName}'s address yet. Allow it in EH nHanced's settings, under "Sending torrents".`,
     );
   if (!(await mayDownload(torrent.host)))
     throw new Failure(
@@ -125,34 +132,27 @@ export async function sendTorrent(
   const title = gallery?.title || ask.heading.trim();
   if (!title) throw new Failure("Could not determine the gallery title.");
 
-  step("Adding to Transmission…");
-  const params: Record<string, unknown> = { metainfo: bytesToBase64(bytes) };
-  if (transmission.downloadDir) params.download_dir = transmission.downloadDir;
-  const result = await rpc(transmission, "torrent_add", params);
-  const duplicate = torrentOf(result.torrent_duplicate);
-  const added = torrentOf(result.torrent_added);
-  if (duplicate || added) await remember(ask.gid);
-  if (duplicate) return `Already in Transmission as "${duplicate.name}".`;
-  if (!added) throw new Failure("Transmission did not report the added torrent.");
+  step(`Adding to ${appName}…`);
+  const taken = await client.add(bytes, torrent.hash);
+  await remember(ask.gid);
+  if ("there" in taken) return `Already in ${appName} as "${taken.there}".`;
 
-  const name = torrentTargetName(title, ask.gid, ask.token, added.name);
-  if (added.name === name) return `Added as "${name}".`;
-  step("Renaming…");
+  let own = "";
   try {
-    await rpc(transmission, "torrent_rename_path", {
-      ids: [added.id],
-      path: added.name,
-      name,
-    });
+    own = await taken.ownName();
+    const name = torrentTargetName(title, ask.gid, ask.token, own);
+    if (own === name) return `Added as "${name}".`;
+    step("Renaming…");
+    await taken.rename(name);
+    return `Added as "${name}".`;
   } catch (error) {
-    return `Added as "${added.name}", but renaming failed: ${wordsOf(error)}`;
+    return `Added${own && ` as "${own}"`}, but renaming failed: ${wordsOf(error)}`;
   }
-  return `Added as "${name}".`;
 }
 
 /**
  * Write down that the gallery was sent, and make room where there are too
- * many, which nothing waits for. The torrent is in Transmission either way:
+ * many, which nothing waits for. The torrent is in the application either way:
  * where the storage refuses, the gallery has no mark.
  */
 async function remember(gid: string): Promise<void> {
@@ -165,47 +165,27 @@ async function remember(gid: string): Promise<void> {
 }
 
 /**
- * Ask Transmission for its version, as the script's "Test connection" does,
- * and say what it answered: connected, and in which protocol, or what stood
- * in the way.
+ * Ask an application for its version, as the script's "Test connection" does
+ * with Transmission, and say what it answered, or what stood in the way.
  */
-export async function testTransmission(): Promise<{
-  connected: boolean;
-  words: string;
-}> {
-  const transmission = await settings.getTransmission();
-  if (!(await mayReach(transmission.url)))
+export async function testTorrentApp(
+  app: TorrentApp,
+): Promise<{ connected: boolean; words: string }> {
+  const client = await CLIENTS[app]();
+  if (!(await mayReach(client.url)))
     return {
       connected: false,
       words: "The extension may not reach that address yet: allow it first.",
     };
   try {
-    const { version } = await rpc(transmission, "session_get", { fields: ["version"] });
-    const named = [
-      "Connected to Transmission",
-      typeof version === "string" ? version : "",
-    ]
-      .filter(Boolean)
-      .join(" ");
-    const protocol = speaksJsonRpc(transmission.url) ? "JSON-RPC" : "legacy RPC";
-    return { connected: true, words: `${named} (${protocol}).` };
+    const version = await client.version();
+    return {
+      connected: true,
+      words: `Connected to ${TORRENT_APPS[app]} ${version}.`,
+    };
   } catch (error) {
     return { connected: false, words: wordsOf(error) };
   }
-}
-
-/** What an error says where it may be said: a `Failure`'s words, and nothing of any other. */
-export function wordsOf(error: unknown): string {
-  return error instanceof Failure
-    ? error.message
-    : "Something went wrong in the extension.";
-}
-
-/** A torrent as Transmission reports it, added or there already. */
-function torrentOf(value: Result[string]): { id: number; name: string } | null {
-  if (typeof value !== "object" || value === null) return null;
-  const { id, name } = value as { id?: unknown; name?: unknown };
-  return typeof id === "number" && typeof name === "string" ? { id, name } : null;
 }
 
 /** Whether Firefox lets the extension download from `host`, which the owner can take away. */
@@ -223,7 +203,7 @@ async function mayDownload(host: string): Promise<boolean> {
  * account downloads only with the sign-in. No word says its address, which
  * has the account's own key, but for who serves it.
  */
-async function download(url: string, host: string): Promise<Uint8Array> {
+async function download(url: string, host: string): Promise<Uint8Array<ArrayBuffer>> {
   let response: Response;
   try {
     response = await fetch(url, {
@@ -248,7 +228,7 @@ async function download(url: string, host: string): Promise<Uint8Array> {
 
 /**
  * Characters Windows does not allow in a file name, each written as its
- * full-width form instead (`/` is Transmission's separator of folders too).
+ * full-width form instead (`/` is the applications' separator of folders too).
  */
 const FULLWIDTH: Record<string, string> = {
   "/": "／",
@@ -276,7 +256,7 @@ export function sanitizeFileName(name: string): string {
 }
 
 /**
- * The name a torrent is given in Transmission: the gallery's title, its id
+ * The name a torrent is given where it was sent: the gallery's title, its id
  * and its token, and the extension of the torrent's own name, as the script
  * names it.
  */

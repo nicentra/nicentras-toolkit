@@ -2,7 +2,7 @@
 // drawn, changed at once where the page changes it (a tag added from the
 // builder, a search counted), and kept up to date where it is changed
 // elsewhere (the options page, another tab), so that a change counts at once
-// everywhere. Transmission's settings are none of it.
+// everywhere. The settings of the owner's servers are none of it.
 import * as settings from "../settings";
 import { SETTING_NAMES, type Settings } from "../settings";
 

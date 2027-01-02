@@ -423,7 +423,7 @@ describe("the leave to run on the sites", () => {
 describe("Transmission's settings", () => {
   /** The group, by its heading. */
   const transmission = () =>
-    screen.getByRole("heading", { name: "Transmission" }).closest("div")
+    screen.getByRole("heading", { name: "Sending torrents" }).closest("div")
       ?.parentElement as HTMLElement;
   const field = (name: string) =>
     // The field, not its row, which the label names too.
@@ -584,7 +584,11 @@ describe("Transmission's settings", () => {
         "Connected to Transmission 4.1.0 (JSON-RPC).",
       ),
     ).toBeInTheDocument();
-    expect(ask).toHaveBeenCalledWith({ tool: "eh-nhanced", ask: "testTransmission" });
+    expect(ask).toHaveBeenCalledWith({
+      tool: "eh-nhanced",
+      ask: "testTorrentApp",
+      app: "transmission",
+    });
     expect((await settings.getTransmission()).username).toBe("owner");
   });
 
@@ -629,6 +633,138 @@ describe("Transmission's settings", () => {
         "The extension's background script did not answer.",
       ),
     ).toBeInTheDocument();
+  });
+});
+
+describe("the torrent application", () => {
+  /** A made-up API key, which nothing may show or write out. */
+  const KEY = "a made up key";
+  const sending = () =>
+    screen.getByRole("heading", { name: "Sending torrents" }).closest("div")
+      ?.parentElement as HTMLElement;
+  const field = (name: string) =>
+    within(sending()).findByLabelText<HTMLInputElement>(name, { selector: "input" });
+  const chosen = () => screen.getByRole("combobox", { name: "Torrent application" });
+
+  /** Choose `app` in the list, as the pointer does. */
+  async function choose(app: string) {
+    fireEvent.click(chosen());
+    const item = await screen.findByRole("option", { name: app });
+    fireEvent.pointerDown(item, { pointerType: "mouse" });
+    fireEvent.pointerUp(item, { pointerType: "mouse" });
+    fireEvent.click(item);
+  }
+
+  async function typeInto(name: string, value: string) {
+    const input = await field(name);
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value } });
+    fireEvent.blur(input);
+  }
+
+  it("is Transmission until the owner chooses the other one, with its settings below it", async () => {
+    await shown();
+
+    expect(chosen()).toHaveTextContent("Transmission");
+    expect(await field("RPC address")).toBeInTheDocument();
+    expect(within(sending()).queryByLabelText("API key")).toBeNull();
+
+    await choose("qBittorrent");
+
+    expect(await field("API key")).toHaveAttribute("type", "password");
+    expect(await field("Address")).toHaveValue("http://localhost:8080");
+    expect(within(sending()).queryByLabelText("RPC address")).toBeNull();
+    await vi.waitFor(async () =>
+      expect(await settings.get("torrentApp")).toBe("qbittorrent"),
+    );
+  });
+
+  it("keeps the settings of each while the other one is chosen", async () => {
+    await settings.setTransmission({ username: "owner", password: PASSWORD });
+    await shown();
+    await choose("qBittorrent");
+    await typeInto("API key", ` ${KEY} `);
+    await typeInto("Download folder", "/downloads/galleries");
+    await vi.waitFor(async () =>
+      expect(await settings.getQbittorrent()).toEqual({
+        url: "http://localhost:8080",
+        apiKey: KEY,
+        downloadDir: "/downloads/galleries",
+      }),
+    );
+
+    await choose("Transmission");
+
+    expect(await field("User name")).toHaveValue("owner");
+    expect(await field("Password")).toHaveValue(PASSWORD);
+    expect(await field("Download folder")).toHaveValue("");
+    await choose("qBittorrent");
+    expect(await field("API key")).toHaveValue(KEY);
+    expect(await field("Download folder")).toHaveValue("/downloads/galleries");
+    expect(document.body).not.toHaveTextContent(KEY);
+  });
+
+  it("says where qBittorrent's key is", async () => {
+    await settings.set("torrentApp", "qbittorrent");
+    await shown();
+
+    await field("API key");
+
+    expect(
+      within(sending()).getByText(
+        /In qBittorrent 5\.2 or newer, under Tools, Options, WebUI, API Key/,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("asks for the leave to reach qBittorrent, and tests its connection", async () => {
+    await settings.set("torrentApp", "qbittorrent");
+    const ask = vi.spyOn(promised.runtime, "sendMessage").mockResolvedValue({
+      connected: true,
+      words: "Connected to qBittorrent 5.3.2.",
+    });
+    await shown();
+    await field("Address");
+    const request = vi.spyOn(promised.permissions, "request").mockResolvedValue(true);
+    fireEvent.change(await field("Address"), {
+      target: { value: "https://torrents.example" },
+    });
+    fireEvent.change(await field("API key"), { target: { value: KEY } });
+
+    fireEvent.click(within(sending()).getByRole("button", { name: "Test connection" }));
+
+    expect(request).toHaveBeenCalledWith({ origins: ["https://torrents.example/*"] });
+    expect(
+      await within(sending()).findByText("Connected to qBittorrent 5.3.2."),
+    ).toBeInTheDocument();
+    expect(ask).toHaveBeenCalledWith({
+      tool: "eh-nhanced",
+      ask: "testTorrentApp",
+      app: "qbittorrent",
+    });
+    expect((await settings.getQbittorrent()).apiKey).toBe(KEY);
+  });
+
+  it("says nothing of the one's test once the other one is chosen", async () => {
+    let end: (answer: unknown) => void = () => undefined;
+    vi.spyOn(promised.runtime, "sendMessage").mockReturnValue(
+      new Promise((resolve) => {
+        end = resolve;
+      }),
+    );
+    vi.spyOn(promised.permissions, "request").mockResolvedValue(true);
+    await shown();
+    await field("RPC address");
+    fireEvent.click(within(sending()).getByRole("button", { name: "Test connection" }));
+    await within(sending()).findByText("Connecting…");
+
+    await choose("qBittorrent");
+    await field("API key");
+    end({ connected: false, words: "Could not reach Transmission." });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(screen.queryByText("Could not reach Transmission.")).toBeNull();
+    expect(screen.queryByText("Connecting…")).toBeNull();
   });
 });
 

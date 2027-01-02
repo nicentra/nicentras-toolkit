@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
+import { Failure } from "@/server/failure";
 import { fakeTransmission } from "../../test/fake-transmission";
 import { type Transmission, TRANSMISSION_DEFAULTS } from "./settings";
-import { bytesToBase64, Failure, rpc, speaksJsonRpc } from "./transmission";
+import { bytesToBase64, rpc, speaksJsonRpc } from "./transmission";
 
 /** A made-up password, which nothing may say. */
 const PASSWORD = "a made up password";

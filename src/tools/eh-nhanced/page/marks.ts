@@ -254,6 +254,6 @@ export function sentMark({ at }: Sent, now: Date): Mark {
   return {
     kind: "sent",
     words: `Sent ${when}`,
-    tip: `Sent to Transmission on ${dayOf(then)} at ${two(then.getHours())}:${two(then.getMinutes())}`,
+    tip: `Sent on ${dayOf(then)} at ${two(then.getHours())}:${two(then.getMinutes())}`,
   };
 }

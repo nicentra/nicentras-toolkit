@@ -4,6 +4,7 @@
 // title and its actions, and a toast.
 import { ArrowDownToLine, type IconNode } from "lucide";
 import { type Child, h, iconElement } from "@/page/h";
+import { nameSend } from "./send-names";
 
 /** An icon of lucide's, in the size of the text it stands in. */
 export const icon = (node: IconNode) => iconElement(node, "nexh-icon");
@@ -22,18 +23,15 @@ export function siteButton(
   return button;
 }
 
-/** A button that sends a torrent, or a gallery's, to Transmission: what it sends is its name. */
+/** A button that sends a torrent, or a gallery's: what it sends, and where to, is its name. */
 export function sendButton(what: string): HTMLButtonElement {
-  return h(
+  const button = h(
     "button",
-    {
-      type: "button",
-      class: "nexh-send",
-      title: "Send to Transmission",
-      "aria-label": `Send ${what} to Transmission`,
-    },
+    { type: "button", class: "nexh-send" },
     icon(ArrowDownToLine),
   );
+  nameSend(button, what);
+  return button;
 }
 
 /** Draw a dialog in the page's own colours, its body's. */

@@ -19,14 +19,15 @@ import { getTransmission, type Settings, setTransmission } from "./settings";
 import { ORIGINS } from "./site";
 import { type Say, TagLists } from "./TagLists";
 import { EH_NHANCED } from "./tool";
-import { TransmissionSettings } from "./TransmissionSettings";
+import { TorrentSettings } from "./TorrentSettings";
 import { useSettings } from "./use-settings";
 
 /**
- * EH nHanced's section of the options page: the query builder's option,
- * its four lists with their scores, Transmission's settings, LANraragi's,
- * and what the user script kept, brought over. A change counts at once, in every
- * E-Hentai tab that is open, and there is nothing to save.
+ * EH nHanced's section of the options page: the query builder's option, its
+ * four lists with their scores, the application the torrents go to with its
+ * settings, LANraragi's, and what the user script kept, brought over. A change
+ * counts at once, in every E-Hentai tab that is open, and there is nothing to
+ * save.
  */
 export function EhNhancedOptions() {
   const { kept, change } = useSettings();
@@ -90,7 +91,11 @@ export function EhNhancedOptions() {
             />
           </ToolGroup>
           <TagLists kept={kept} keep={keep} say={say} />
-          <TransmissionSettings say={say} />
+          <TorrentSettings
+            app={kept.torrentApp}
+            onApp={(torrentApp) => keep({ torrentApp })}
+            say={say}
+          />
           <LibrarySettings say={say} />
           <ScriptImport onImport={importFound} onExport={exportKept} />
         </>

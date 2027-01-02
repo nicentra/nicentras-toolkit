@@ -1,12 +1,13 @@
-// EH nHanced's states: its page of the options page with lists, scores
-// and Transmission's settings, as it is and with its lists searched, and on the stand-in E-Hentai the query
-// builder, the artists the site's API suggests, and a gallery's torrents with
-// a line of each kind: a step under way, an end, and what stood in the way;
-// the search's list in its views, with what its rows say, and the pop-up of a
-// gallery's torrents, from the list and on the gallery's page; the marks of
-// the galleries that were sent, are in the owner's library or are newer than
-// what is there, in every view and on a gallery's page; and LANraragi's
-// settings, connected and with an address that does not answer.
+// EH nHanced's states: its page of the options page with lists, scores and
+// Transmission's settings, as it is and with its lists searched, and with
+// qBittorrent's, connected and with a key it refuses; on the stand-in E-Hentai
+// the query builder, the artists the site's API suggests, and a gallery's
+// torrents with a line of each kind: a step under way, an end, and what stood
+// in the way; the search's list in its views, with what its rows say, and the
+// pop-up of a gallery's torrents, from the list and on the gallery's page; the
+// marks of the galleries that were sent, are in the owner's library or are
+// newer than what is there, in every view and on a gallery's page; and
+// LANraragi's settings, connected and with an address that does not answer.
 import { By, Key } from "selenium-webdriver";
 import {
   FIRST,
@@ -26,7 +27,7 @@ import {
   TRACKER,
   TRACKER_COOKIE,
 } from "../../tests/e2e/e-hentai.ts";
-import { field, inExtension, type } from "../../tests/e2e/pages.ts";
+import { button, field, inExtension, type } from "../../tests/e2e/pages.ts";
 import type { Scene, State } from "./scene.ts";
 
 const tool = "eh-nhanced";
@@ -67,6 +68,17 @@ function transmissionAt(url: string, password = PASSWORD) {
       password,
       downloadDir: "/downloads/galleries",
     },
+  };
+}
+
+/** A made-up API key of qBittorrent's. */
+const KEY = "a made up key";
+
+/** qBittorrent chosen, with its settings, as the options page keeps them. */
+function qbittorrentAt(url: string, apiKey = KEY) {
+  return {
+    "ehNhanced.torrentApp": "qbittorrent",
+    "ehNhanced.qbittorrent": { url, apiKey, downloadDir: "/downloads/galleries" },
   };
 }
 
@@ -317,18 +329,40 @@ async function torrentsFailed(scene: Scene, host: string): Promise<void> {
   );
 }
 
-/** The tool's page of the options page, with the lists and Transmission's settings kept. */
-async function optionsPage(scene: Scene): Promise<void> {
+/** The tool's page of the options page, with the lists and the settings of `app` kept. */
+async function optionsPage(
+  scene: Scene,
+  app: Record<string, unknown> = transmissionAt(
+    "http://127.0.0.1:9091/transmission/rpc",
+  ),
+): Promise<void> {
   await scene.driver.get(scene.page("options.html#eh-nhanced"));
   await scene.keep({
     ...KEPT,
-    ...transmissionAt("http://127.0.0.1:9091/transmission/rpc"),
+    ...app,
     ...SENT,
   });
   await scene.driver.navigate().refresh();
   await scene.waitFor(
     By.xpath("//h3[normalize-space()='Content (7)']"),
     "The list of content tags",
+  );
+}
+
+/** The tool's page with qBittorrent chosen, and its connection tested, which says what is `said`. */
+async function qbittorrent(scene: Scene, apiKey: string, said: string): Promise<void> {
+  const { driver } = scene;
+  const { url } = await scene.qbittorrent({ apiKey: KEY });
+  await optionsPage(scene, qbittorrentAt(url, apiKey));
+  await scene.waitFor(
+    By.xpath("//label[normalize-space()='API key']"),
+    "qBittorrent's settings",
+  );
+  // The first of the page's: LANraragi's is below.
+  await button(driver, "Test connection").click();
+  await scene.waitFor(
+    By.xpath(`//span[starts-with(normalize-space(), "${said}")]`),
+    `The group saying "${said}"`,
   );
 }
 
@@ -366,7 +400,20 @@ const MANY = Array.from({ length: 412 }, (_, at) =>
 );
 
 export const EH_NHANCED_STATES: State[] = [
-  { tool, name: "page", page: "options", reach: optionsPage },
+  { tool, name: "page", page: "options", reach: (scene) => optionsPage(scene) },
+  {
+    tool,
+    name: "qbittorrent",
+    page: "options",
+    reach: (scene) => qbittorrent(scene, KEY, "Connected to qBittorrent"),
+  },
+  {
+    tool,
+    name: "qbittorrent-refused",
+    page: "options",
+    reach: (scene) =>
+      qbittorrent(scene, "another made up key", "qBittorrent refused the API key."),
+  },
   {
     tool,
     name: "lanraragi",

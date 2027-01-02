@@ -11,6 +11,7 @@ import {
   type WebElement,
 } from "selenium-webdriver";
 import type { LanraragiOptions } from "../../src/test/lanraragi.ts";
+import type { QbittorrentOptions } from "../../src/test/qbittorrent.ts";
 import type { ShokoOptions } from "../../src/test/shoko.ts";
 import type { TransmissionOptions } from "../../src/test/transmission.ts";
 import { standInAnimeSites } from "../../tests/e2e/anime-sites.ts";
@@ -38,6 +39,8 @@ import {
   type ShokoServer,
   standInLanraragi,
   standInShoko,
+  type QbittorrentServer,
+  standInQbittorrent,
   standInTransmission,
   type TransmissionServer,
 } from "../../tests/e2e/stand-ins.ts";
@@ -63,6 +66,8 @@ export type Scene = {
   pixivFiles: PixivFileServer;
   /** Start a stand-in Transmission on 127.0.0.1, closed with the scene. */
   transmission: (options?: TransmissionOptions) => Promise<TransmissionServer>;
+  /** Start a stand-in qBittorrent on 127.0.0.1, closed with the scene. */
+  qbittorrent: (options?: QbittorrentOptions) => Promise<QbittorrentServer>;
   /** Start a stand-in LANraragi on 127.0.0.1, closed with the scene. */
   lanraragi: (options?: LanraragiOptions) => Promise<LanraragiServer>;
   /**
@@ -160,6 +165,11 @@ export async function openScene(): Promise<Scene & { close(): Promise<void> }> {
       pixivFiles,
       transmission: async (options) => {
         const server = await standInTransmission(options);
+        closing.push(server.close);
+        return server;
+      },
+      qbittorrent: async (options) => {
+        const server = await standInQbittorrent(options);
         closing.push(server.close);
         return server;
       },

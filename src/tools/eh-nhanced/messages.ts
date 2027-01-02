@@ -1,11 +1,12 @@
 // How the tool's parts ask the background script for what they cannot do
 // themselves. Its part in E-Hentai's page asks to open the options page, for
 // the artists the site's API suggests, which the page's own realm could ask
-// only within the site's CORS, to send a gallery's torrent to Transmission,
-// what is known of the galleries it shows, and to open one in LANraragi. Its
-// section of the options page asks to test the connection to Transmission,
-// and has LANraragi asked. A message names the tool, so that each tool's listener
-// answers its own.
+// only within the site's CORS, to send a gallery's torrent to the application
+// the owner chose (Transmission or qBittorrent), what is known of the
+// galleries it shows, and to open one in LANraragi. Its section of the options
+// page asks to test the connection to either application, and has LANraragi
+// asked. A message names the tool, so that each tool's listener answers its
+// own.
 //
 // The listener answers only this: a message of the tool's, of a kind it
 // knows, each of its fields what that kind takes and no field more, from
@@ -17,12 +18,13 @@
 // itself, with one exception. It sends the site's API what was typed and
 // asks it for a gallery's title and its torrents' hashes, without the
 // browser's cookies; it downloads a torrent of the site's tracker with the
-// browser's cookies, as the page's own link does. The exception is
-// Transmission: a torrent of the tracker, of the gallery the message names,
-// added and renamed, is the one thing the page can have done with
-// Transmission's password, and only on a click in the page. The password goes
-// into the request to Transmission and nowhere else: the page hears each
-// step and how it ended, in words, and nothing of the settings.
+// browser's cookies, as the page's own link does. The exception is the
+// torrent application: a torrent of the tracker, of the gallery the message
+// names, added and renamed, is the one thing the page can have done with
+// Transmission's password or qBittorrent's key, and only on a click in the
+// page. Either goes into the requests to its application and nowhere else: the
+// page hears each step and how it ended, in words, and nothing of the
+// settings. Which application it is, the page does not say.
 //
 // Of LANraragi the page hears which of the galleries it named are in the
 // library, or are newer than one there, and no more: the page names a
@@ -36,6 +38,7 @@
 // kind of message is one entry of `KINDS`.
 import { type Browser, browser } from "wxt/browser";
 import { keptAwake } from "@/background/awake";
+import { wordsOf } from "@/server/failure";
 import { showSection } from "@/ui/show-section";
 import { isGid, isToken, type Named } from "./gdata";
 import type { Known } from "./library";
@@ -50,10 +53,10 @@ import {
   isTorrentAddress,
   MOST_HEADING,
   sendTorrent,
+  testTorrentApp,
   type TorrentAsk,
-  testTransmission,
-  wordsOf,
 } from "./torrent";
+import { isTorrentApp, type TorrentApp } from "./torrent-apps";
 
 const TOOL = "eh-nhanced";
 
@@ -63,7 +66,7 @@ export const MOST_TYPED = 200;
 /** The most galleries a page asks about at once. */
 export const MOST_GALLERIES = 200;
 
-/** What a test of the connection to Transmission or to LANraragi said. */
+/** What a test of the connection to a server of the owner's said. */
 export type Tested = { connected: boolean; words: string };
 
 type Asks = {
@@ -71,10 +74,10 @@ type Asks = {
   openOptions: { args: Record<string, never>; answer: null };
   /** The artists the site suggests for what is typed, in the site's order. */
   suggest: { args: { text: string }; answer: string[] };
-  /** Send a gallery's torrent to Transmission, over a port: each step, then what came of it. */
+  /** Send a gallery's torrent to the application chosen, over a port: each step, then what came of it. */
   sendTorrent: { args: TorrentAsk; answer: string };
-  /** Ask Transmission for its version, from the options page. */
-  testTransmission: { args: Record<string, never>; answer: Tested };
+  /** Ask Transmission or qBittorrent for its version, from the options page. */
+  testTorrentApp: { args: { app: TorrentApp }; answer: Tested };
   /** What of the library is known of the galleries a page shows. */
   known: { args: { galleries: Named[] }; answer: Known[] };
   /** Open a gallery's archive in LANraragi: why not, where it can't be. */
@@ -138,10 +141,10 @@ const KINDS: { [K in keyof Asks]: Kind<K> } = {
         }),
       ),
   },
-  testTransmission: {
+  testTorrentApp: {
     from: "page",
-    fields: {},
-    answer: () => keptAwake(testTransmission),
+    fields: { app: isTorrentApp },
+    answer: ({ app }) => keptAwake(() => testTorrentApp(app)),
   },
   known: {
     from: "site",
@@ -204,8 +207,8 @@ export type Heard = { step: string } | { done: string } | { failed: string };
 const NO_ANSWER = "The extension's background script did not answer.";
 
 /**
- * Have the background script send a gallery's torrent to Transmission, from
- * the page: `onStep` hears each step; it resolves with what came of it, and
+ * Have the background script send a gallery's torrent to the application
+ * chosen, from the page: `onStep` hears each step; it resolves with what came of it, and
  * rejects with what stood in the way, in words either way.
  */
 export function askSendTorrent(

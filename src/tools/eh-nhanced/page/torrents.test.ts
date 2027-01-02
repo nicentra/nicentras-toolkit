@@ -66,6 +66,23 @@ describe("the buttons of a gallery's torrents", () => {
     ).toBeInTheDocument();
   });
 
+  it("are called after the application chosen, also once the owner chooses the other one", async () => {
+    await settings.set("torrentApp", "qbittorrent");
+    shown();
+    await start();
+    const [torrent] = TORRENTS;
+    const button = screen.getByRole("button", {
+      name: `Send ${torrent.name} to qBittorrent`,
+    });
+    expect(button).toHaveAttribute("title", "Send to qBittorrent");
+
+    await settings.set("torrentApp", "transmission");
+
+    await vi.waitFor(() => expect(buttonOf(torrent)).toBe(button));
+    expect(button).toHaveAttribute("title", "Send to Transmission");
+    expect(screen.queryAllByTitle("Send to qBittorrent")).toEqual([]);
+  });
+
   it("are none where the page's address names no gallery", () => {
     shown(`/gallerytorrents.php?gid=${GALLERY.gid}`);
 

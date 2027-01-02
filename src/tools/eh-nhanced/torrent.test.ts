@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Failure } from "@/server/failure";
 import { promised } from "../../test/browser";
 import {
   ACCOUNT,
@@ -13,7 +14,9 @@ import {
   torrentFile,
   UPDATED,
 } from "../../test/e-hentai";
+import { fakeQbittorrent } from "../../test/fake-qbittorrent";
 import { fakeTransmission } from "../../test/fake-transmission";
+import type { QbittorrentOptions } from "../../test/qbittorrent";
 import type { TransmissionOptions } from "../../test/transmission";
 import { askGallery, decodeEntities } from "./gdata";
 import { noteSent, SENT } from "./sent";
@@ -23,10 +26,9 @@ import {
   sanitizeFileName,
   sendTorrent,
   type TorrentAsk,
-  testTransmission,
+  testTorrentApp,
   torrentTargetName,
 } from "./torrent";
-import { Failure } from "./transmission";
 
 const [TORRENT] = TORRENTS;
 const ADDRESS = addressOf(TORRENT);
@@ -59,7 +61,12 @@ async function standIns(
 ) {
   const url = `http://localhost:${++port}/transmission/rpc`;
   await settings.setTransmission({ url, ...changes });
-  return fakeTransmission(url, options, async (address, init) => {
+  return fakeTransmission(url, options, siteOf(site));
+}
+
+/** What the site's tracker and its API answer, in place of `fetch`. */
+function siteOf(site: Site) {
+  return async (address: string, init: RequestInit) => {
     const torrent = [...TORRENTS, ...UPDATED.torrents].find((one) =>
       HOSTS.some((host) => addressOf(one, host) === address),
     );
@@ -73,7 +80,24 @@ async function standIns(
       return new Response(gdataAnswer(gid, token));
     }
     throw new TypeError("NetworkError when attempting to fetch resource.");
-  });
+  };
+}
+
+/** A made-up API key of qBittorrent's, which nothing may say. */
+const KEY = "a made up key";
+
+/**
+ * A stand-in qBittorrent, which the owner chose, with the site's tracker and
+ * API beside it, in place of `fetch`; its settings kept as `changes` say.
+ */
+async function withQbittorrent(
+  options: QbittorrentOptions = {},
+  changes: Partial<settings.Qbittorrent> = {},
+) {
+  const url = `http://localhost:${++port}`;
+  await settings.set("torrentApp", "qbittorrent");
+  await settings.setQbittorrent({ url, apiKey: KEY, ...changes });
+  return fakeQbittorrent(url, { apiKey: KEY, ...options }, siteOf({}));
 }
 
 /** Firefox's leave: everything at install, and no other host. */
@@ -371,7 +395,7 @@ describe("a torrent sent to Transmission", () => {
 
     expect(said).toEqual(
       new Failure(
-        "Not sent: the extension may not reach Transmission's address yet. Allow it in EH nHanced's settings, under Transmission.",
+        "Not sent: the extension may not reach Transmission's address yet. Allow it in EH nHanced's settings, under \"Sending torrents\".",
       ),
     );
     expect(transmission.requests).toEqual([]);
@@ -404,6 +428,129 @@ describe("a torrent sent to Transmission", () => {
     const { said } = await send({ ...ASK, url: addressOf(TORRENT, "exhentai.org") });
 
     expect(said).toBe(`Added as "${TARGET}".`);
+  });
+});
+
+describe("a torrent sent to qBittorrent", () => {
+  it("is added into the download folder and renamed to the gallery's title, each step said", async () => {
+    const qbittorrent = await withQbittorrent(
+      {},
+      { downloadDir: "/downloads/galleries" },
+    );
+
+    const { said, steps } = await send();
+
+    expect(said).toBe(`Added as "${TARGET}".`);
+    expect(steps).toEqual([
+      "Downloading torrent…",
+      "Adding to qBittorrent…",
+      "Renaming…",
+    ]);
+    expect(qbittorrent.added).toEqual([
+      {
+        contents: Buffer.from(torrentFile(TORRENT.name)).toString("base64"),
+        savepath: "/downloads/galleries",
+        contentLayout: "Original",
+      },
+    ]);
+    expect(qbittorrent.renamed).toEqual([
+      { what: "renameFile", from: TORRENT.name, to: TARGET },
+      { what: "rename", from: TORRENT.hash, to: TARGET },
+    ]);
+  });
+
+  it("leaves Transmission alone, whose settings stay, and the other way round", async () => {
+    const qbittorrent = await withQbittorrent();
+    await settings.setTransmission({ username: "owner", password: PASSWORD });
+    await send();
+    expect(qbittorrent.added).toHaveLength(1);
+    await settings.set("torrentApp", "transmission");
+
+    const transmission = await standIns({ username: "owner", password: PASSWORD });
+
+    expect((await send()).said).toBe(`Added as "${TARGET}".`);
+    expect(transmission.added).toHaveLength(1);
+    expect(qbittorrent.added).toHaveLength(1);
+  });
+
+  it("says nothing of its settings", async () => {
+    const qbittorrent = await withQbittorrent();
+
+    const { said, steps } = await send();
+
+    expect(qbittorrent.arrived.every(({ authorization }) => authorization)).toBe(true);
+    expect(JSON.stringify([said, steps])).not.toContain(KEY);
+    expect(JSON.stringify([said, steps])).not.toContain("localhost");
+  });
+
+  it("has the key in no request but qBittorrent's", async () => {
+    const { requests } = await withQbittorrent();
+
+    await send();
+
+    const others = requests.filter(({ address }) => !address.includes("localhost"));
+    expect(others).toHaveLength(2);
+    expect(JSON.stringify(others)).not.toContain(KEY);
+  });
+
+  it("is said to be there already, where qBittorrent has it, and written down as sent", async () => {
+    const qbittorrent = await withQbittorrent();
+    await send();
+    await noteSent(GID, 1_000);
+
+    const { said, steps } = await send();
+
+    expect(said).toBe(`Already in qBittorrent as "${TARGET}".`);
+    expect(steps).toEqual(["Downloading torrent…", "Adding to qBittorrent…"]);
+    expect(qbittorrent.renamed).toHaveLength(2);
+    expect((await SENT.get([GID])).get(GID)?.at).toBeGreaterThan(1_000);
+  });
+
+  it("is said to be added under its own name, where renaming it failed", async () => {
+    await withQbittorrent({ renameFails: "The name is already in use" });
+
+    expect((await send()).said).toBe(
+      `Added as "${TORRENT.name}", but renaming failed: The name is already in use`,
+    );
+    expect(await SENT.count()).toBe(1);
+  });
+
+  it.each([
+    [
+      "does not know the key",
+      { apiKey: "another made up key" },
+      "qBittorrent refused the API key. It takes one from version 5.2 on.",
+    ],
+    [
+      "is too old to know of keys",
+      { apiKey: null },
+      "qBittorrent refused the request (HTTP 401). It has to be version 5.2 or newer, and the host header validation in its options, under WebUI, has to take this address.",
+    ],
+  ])(
+    "is not written down as sent where qBittorrent %s, which is said",
+    async (_, options, words) => {
+      const qbittorrent = await withQbittorrent(options);
+
+      const { said } = await send();
+
+      expect(said).toEqual(new Failure(words));
+      // Not tried again by itself.
+      expect(qbittorrent.arrived).toHaveLength(1);
+      expect(await SENT.count()).toBe(0);
+    },
+  );
+
+  it("is not sent where the extension may not reach qBittorrent's address", async () => {
+    const qbittorrent = await withQbittorrent({}, { url: "http://nas.local:8080" });
+
+    const { said } = await send();
+
+    expect(said).toEqual(
+      new Failure(
+        "Not sent: the extension may not reach qBittorrent's address yet. Allow it in EH nHanced's settings, under \"Sending torrents\".",
+      ),
+    );
+    expect(qbittorrent.requests).toEqual([]);
   });
 });
 
@@ -474,7 +621,7 @@ describe("the test of the connection", () => {
   it("says Transmission's version and its protocol", async () => {
     await standIns();
 
-    expect(await testTransmission()).toEqual({
+    expect(await testTorrentApp("transmission")).toEqual({
       connected: true,
       words: "Connected to Transmission 4.1.0 (stand-in) (JSON-RPC).",
     });
@@ -483,7 +630,7 @@ describe("the test of the connection", () => {
   it("says the old protocol of an older Transmission", async () => {
     await standIns({ rpcVersion: "5.4.0", version: "4.0.6 (stand-in)" });
 
-    expect(await testTransmission()).toEqual({
+    expect(await testTorrentApp("transmission")).toEqual({
       connected: true,
       words: "Connected to Transmission 4.0.6 (stand-in) (legacy RPC).",
     });
@@ -492,16 +639,26 @@ describe("the test of the connection", () => {
   it("says what stood in the way", async () => {
     await standIns({ username: "owner", password: PASSWORD });
 
-    expect(await testTransmission()).toEqual({
+    expect(await testTorrentApp("transmission")).toEqual({
       connected: false,
       words: "Transmission rejected the username or password.",
+    });
+  });
+
+  it("is of the application asked about, whichever is chosen", async () => {
+    await withQbittorrent();
+    await settings.set("torrentApp", "transmission");
+
+    expect(await testTorrentApp("qbittorrent")).toEqual({
+      connected: true,
+      words: "Connected to qBittorrent 5.3.2.",
     });
   });
 
   it("asks nothing where the extension may not reach the address", async () => {
     const transmission = await standIns({}, {}, { url: "http://nas.local:9091/rpc" });
 
-    expect(await testTransmission()).toEqual({
+    expect(await testTorrentApp("transmission")).toEqual({
       connected: false,
       words: "The extension may not reach that address yet: allow it first.",
     });

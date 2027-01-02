@@ -3,7 +3,9 @@ import { browser } from "wxt/browser";
 import * as settings from "./settings";
 import {
   DEFAULTS,
+  QBITTORRENT_DEFAULTS,
   readOptions,
+  readQbittorrent,
   readTransmission,
   TRANSMISSION_DEFAULTS,
 } from "./settings";
@@ -17,6 +19,8 @@ describe("what the tool keeps", () => {
       languages: [],
       counts: {},
       options: { scoreSorting: true },
+      // Whoever had Transmission set up before there was a choice keeps it.
+      torrentApp: "transmission",
     });
     expect(await settings.getTransmission()).toEqual(TRANSMISSION_DEFAULTS);
   });
@@ -61,6 +65,30 @@ it("takes an option only where it has its default's type", () => {
   });
   expect(readOptions({ scoreSorting: 0 })).toEqual({ scoreSorting: true });
   expect(readOptions(null)).toEqual({ scoreSorting: true });
+});
+
+it("sends to Transmission where what is kept is no application", async () => {
+  await browser.storage.local.set({ "ehNhanced.torrentApp": "constructor" });
+
+  expect(await settings.get("torrentApp")).toBe("transmission");
+});
+
+it("keeps qBittorrent's settings beside Transmission's, each as they are while the other changes", async () => {
+  await settings.setTransmission({ username: "me", password: "a made up password" });
+  await settings.setQbittorrent({ apiKey: "a made up key", downloadDir: "/data" });
+  await settings.set("torrentApp", "qbittorrent");
+
+  expect(await settings.getTransmission()).toEqual({
+    ...TRANSMISSION_DEFAULTS,
+    username: "me",
+    password: "a made up password",
+  });
+  expect(await settings.getQbittorrent()).toEqual({
+    ...QBITTORRENT_DEFAULTS,
+    apiKey: "a made up key",
+    downloadDir: "/data",
+  });
+  expect(readQbittorrent({ url: " ", apiKey: 7 })).toEqual(QBITTORRENT_DEFAULTS);
 });
 
 describe("Transmission's settings", () => {
